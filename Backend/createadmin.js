@@ -31,12 +31,12 @@ async function main() {
       disponible: true,
       asignaciones: 0,
       orden: 1,         // requerido por tu esquema
-      role: 'admin'
+      role: 'ADMIN'
     });
   } else {
     console.log('Admin existente encontrado. Actualizando…');
     doc.nombre = NAME;
-    doc.role = 'admin';
+    doc.role = 'ADMIN';
     if (doc.orden == null) doc.orden = 1; // por si no lo tenía
   }
 
