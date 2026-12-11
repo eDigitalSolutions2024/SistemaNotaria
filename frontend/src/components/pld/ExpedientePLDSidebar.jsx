@@ -33,6 +33,8 @@ export default function ExpedientePLDSidebar({ aviso, completitud, onIrA }) {
     alertas.push(vencimiento.texto);
   }
 
+  const ultimoCambio = [...(aviso.historialEstados || [])].reverse().find((h) => h.motivo);
+
   async function handleDescargarXML() {
     const blob = await descargarXML(aviso._id);
     const url = window.URL.createObjectURL(blob);
@@ -141,6 +143,15 @@ export default function ExpedientePLDSidebar({ aviso, completitud, onIrA }) {
           <Typography variant="body2">
             {aviso.updatedAt ? new Date(aviso.updatedAt).toLocaleString('es-MX') : 'Pendiente'}
           </Typography>
+          {ultimoCambio ? (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+              Último cambio de datos: {new Date(ultimoCambio.fecha).toLocaleString('es-MX')} · {ultimoCambio.usuario}
+              <br />
+              <strong>Motivo: {ultimoCambio.motivo}</strong>
+            </Typography>
+          ) : (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Sin cambios de datos con motivo registrado</Typography>
+          )}
         </Box>
       </Stack>
     </Paper>

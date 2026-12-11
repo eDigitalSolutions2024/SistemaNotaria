@@ -204,6 +204,29 @@ const onlyDate = (d) => {
       valueGetter: (_v, row) => onlyDate(row?.fecha),
     },
     { field: 'recibiDe', headerName: 'Cliente', flex: 1, maxWidth: 180 },
+    {
+      field: 'tipoTramite',
+      headerName: 'Trámite',
+      width: 170,
+      valueGetter: (_v, row) => {
+        const tipo = row?.tipoTramite || 'Otro';
+        // solo Protocolito y Escritura tienen número de trámite propio
+        const conNumero = (tipo === 'Protocolito' || tipo === 'Escritura') && row?.control;
+        return conNumero ? `${tipo} #${row.control}` : tipo;
+      },
+      renderCell: (params) => {
+        const [fondo, texto] = {
+          Protocolito: ['#f3e8ff', '#7e22ce'],
+          Escritura: ['#dbeafe', '#1d4ed8'],
+          Contrato: ['#dcfce7', '#15803d'],
+        }[params.row?.tipoTramite] || ['#f3f4f6', '#4b5563'];
+        return (
+          <span style={{ padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: fondo, color: texto }}>
+            {params.value}
+          </span>
+        );
+      },
+    },
     { field: 'concepto', headerName: 'Concepto', flex: 1.2, minWidth: 220 },
     {
       field: 'total',

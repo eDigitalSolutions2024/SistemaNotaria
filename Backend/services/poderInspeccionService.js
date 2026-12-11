@@ -292,7 +292,7 @@ async function buildPoderContexto(clienteId, tipoTramite) {
     const num = Number(clienteId);
     if (Number.isFinite(num)) {
       try {
-        const docs = await ClienteGeneral.find({ clienteId: num }).lean();
+        const docs = await ClienteGeneral.find({ clienteId: num, dado_de_baja: { $ne: true } }).lean();
         personas = docs.map(d => ({
           nombre_completo: d.nombre_completo || '',
           rol: d.rol || '',

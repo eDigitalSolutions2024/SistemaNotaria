@@ -10,6 +10,7 @@ const PDFDocument = require('pdfkit');
 const xlsx = require('xlsx');
 
 const Escritura = require('../models/Escritura');
+const { FORMAS_PAGO, CANALES } = require('../utils/formasPago');
 const Abogado = require('../models/Abogado');
 const Presupuesto = require('../models/Presupuesto');
 const Recibo = require('../models/Recibo');
@@ -26,6 +27,7 @@ let Cliente = null;
 try { Cliente = require('../models/Cliente'); } catch { /* opcional */ }
 
 const ClienteGeneral = require('../models/ClienteGeneral');
+const { equipoDe } = require('../utils/equipo');
 
 const pldService = require('../pld/pldService');
 const { inspeccionarPoder, esTramitePoder, buildPoderContexto } = require('../services/poderInspeccionService');
@@ -1496,6 +1498,8 @@ router.post('/', auth, bloquearSiDeshabilitado, upload.single('documento'), asyn
     if (clienteId && Cliente) {
       const cli = await Cliente.findById(clienteId).lean();
       if (cli) {
+        // Ancla del expediente digital: id real del Cliente (no altera `cliente`, que se sigue mostrando como hoy).
+        if (Number.isFinite(Number(cli._id))) base.clienteId = Number(cli._id);
         // ⚠️ IMPORTANTE:
         // Para presupuesto necesitas el número de cliente (idCliente).
         // Tu sistema hoy guarda en Escritura "cliente" como string.
@@ -1881,6 +1885,11 @@ router.get('/presupuestos', auth, async (req, res) => {
       filtro.responsable = nombreUsuario || ' __sin_usuario__';
     }
 
+    if (!isAdmin) {
+      // Equipo (abogado jefe + asistentes): ven los presupuestos de todo el equipo.
+      const eq = await equipoDe(req.user?.id);
+      if (eq.nombres.length) filtro.responsable = { $in: eq.nombres };
+    }
     const presup = await Presupuesto.find(filtro)
       .sort({ fecha: -1 })
       .lean();
@@ -1927,6 +1936,10 @@ router.get('/presupuestos/cliente/:clienteNumero', auth, async (req, res) => {
       filtro.responsable = nombreUsuario || ' __sin_usuario__';
     }
 
+    if (!isAdmin) {
+      const eq = await equipoDe(req.user?.id);
+      if (eq.nombres.length) filtro.responsable = { $in: eq.nombres };
+    }
     const list = await Presupuesto
       .find(filtro)
       .sort({ createdAt: -1 })
@@ -2098,6 +2111,8 @@ const MAX_FOLIO_USABLE = 298;
   'comentariosEstatus',
   'documentacionFaltante',
   'fechaEnvioNTD',
+  'formasPagoOperacion',
+  'canalAtencion',
 ]);
 
 
@@ -2113,7 +2128,9 @@ const touchedEstatus =
   ('documentos' in body) ||
   ('comentariosEstatus' in body) ||
   ('documentacionFaltante' in body) ||
-  ('fechaEnvioNTD' in body);
+  ('fechaEnvioNTD' in body) ||
+  ('formasPagoOperacion' in body) ||
+  ('canalAtencion' in body);
 
 const normText = (v) => {
   if (v === undefined) return undefined;
@@ -2133,6 +2150,10 @@ if ('comentariosEstatus' in body) base.comentariosEstatus = normText(body.coment
 if ('documentacionFaltante' in body) base.documentacionFaltante = normText(body.documentacionFaltante);
 if ('fechaEnvioNTD' in body) base.fechaEnvioNTD = toDateOrNull(body.fechaEnvioNTD);
 if ('documentos' in body) base.documentos = docsObj;
+if ('formasPagoOperacion' in body) {
+  base.formasPagoOperacion = [...new Set([].concat(body.formasPagoOperacion || []))].filter((x) => FORMAS_PAGO[x]);
+}
+if ('canalAtencion' in body) base.canalAtencion = CANALES[body.canalAtencion] ? body.canalAtencion : '';
 
 
     // obtener actual
@@ -2355,6 +2376,8 @@ console.log('PUT merged.fecha:', merged.fecha);
       ...(base.comentariosEstatus !== undefined ? { comentariosEstatus: base.comentariosEstatus } : {}),
       ...(base.documentacionFaltante !== undefined ? { documentacionFaltante: base.documentacionFaltante } : {}),
       ...(base.fechaEnvioNTD !== undefined ? { fechaEnvioNTD: base.fechaEnvioNTD } : {}),
+      ...(base.formasPagoOperacion !== undefined ? { formasPagoOperacion: base.formasPagoOperacion } : {}),
+      ...(base.canalAtencion !== undefined ? { canalAtencion: base.canalAtencion } : {}),
         }
       }
     );

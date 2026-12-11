@@ -625,6 +625,7 @@ router.post('/', auth, bloquearSiDeshabilitado, async (req, res) => {
     const payload = {
       tipoTramite: String(tipoTramite || motivo).trim(),
       cliente:     String(cliente).trim(),
+      clienteId:   (clienteId !== '' && clienteId != null && Number.isFinite(Number(clienteId))) ? Number(clienteId) : null,
       fecha:       fechaOk,
       abogado:     String(abogadoNombre).trim(), // <-- se guarda NOMBRE
     };

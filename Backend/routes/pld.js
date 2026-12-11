@@ -9,7 +9,18 @@ const puppeteer = require('puppeteer');
 
 const Escritura      = require('../models/Escritura');
 const ClienteGeneral = require('../models/ClienteGeneral');
+const comparecientes_ = require('../utils/compareciente');
+const { beneficiariosPLD } = require('../utils/expedienteIdentificacion');
+const { ESTADOS_COMPLETABLES, clienteDe, formatFechaPLD, personasDeAviso, completarPersonas } = require('../pld/avisoPersonas');
+const { NO_APLICA, montoDe, manualVigente, deteccionDe, diagnosticar } = require('../pld/clasificacion');
+const { clasificarAviso } = require('../pld/pldService');
+const { ACTIVIDADES_PLD } = require('../pld/umbrales');
+const { evaluarPago, mensajeProhibido } = require('../utils/efectivo');
+const { textoPagos } = require('../utils/formasPago');
+const { leerMotivo, diferencias } = require('../utils/historialExpediente');
+const { rolDe, MENSAJE_SIN_PERMISO } = require('../utils/accesoExpediente');
 const AvisoPLD       = require('../models/AvisoPLD');
+const { registrar }  = require('../utils/bitacora');
 const { detectarObligacion }                         = require('../pld/detectorObligacion');
 const { requirePermisoPLD, buildFiltroScope }        = require('../pld/roles');
 const { generarXML, PLDXMLError }                    = require('../pld/generadorXML');
@@ -65,18 +76,15 @@ function acuseUpload(req, res, next) {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function formatFechaPLD(date) {
-  if (!date) return undefined;
-  const d = new Date(date);
-  if (isNaN(d)) return undefined;
-  const dd   = String(d.getDate()).padStart(2, '0');
-  const mm   = String(d.getMonth() + 1).padStart(2, '0');
-  const yyyy = d.getFullYear();
-  return `${dd}/${mm}/${yyyy}`;
-}
 
 function escapeRegex(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function sinImportarAcentos(s) {
+  const base = String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const grupos = { a: '[aá]', e: '[eé]', i: '[ií]', o: '[oó]', u: '[uúü]', n: '[nñ]' };
+  return escapeRegex(base).replace(/[aeioun]/gi, (l) => grupos[l.toLowerCase()]);
 }
 
 // ── Filtro compartido del Dashboard de Control PLD ──────────────────────────
@@ -95,7 +103,7 @@ const ESTADOS_FUERA_DE_VENCIMIENTO = ['PRESENTADO', 'NO_APLICA', 'CANCELADO'];
 // (pldHelpers.diasRestantesTexto) para pintar la fecha límite en naranja.
 const DIAS_POR_VENCER = 5;
 
-function buildFiltroAvisos(req, { incluirEstado = true } = {}) {
+async function buildFiltroAvisos(req, { incluirEstado = true } = {}) {
   const {
     estado, desde, hasta, tipoActo, numeroControl, compareciente, q,
     abogado: abogadoQuery, portal, confianza, vencimiento,
@@ -143,25 +151,44 @@ function buildFiltroAvisos(req, { incluirEstado = true } = {}) {
     if (Object.keys(filtro.fechaOperacion).length === 0) delete filtro.fechaOperacion;
   }
 
+  // Tipo de acto: por el nombre legal de la actividad o por el tipo de trámite
+  // de la escritura (p. ej. "compraventa").
+  const condiciones = [];
   if (tipoActo) {
-    filtro.descripcionActividad = { $regex: escapeRegex(tipoActo), $options: 'i' };
+    const re = new RegExp(sinImportarAcentos(tipoActo), 'i');
+    const escrituras = await Escritura.find({ tipoTramite: re }).select('numeroControl').lean();
+    condiciones.push({ $or: [{ descripcionActividad: re }, { numeroControl: { $in: escrituras.map((e) => e.numeroControl) } }] });
   }
 
   if (numeroControl && /^\d+$/.test(String(numeroControl).trim())) {
     filtro.numeroControl = Number(numeroControl);
   }
 
-  if (compareciente) {
-    const re = new RegExp(escapeRegex(compareciente), 'i');
+  // Nombre del cliente: cada palabra debe aparecer en algún campo del mismo
+  // compareciente, sin importar el orden ni los acentos.
+  const palabras = String(compareciente || '').trim().split(/\s+/).filter(Boolean).slice(0, 8);
+  if (palabras.length) {
     filtro.comparecientes = {
       $elemMatch: {
-        $or: [
-          { nombre: re }, { apellidoPaterno: re }, { apellidoMaterno: re },
-          { nombreCompleto: re }, { denominacionRazon: re },
-        ],
+        $and: palabras.map((p) => {
+          const re = new RegExp(sinImportarAcentos(p), 'i');
+          return { $or: ['nombre', 'apellidoPaterno', 'apellidoMaterno', 'nombreCompleto', 'denominacionRazon'].map((c) => ({ [c]: re })) };
+        }),
       },
     };
   }
+
+  // Monto de la operación; si el aviso aún no lo tiene capturado se usa el
+  // prellenado desde la escritura.
+  const rango = {};
+  for (const [clave, op] of [['montoMin', '$gte'], ['montoMax', '$lte']]) {
+    const v = String(req.query[clave] ?? '').trim();
+    if (v !== '' && Number.isFinite(Number(v))) rango[op] = Number(v);
+  }
+  if (Object.keys(rango).length) {
+    condiciones.push({ $or: [{ monto: rango }, { monto: null, montoPrellenado: rango }] });
+  }
+  if (condiciones.length) filtro.$and = condiciones;
 
   if (q) {
     const re = new RegExp(escapeRegex(q), 'i');
@@ -176,21 +203,6 @@ function buildFiltroAvisos(req, { incluirEstado = true } = {}) {
   }
 
   return filtro;
-}
-
-// nombre_completo se preserva sin inferencia de partes — separación confirmada por usuario en UI
-function buildCompareciente(persona) {
-  return {
-    tipoPersona:     'FISICA',
-    nombreCompleto:  persona.nombre_completo || undefined,
-    fechaNacimiento: formatFechaPLD(persona.fecha_nacimiento),
-    rfc:             persona.rfc  || undefined,
-    curp:            persona.curp || undefined,
-    nacionalidad:    'MEXICANA',
-    domicilio:       [persona.domicilio, persona.colonia].filter(Boolean).join(', ') || undefined,
-    rol:             persona.rol  || undefined,
-    clienteGeneralId: String(persona._id),
-  };
 }
 
 function generarReferenciaOperador(anio, numeroControl) {
@@ -218,12 +230,13 @@ router.post('/detectar/:numeroControl', requirePermisoPLD('puedeDetectar'), asyn
     }
 
     // Si ya existe un aviso ordinario para esta escritura, devolverlo (idempotente)
-    const existente = await AvisoPLD.findOne({ numeroControl, tipoAviso: 'ORDINARIO' }).lean();
+    const existente = await AvisoPLD.findOne({ numeroControl, tipoAviso: 'ORDINARIO' });
     if (existente) {
-      return res.json({ creado: false, aviso: existente });
+      await completarPersonas(existente, escritura, req.user?.nombre || 'sistema');
+      return res.json({ creado: false, aviso: existente.toObject() });
     }
 
-    const deteccion = detectarObligacion(escritura);
+    const deteccion = deteccionDe(escritura);
     const estadoInicial = resolverEstadoInicial(deteccion);
 
     const anio = escritura.fecha
@@ -240,16 +253,8 @@ router.post('/detectar/:numeroControl', requirePermisoPLD('puedeDetectar'), asyn
       fechaExpiracionConservacion = fe;
     }
 
-    // Pre-cargar comparecientes desde ClienteGeneral
-    const clienteNum = Number(escritura.cliente);
-    let comparecientes = [];
-    if (Number.isFinite(clienteNum) && clienteNum > 0) {
-      const personas = await ClienteGeneral
-        .find({ clienteId: clienteNum })
-        .sort({ createdAt: 1 })
-        .lean();
-      comparecientes = personas.map(buildCompareciente);
-    }
+    // Pre-cargar las personas del expediente del cliente
+    const { comparecientes, beneficiariosControladores, solicitante } = await personasDeAviso(escritura);
 
     const usuarioActual = req.user?.nombre || req.user?.id || 'sistema';
 
@@ -266,7 +271,7 @@ router.post('/detectar/:numeroControl', requirePermisoPLD('puedeDetectar'), asyn
       portal:               deteccion.portal,
 
       monto:           deteccion.monto,
-      montoPrellenado: escritura.valorAvaluo ?? null,
+      montoPrellenado: montoDe(escritura),
 
       fechaOperacion:   escritura.fecha,
       fechaVencimiento: deteccion.fechaVencimiento,
@@ -284,6 +289,8 @@ router.post('/detectar/:numeroControl', requirePermisoPLD('puedeDetectar'), asyn
       }],
 
       comparecientes,
+      beneficiariosControladores,
+      solicitante,
 
       fechaExpiracionConservacion,
       noAplicaRazon: deteccion.aplica ? undefined : deteccion.razon,
@@ -450,7 +457,7 @@ router.get('/avisos', requirePermisoPLD('puedeEditar'), async (req, res) => {
   try {
     const { page = 1, limit = 20, sortBy, sortDir } = req.query;
 
-    const filtro = buildFiltroAvisos(req);
+    const filtro = await buildFiltroAvisos(req);
 
     const campoOrden = SORT_FIELDS_AVISOS.includes(sortBy) ? sortBy : 'fechaVencimiento';
     const direccion  = sortDir === 'desc' ? -1 : 1;
@@ -487,7 +494,7 @@ router.get('/avisos', requirePermisoPLD('puedeEditar'), async (req, res) => {
 // estado que la tabla tenga filtrado en ese momento.
 router.get('/avisos/metricas', requirePermisoPLD('puedeEditar'), async (req, res) => {
   try {
-    const base = buildFiltroAvisos(req, { incluirEstado: false });
+    const base = await buildFiltroAvisos(req, { incluirEstado: false });
     const ahora = new Date();
     const limitePorVencer = new Date(ahora.getTime() + DIAS_POR_VENCER * 86400000);
 
@@ -549,7 +556,7 @@ router.get('/avisos/:id/diagnostico', requirePermisoPLD('puedeEditar'), async (r
       return res.status(404).json({ mensaje: 'La Escritura de este aviso ya no existe — no se puede recalcular el diagnóstico jurídico.' });
     }
 
-    const diagnostico = evaluarEscritura(escritura);
+    const diagnostico = diagnosticar(escritura, aviso, evaluarEscritura);
     const nivelRiesgo = calcularNivelRiesgo({ diagnostico, aviso });
 
     return res.json({
@@ -575,6 +582,28 @@ router.get('/avisos/:id/diagnostico', requirePermisoPLD('puedeEditar'), async (r
 // Guardado parcial de la pantalla "Datos generales": reemplaza el arreglo de
 // comparecientes del aviso. Endpoint mínimo y de alcance acotado — no expone
 // un PATCH genérico del aviso completo, solo lo que esa pantalla edita.
+// Candado y motivo para modificar datos del expediente de un aviso. La
+// pantalla anterior no envía "motivo": mientras se publica la nueva se acepta
+// y queda anotado como tal. QUITAR esa tolerancia al publicar.
+function validarCambioExpediente(req, res) {
+  if (!['ADMIN', 'ABOGADO', 'ASISTENTE'].includes(rolDe(req.user))) {
+    res.status(403).json({ mensaje: MENSAJE_SIN_PERMISO });
+    return null;
+  }
+  if (!['motivo_cambio', 'motivo'].some((k) => k in (req.body || {}))) return { motivo: 'Sin motivo (pantalla anterior)', detalle: '' };
+  const m = leerMotivo(req.body);
+  if (m.error) { res.status(400).json({ mensaje: m.error }); return null; }
+  return m;
+}
+
+function notaCambio({ motivo, detalle }, cambios) {
+  const lista = cambios.slice(0, 30).map((c) => `${c.etiqueta}: "${c.antes || '—'}" → "${c.despues || '—'}"`);
+  if (cambios.length > 30) lista.push(`y ${cambios.length - 30} cambio(s) más`);
+  return [`Motivo: ${motivo}${detalle ? ` — ${detalle}` : ''}`, lista.join('; ') || 'Sin cambios en los datos'].join('. ');
+}
+
+const plano = (v) => JSON.parse(JSON.stringify(v ?? null));
+
 router.put('/avisos/:id/comparecientes', requirePermisoPLD('puedeEditar'), async (req, res) => {
   try {
     const { comparecientes } = req.body || {};
@@ -592,7 +621,11 @@ router.put('/avisos/:id/comparecientes', requirePermisoPLD('puedeEditar'), async
     }
 
     const usuarioActual = req.user?.nombre || req.user?.id || 'sistema';
+    const motivoCambio = validarCambioExpediente(req, res);
+    if (!motivoCambio) return;
+    const antes = plano(aviso.toObject().comparecientes);
     aviso.comparecientes = comparecientes;
+    const cambios = diferencias({ comparecientes: antes }, { comparecientes: plano(aviso.toObject().comparecientes) });
     aviso.updatedBy = usuarioActual;
     aviso.historialEstados.push({
       estadoDesde: aviso.estado,
@@ -600,13 +633,65 @@ router.put('/avisos/:id/comparecientes', requirePermisoPLD('puedeEditar'), async
       evento: 'COMPARECIENTES_ACTUALIZADOS',
       fecha: new Date(),
       usuario: usuarioActual,
-      nota: `${comparecientes.length} compareciente(s) guardado(s) desde Datos generales.`,
+      motivo: motivoCambio.motivo,
+      nota: notaCambio(motivoCambio, cambios),
     });
 
     await aviso.save();
     return res.json({ guardado: true, aviso });
   } catch (err) {
     console.error('[pld/avisos/:id/comparecientes]', err);
+    return res.status(500).json({ mensaje: 'Error interno del servidor.', error: err.message });
+  }
+});
+
+// Reemplaza los beneficiarios controladores del aviso con los del expediente
+// de identificación (se capturan en Datos generales, no aquí).
+router.post('/avisos/:id/beneficiarios', requirePermisoPLD('puedeEditar'), async (req, res) => {
+  try {
+    const aviso = await AvisoPLD.findOne({ _id: req.params.id, ...buildFiltroScope(req) });
+    if (!aviso) return res.status(404).json({ mensaje: 'Aviso PLD no encontrado.' });
+    if (ESTADOS_INMUTABLES.includes(aviso.estado)) {
+      return res.status(409).json({ mensaje: `No se puede editar un aviso en estado ${aviso.estado}.` });
+    }
+    const motivoCambio = validarCambioExpediente(req, res);
+    if (!motivoCambio) return;
+
+    const escritura = await Escritura.findById(aviso.escrituraId).lean();
+    const clienteNum = clienteDe(escritura);
+    const personas = clienteNum
+      ? await ClienteGeneral.find({ clienteId: clienteNum, dado_de_baja: { $ne: true } }).sort({ createdAt: 1 }).lean()
+      : [];
+    const nuevos = beneficiariosPLD(personas, formatFechaPLD);
+    const solicitante = comparecientes_.solicitantePLD((await comparecientes_.cargar(clienteNum, personas)).datos, formatFechaPLD);
+    if (!nuevos.length && !solicitante) {
+      return res.status(404).json({ mensaje: 'El expediente del cliente no tiene Beneficiario Controlador ni solicitante capturados.' });
+    }
+
+    const sinId = (lista) => plano(lista).map(({ _id, ...b }) => b);
+    const antes = sinId(aviso.toObject().beneficiariosControladores);
+    if (nuevos.length) aviso.beneficiariosControladores = nuevos;
+    const solAntes = plano(aviso.toObject().solicitante) || {};
+    if (solicitante) aviso.solicitante = solicitante;
+    const cambios = diferencias(
+      { beneficiariosControladores: antes, solicitante: solAntes },
+      { beneficiariosControladores: sinId(aviso.toObject().beneficiariosControladores), solicitante: plano(aviso.toObject().solicitante) || {} },
+    );
+    const usuarioActual = req.user?.nombre || req.user?.id || 'sistema';
+    aviso.updatedBy = usuarioActual;
+    aviso.historialEstados.push({
+      estadoDesde: aviso.estado,
+      estadoHasta: aviso.estado,
+      evento: 'BENEFICIARIOS_ACTUALIZADOS',
+      fecha: new Date(),
+      usuario: usuarioActual,
+      motivo: motivoCambio.motivo,
+      nota: notaCambio(motivoCambio, cambios),
+    });
+    await aviso.save();
+    return res.json({ guardado: true, aviso });
+  } catch (err) {
+    console.error('[pld/avisos/:id/beneficiarios]', err);
     return res.status(500).json({ mensaje: 'Error interno del servidor.', error: err.message });
   }
 });
@@ -631,6 +716,10 @@ router.put('/avisos/:id/actividad', requirePermisoPLD('puedeEditar'), async (req
     }
 
     const usuarioActual = req.user?.nombre || req.user?.id || 'sistema';
+    const motivoCambio = validarCambioExpediente(req, res);
+    if (!motivoCambio) return;
+    const antes = plano(aviso.toObject().datosActividad);
+    const cambios = diferencias({ datosActividad: antes || {} }, { datosActividad: plano(datosActividad) });
     aviso.datosActividad = datosActividad;
     aviso.markModified('datosActividad'); // Mixed: Mongoose no detecta la reasignación sin esto
     aviso.updatedBy = usuarioActual;
@@ -640,7 +729,8 @@ router.put('/avisos/:id/actividad', requirePermisoPLD('puedeEditar'), async (req
       evento: 'ACTIVIDAD_ACTUALIZADA',
       fecha: new Date(),
       usuario: usuarioActual,
-      nota: 'Datos de la actividad guardados desde Actividad.',
+      motivo: motivoCambio.motivo,
+      nota: notaCambio(motivoCambio, cambios),
     });
 
     await aviso.save();
@@ -648,6 +738,97 @@ router.put('/avisos/:id/actividad', requirePermisoPLD('puedeEditar'), async (req
   } catch (err) {
     console.error('[pld/avisos/:id/actividad]', err);
     return res.status(500).json({ mensaje: 'Error interno del servidor.', error: err.message });
+  }
+});
+
+// ── Contexto del expediente ───────────────────────────────────────────────────
+// Lo que se sabe de la escritura fuera del aviso: cliente, precio y forma de
+// pago, y las opciones para clasificar a mano.
+const cargarAviso = async (req, res) => {
+  const aviso = await AvisoPLD.findOne({ _id: req.params.id, ...buildFiltroScope(req) });
+  const escritura = aviso && await Escritura.findById(aviso.escrituraId).lean();
+  if (!escritura) { res.status(404).json({ mensaje: 'Aviso PLD o escritura no encontrados.' }); return null; }
+  return { aviso, escritura };
+};
+const puedeNoAplica = (req) => req.permisos.puedeCancelar && !req.avisoPorAcumulacion;
+
+router.get('/avisos/:id/contexto', requirePermisoPLD('puedeEditar'), async (req, res) => {
+  try {
+    const datos = await cargarAviso(req, res);
+    if (!datos) return;
+    const { aviso, escritura } = datos;
+    const r = evaluarPago({
+      tramite: escritura.tipoTramite, fecha: escritura.fecha, inciso: aviso.incisoLegal || '',
+      monto: aviso.monto || montoDe(escritura), formas: escritura.formasPagoOperacion || [], pago: escritura.pagoOperacion,
+    });
+    const manual = manualVigente(escritura, aviso);
+    req.avisoPorAcumulacion = !!aviso.porAcumulacion?.alertaId;
+    return res.json({
+      escrituraId: String(escritura._id),
+      clienteId: clienteDe(escritura),
+      nombre: escritura.cliente || '',
+      tramite: escritura.tipoTramite || '',
+      pago: {
+        precio: escritura.pagoOperacion?.valor ?? null,
+        valor: r.valor,
+        formas: textoPagos(escritura.pagoOperacion?.pagos || []),
+        faltan: r.faltan,
+        prohibido: r.prohibido ? mensajeProhibido(r) : '',
+        identificarEnInstrumento: r.identificarEnInstrumento,
+      },
+      clasificacion: {
+        actual: aviso.incisoLegal || (manual ? NO_APLICA : ''),
+        manual,
+        editable: ESTADOS_COMPLETABLES.includes(aviso.estado),
+        puedeNoAplica: puedeNoAplica(req),
+        opciones: ACTIVIDADES_PLD.map((a) => ({ id: a.id, nombre: a.nombre })),
+      },
+    });
+  } catch (err) {
+    console.error('[pld/avisos/:id/contexto]', err);
+    return res.status(500).json({ mensaje: 'Error interno del servidor.' });
+  }
+});
+
+router.put('/avisos/:id/clasificacion', requirePermisoPLD('puedeEditar'), async (req, res) => {
+  try {
+    if (!['ADMIN', 'ABOGADO', 'ASISTENTE'].includes(rolDe(req.user))) return res.status(403).json({ mensaje: MENSAJE_SIN_PERMISO });
+    const inciso = String(req.body?.inciso || '');
+    const motivo = String(req.body?.motivo || '').trim().slice(0, 300);
+    if (inciso !== NO_APLICA && !ACTIVIDADES_PLD.some((a) => a.id === inciso)) return res.status(400).json({ mensaje: 'Elija la actividad.' });
+    if (!motivo) return res.status(400).json({ mensaje: 'Escriba el motivo de la clasificación.' });
+    const datos = await cargarAviso(req, res);
+    if (!datos) return;
+    const { aviso, escritura } = datos;
+    if (!ESTADOS_COMPLETABLES.includes(aviso.estado)) return res.status(409).json({ mensaje: `No se puede reclasificar un aviso en estado ${aviso.estado}.` });
+    req.avisoPorAcumulacion = !!aviso.porAcumulacion?.alertaId;
+    if (inciso === NO_APLICA && !puedeNoAplica(req)) {
+      return res.status(403).json({ mensaje: req.avisoPorAcumulacion ? 'Este aviso se debe por acumulación; no se puede marcar como no aplica.' : 'Solo el abogado o el administrador pueden marcar "no aplica".' });
+    }
+    await clasificarAviso(aviso, escritura, { inciso, motivo, usuario: req.user?.nombre || '' });
+    await registrar(req, { accion: 'CLASIFICAR_AVISO_PLD', entidad: 'AvisoPLD', entidadId: aviso.numeroControl, detalle: `Escritura #${aviso.numeroControl}: ${aviso.descripcionActividad} — ${motivo}` });
+    return res.json({ guardado: true, aviso });
+  } catch (err) {
+    console.error('[pld/avisos/:id/clasificacion]', err);
+    return res.status(500).json({ mensaje: 'Error interno del servidor.' });
+  }
+});
+
+// Vuelve a tomar del expediente las personas que falten, aunque los
+// comparecientes se hayan editado a mano.
+router.post('/avisos/:id/personas', requirePermisoPLD('puedeEditar'), async (req, res) => {
+  try {
+    const motivoCambio = validarCambioExpediente(req, res);
+    if (!motivoCambio) return;
+    const datos = await cargarAviso(req, res);
+    if (!datos) return;
+    const { aviso, escritura } = datos;
+    if (!ESTADOS_COMPLETABLES.includes(aviso.estado)) return res.status(409).json({ mensaje: `No se puede editar un aviso en estado ${aviso.estado}.` });
+    const { agregados } = await completarPersonas(aviso, escritura, req.user?.nombre || '', { forzar: true, motivo: motivoCambio.motivo });
+    return res.json({ guardado: true, agregados, aviso });
+  } catch (err) {
+    console.error('[pld/avisos/:id/personas]', err);
+    return res.status(500).json({ mensaje: 'Error interno del servidor.' });
   }
 });
 

@@ -77,7 +77,7 @@ router.get('/:id/generar', async (req, res) => {
         if (Number.isFinite(clienteNum) && clienteNum > 0) {
           try {
             personas = await ClienteGeneral
-              .find({ clienteId: clienteNum })
+              .find({ clienteId: clienteNum, dado_de_baja: { $ne: true } })
               .sort({ createdAt: 1 })
               .lean();
             console.log(`[plantillas/generar] Personas cargadas: ${personas.length}`);

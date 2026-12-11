@@ -123,3 +123,18 @@ frontend/public/version.json
 # Documentos de clientes (datos sensibles)
 Backend/CerveceriaAdjuntos/
 Backend/PoderesAdjuntos/
+
+# Expedientes digitalizados (datos sensibles)
+Backend/ExpedientesDigitales/
+
+# Documentos de clientes (datos sensibles)
+Backend/PoderesAdjuntosProtocolito/
+
+# Capturas, copias compiladas e informes internos
+screenshots/
+frontend/build_nuevo/
+frontend/build_respaldo_*/
+/Diagnostico_PLD_Notaria17.pdf
+/Presentacion_Auditoria_Notaria17.pdf
+/audit_pld_report.html
+/presentacion_auditoria.html

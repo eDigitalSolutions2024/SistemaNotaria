@@ -1,9 +1,11 @@
 // frontend/src/components/RegistrarGenerales.jsx
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import API_URL from "../api";
 import Select from "react-select";
 import "../css/RegistrarGenerales.css";
+import GuiaDatosGenerales from "./GuiaDatosGenerales";
+import PersonaForm, { crearPersonaVacia, datosBasicos, TIPOS_ACTO } from "./PersonaForm";
 
 const selectStyles = {
   control: (base, state) => ({
@@ -56,7 +58,8 @@ const selectStyles = {
 
 
 
-export default function RegistrarGenerales() {
+export default function RegistrarGenerales({ onIrExpediente }) {
+  const formRef = useRef(null); // lo recorre la guía interactiva
   const [clientes, setClientes] = useState([]);
   const [loadingClientes, setLoadingClientes] = useState(true);
   const [errorClientes, setErrorClientes] = useState("");
@@ -68,51 +71,21 @@ export default function RegistrarGenerales() {
     crearPersonaVacia()
   ]);
 
+  const [tipoActo, setTipoActo] = useState("");
+  const [guardadoId, setGuardadoId] = useState(null); // cliente recién guardado
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState("");
 
   const [searchCliente, setSearchCliente] = useState("");
-
-  function crearPersonaVacia() {
-    return {
-      nombre_completo: "",
-      rol: "",
-
-      // ✅ legacy (se autogenera)
-      lugar_nacimiento: "",
-      lugar_nacimiento_estado: "",
-      lugar_nacimiento_ciudad: "",
-
-      fecha_nacimiento: "",
-      ocupacion: "",
-
-      // ✅ estado civil (ahora será select)
-      estado_civil: "",
-
-      // ✅ SOLO cuando estado_civil === "Casado/a"
-      estado_civil_con_quien: "",
-      estado_civil_lugar_fecha: "",
-      estado_civil_regimen: "",
-
-      domicilio: "",
-      colonia: "",
-      telefono_principal: "",
-      telefono_secundario: "",
-      correo_electronico: "",
-      curp: "",
-      rfc: "",
-    };
-  }
-
-
 
   // 🔹 Cargar clientes al montar el componente
   useEffect(() => {
     const fetchClientes = async () => {
       try {
         setLoadingClientes(true);
-        const res = await axios.get(`${API_URL}/clientes`);
-        console.log(res.data);
+        const res = await axios.get(`${API_URL}/clientes/mis-clientes`, {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        });
         // Filtrar solo Asignado / Finalizado
         const filtrados = res.data.filter(
           (c) => c.estado === "Asignado" || c.estado === "Finalizado"
@@ -142,8 +115,6 @@ export default function RegistrarGenerales() {
     clienteData?.motivo && clienteData.motivo.toUpperCase().includes("TESTAMENTO")
   );
 
-  const esTipoConRol = esPoder || esRatificacion || esTestamento;
-
   const rolesDisponibles = esPoder
     ? [
         { value: "Apoderado",   label: "Apoderado",   sub: "(quien recibe)" },
@@ -161,42 +132,8 @@ export default function RegistrarGenerales() {
     setClienteSeleccionado(e.target.value);
   };
 
-  const composeLugarNacimiento = (ciudad = "", estado = "") => {
-    const c = String(ciudad || "").trim();
-    const e = String(estado || "").trim();
-    if (c && e) return `${c}, ${e}`;
-    if (c) return c;
-    if (e) return e;
-    return "";
-  };
-
-  const isCasado = (estadoCivil = "") => String(estadoCivil || "").trim() === "Casado/a";
-
-
-
-  // 🔹 Manejar cambios en los campos de una persona
-  const handleChangePersona = (index, field, value) => {
-    const nuevas = [...personas];
-    const next = { ...nuevas[index], [field]: value };
-
-    // ✅ si cambia estado/ciudad, autocomponer legacy lugar_nacimiento
-    if (field === "lugar_nacimiento_estado" || field === "lugar_nacimiento_ciudad") {
-      const ciudad = next.lugar_nacimiento_ciudad;
-      const estado = next.lugar_nacimiento_estado;
-      next.lugar_nacimiento = composeLugarNacimiento(ciudad, estado);
-    }
-
-    // ✅ si cambia estado civil y ya NO es Casado/a, limpiar campos extra
-    if (field === "estado_civil") {
-      if (!isCasado(value)) {
-        next.estado_civil_con_quien = "";
-        next.estado_civil_lugar_fecha = "";
-        next.estado_civil_regimen = "";
-      }
-    }
-
-    nuevas[index] = next;
-    setPersonas(nuevas);
+  const handleChangePersona = (index, siguiente) => {
+    setPersonas((prev) => prev.map((p, i) => (i === index ? siguiente : p)));
   };
 
 
@@ -219,71 +156,9 @@ export default function RegistrarGenerales() {
       return false;
     }
 
-    for (let i = 0; i < personas.length; i++) {
-      const p = personas[i];
-      // Validar campos obligatorios
-      const camposObligatorios = [
-        "nombre_completo",
-        "lugar_nacimiento_estado",
-        "lugar_nacimiento_ciudad",
-        "fecha_nacimiento",
-        "ocupacion",
-        "estado_civil",
-        "domicilio",
-        "colonia",
-        "telefono_principal", // obligatorio
-        "correo_electronico",
-        "curp",
-        "rfc",
-      ];
-
-      for (const campo of camposObligatorios) {
-        if (!p[campo] || String(p[campo]).trim() === "") {
-          setMensaje(
-            `Falta llenar el campo "${campo.replace("_", " ")}" en la persona ${i + 1}.`
-          );
-          return false;
-        }
-      }
-
-      // ✅ Validación condicional para trámites de Poder: rol obligatorio
-      if (esPoder && !p.rol) {
-        setMensaje(
-          `Debes asignar un rol (Poderdante o Apoderado) a la persona ${i + 1}.`
-        );
-        return false;
-      }
-
-      // ✅ Validación condicional para Casado/a
-      if (String(p.estado_civil || "").trim() === "Casado/a") {
-        const extra = [
-          ["estado_civil_con_quien", "Con quién se casó"],
-          ["estado_civil_lugar_fecha", "Lugar y fecha"],
-          ["estado_civil_regimen", "Régimen"],
-        ];
-
-        for (const [campo, label] of extra) {
-          if (!p[campo] || String(p[campo]).trim() === "") {
-            setMensaje(`Falta llenar "${label}" en la persona ${i + 1}.`);
-            return false;
-          }
-        }
-
-        // (opcional) validar régimen permitido
-        const reg = String(p.estado_civil_regimen || "").trim();
-        const validRegs = ["Bienes separados", "Conyugal"];
-        if (reg && !validRegs.includes(reg)) {
-          setMensaje(`El régimen en la persona ${i + 1} no es válido.`);
-          return false;
-        }
-      }
-
-
-      // Validación básica de correo
-      if (p.correo_electronico && !/\S+@\S+\.\S+/.test(p.correo_electronico)) {
-        setMensaje(`El correo electrónico en la persona ${i + 1} no es válido.`);
-        return false;
-      }
+    if (!tipoActo.trim()) {
+      setMensaje("Indica el tipo de acto u operación.");
+      return false;
     }
 
     // Validación de roles para Poder
@@ -348,6 +223,7 @@ export default function RegistrarGenerales() {
     try {
       setGuardando(true);
       setMensaje("");
+      setGuardadoId(null);
 
       const clienteIdNum = Number(clienteSeleccionado);
 
@@ -358,16 +234,14 @@ export default function RegistrarGenerales() {
 
       const payload = {
         clienteId: clienteIdNum,
-        personas,
+        personas: personas.map((p) => ({ ...datosBasicos(p), tipo_acto: tipoActo.trim() })),
       };
 
-
-      console.log("clienteSeleccionado:", clienteSeleccionado, "tipo:", typeof clienteSeleccionado);
-      console.log("payload a enviar:", payload);
       await axios.post(`${API_URL}/clientes-generales`, payload);
 
 
       setMensaje("Datos generales guardados correctamente.");
+      setGuardadoId(clienteIdNum);
       // Opcional: limpiar formulario
       setPersonas([crearPersonaVacia()]);
     } catch (error) {
@@ -415,7 +289,9 @@ export default function RegistrarGenerales() {
       {loadingClientes && <p>Cargando clientes...</p>}
       {errorClientes && <p style={{ color: "red" }}>{errorClientes}</p>}
 
-      <form onSubmit={handleSubmit}>
+      <GuiaDatosGenerales formRef={formRef} />
+
+      <form ref={formRef} onSubmit={handleSubmit}>
         {/* Select de cliente */}
         <div className="form-group">
           <label>Cliente</label>
@@ -436,6 +312,8 @@ export default function RegistrarGenerales() {
               setClienteSeleccionado(id);
               const data = id ? clientes.find((c) => (c._id ?? c.id) === id) || null : null;
               setClienteData(data);
+              setGuardadoId(null);
+              setTipoActo(data?.motivo || "");
               // resetear roles al cambiar de cliente (los roles dependen del tipo de trámite)
               setPersonas((prev) => prev.map((p) => ({ ...p, rol: "" })));
             }}
@@ -444,6 +322,13 @@ export default function RegistrarGenerales() {
             Puedes escribir el nombre o teléfono para filtrar.
           </small>
         </div>
+        <div className="form-group">
+          <label>Tipo de acto u operación *</label>
+          <input list="rg-tipos-acto" value={tipoActo} onChange={(e) => setTipoActo(e.target.value)} required />
+          <datalist id="rg-tipos-acto">
+            {TIPOS_ACTO.map((t) => <option key={t} value={t} />)}
+          </datalist>
+        </div>
         <hr />
 
         {/* Bloques de personas */}
@@ -451,256 +336,13 @@ export default function RegistrarGenerales() {
           <div key={index} className="persona-block">
             <h3>Persona {index + 1}</h3>
 
-            {/* Fila 1: Nombre, Rol, Lugar nacimiento, Fecha nacimiento */}
-            <div className="form-row">
-              <div className="form-group">
-                <label>Nombre completo *</label>
-                <input
-                  type="text"
-                  value={p.nombre_completo}
-                  onChange={(e) =>
-                    handleChangePersona(index, "nombre_completo", e.target.value)
-                  }
-                  required
-                />
-              </div>
-
-              {esTipoConRol && (
-                <div className="form-group">
-                  <label>Rol en el trámite *</label>
-                  <div className="rol-selector">
-                    {rolesDisponibles.map((rol) => (
-                      <label
-                        key={rol.value}
-                        className={`rol-pill${p.rol === rol.value ? " activo" : ""}`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={p.rol === rol.value}
-                          onChange={() =>
-                            handleChangePersona(index, "rol", p.rol === rol.value ? "" : rol.value)
-                          }
-                        />
-                        {rol.label}{" "}
-                        <span style={{ fontSize: 12, opacity: 0.7 }}>{rol.sub}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-  
-              <div className="form-group birthplace-group">
-                <label>Lugar de nacimiento *</label>
-
-                <div className="birthplace-grid">
-                  <div className="birthplace-field">
-                    <label className="sub-label">Estado *</label>
-                    <input
-                      type="text"
-                      value={p.lugar_nacimiento_estado || ""}
-                      onChange={(e) =>
-                        handleChangePersona(index, "lugar_nacimiento_estado", e.target.value)
-                      }
-                      required
-                    />
-                  </div>
-
-                  <div className="birthplace-field">
-                    <label className="sub-label">Ciudad *</label>
-                    <input
-                      type="text"
-                      value={p.lugar_nacimiento_ciudad || ""}
-                      onChange={(e) =>
-                        handleChangePersona(index, "lugar_nacimiento_ciudad", e.target.value)
-                      }
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* opcional: debug/preview del legacy */}
-                {/* <small className="help-text">Se guardará como: {p.lugar_nacimiento}</small> */}
-              </div>
-
-
-              <div className="form-group">
-                <label>Fecha de nacimiento *</label>
-                <input
-                  type="date"
-                  value={p.fecha_nacimiento}
-                  onChange={(e) =>
-                    handleChangePersona(index, "fecha_nacimiento", e.target.value)
-                  }
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Fila 2: Ocupación, Estado civil, Domicilio */}
-            <div className="form-row">
-              <div className="form-group">
-                <label>Ocupación *</label>
-                <input
-                  type="text"
-                  value={p.ocupacion}
-                  onChange={(e) =>
-                    handleChangePersona(index, "ocupacion", e.target.value)
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Estado civil *</label>
-                <select
-                  value={p.estado_civil}
-                  onChange={(e) => handleChangePersona(index, "estado_civil", e.target.value)}
-                  required
-                >
-                  <option value="">Selecciona una opción...</option>
-                  <option value="Soltero/a">Soltero/a</option>
-                  <option value="Casado/a">Casado/a</option>
-                  <option value="Viudo/a">Viudo/a</option>
-                  <option value="Divorciado/a">Divorciado/a</option>
-                  <option value="Separado/a">Separado/a</option>
-                  <option value="Concubinato/Union de Hecho">Concubinato/Union de Hecho</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Domicilio *</label>
-                <input
-                  type="text"
-                  value={p.domicilio}
-                  onChange={(e) =>
-                    handleChangePersona(index, "domicilio", e.target.value)
-                  }
-                  required
-                />
-              </div>
-            </div>
-
-            {String(p.estado_civil || "").trim() === "Casado/a" && (
-                <div className="form-row form-row-casado">
-                  <div className="form-group">
-                    <label>Con quién se casó *</label>
-                    <input
-                      type="text"
-                      value={p.estado_civil_con_quien || ""}
-                      onChange={(e) =>
-                        handleChangePersona(index, "estado_civil_con_quien", e.target.value)
-                      }
-                      required
-                    />
-
-                  </div>
-
-                  <div className="form-group">
-                    <label>Lugar y fecha *</label>
-                    <input
-                      type="text"
-                      value={p.estado_civil_lugar_fecha || ""}
-                      onChange={(e) =>
-                        handleChangePersona(index, "estado_civil_lugar_fecha", e.target.value)
-                      }
-                      placeholder="Ej. Cd. Juárez, Chih, 15/01/2020"
-                      required
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label>Régimen *</label>
-                    <select
-                      value={p.estado_civil_regimen || ""}
-                      onChange={(e) =>
-                        handleChangePersona(index, "estado_civil_regimen", e.target.value)
-                      }
-                      required
-                    >
-                      <option value="">Selecciona...</option>
-                      <option value="Bienes separados">Bienes separados</option>
-                      <option value="Conyugal">Conyugal</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-
-            {/* Fila 3: Colonia, Teléfono principal, Teléfono secundario */}
-            <div className="form-row">
-              <div className="form-group">
-                <label>Colonia *</label>
-                <input
-                  type="text"
-                  value={p.colonia}
-                  onChange={(e) =>
-                    handleChangePersona(index, "colonia", e.target.value)
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Teléfono principal *</label>
-                <input
-                  type="text"
-                  value={p.telefono_principal}
-                  onChange={(e) =>
-                    handleChangePersona(index, "telefono_principal", e.target.value)
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Teléfono secundario (opcional)</label>
-                <input
-                  type="text"
-                  value={p.telefono_secundario}
-                  onChange={(e) =>
-                    handleChangePersona(index, "telefono_secundario", e.target.value)
-                  }
-                />
-              </div>
-            </div>
-
-            {/* Fila 4: Correo, CURP, RFC */}
-            <div className="form-row">
-              <div className="form-group">
-                <label>Correo electrónico *</label>
-                <input
-                  type="email"
-                  value={p.correo_electronico}
-                  onChange={(e) =>
-                    handleChangePersona(index, "correo_electronico", e.target.value)
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>CURP *</label>
-                <input
-                  type="text"
-                  value={p.curp}
-                  onChange={(e) =>
-                    handleChangePersona(index, "curp", e.target.value)
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>RFC *</label>
-                <input
-                  type="text"
-                  value={p.rfc}
-                  onChange={(e) =>
-                    handleChangePersona(index, "rfc", e.target.value)
-                  }
-                  required
-                />
-              </div>
-            </div>
+            <PersonaForm
+              id={index}
+              persona={p}
+              onChange={(siguiente) => handleChangePersona(index, siguiente)}
+              rolesDisponibles={rolesDisponibles}
+              parte="basica"
+            />
 
             {personas.length > 1 && (
               <button
@@ -730,9 +372,21 @@ export default function RegistrarGenerales() {
         </div>
 
         {mensaje && (
-          <p style={{ marginTop: 10, color: mensaje.includes("Error") ? "red" : "green" }}>
+          <p style={{ marginTop: 10, color: guardadoId ? "green" : "red" }}>
             {mensaje}
           </p>
+        )}
+
+        {guardadoId && (
+          <div className="pf-aviso">
+            Listo. El abogado completa el resto del cliente #{guardadoId} en "Expedientes" → Complemento del abogado,
+            y ahí mismo sube sus documentos.
+            {onIrExpediente && (
+              <button type="button" className="pf-btn" onClick={() => onIrExpediente(guardadoId)}>
+                Ir a su expediente
+              </button>
+            )}
+          </div>
         )}
       </form>
     </div>

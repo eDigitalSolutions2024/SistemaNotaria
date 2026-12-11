@@ -4,6 +4,8 @@ import axios from "axios";
 import Select from "react-select";
 import API_URL from "../api";
 import "../css/ConsultarGenerales.css";
+import PersonaForm, { personaDesdeRegistro, datosBasicos, TIPOS_ACTO } from "./PersonaForm";
+import { MotivoCambio, MOTIVO_VACIO, motivoCompleto, HistorialExpediente, textoUltimoCambio } from "./HistorialExpediente";
 
 // 🔹 Helper para mostrar fecha_nacimiento sin desfase
 const formatDate = (date) => {
@@ -47,12 +49,79 @@ const ConsultarGenerales = () => {
   const [descargandoPDF, setDescargandoPDF] = useState(false);
   const [errorPDF, setErrorPDF] = useState("");
 
+  // edición de un registro (para completar expedientes anteriores)
+  const [edicion, setEdicion] = useState(null); // { id, persona, anterior }
+  const [guardando, setGuardando] = useState(false);
+  const [errorEdicion, setErrorEdicion] = useState("");
+  const [motivo, setMotivo] = useState(MOTIVO_VACIO);
+  const [puedeEditar, setPuedeEditar] = useState(false);
+  const [historialDe, setHistorialDe] = useState(null); // registro cuyo historial se ve
+
+  const cambiarBaja = async (r, accion) => {
+    const texto = window.prompt(`Motivo para ${accion === "baja" ? "dar de baja" : "reactivar"} a "${r.nombre_completo}":`);
+    if (!texto || !texto.trim()) return;
+    try {
+      await axios.post(`${API_URL}/clientes-generales/${r._id}/${accion}`, { motivo: texto.trim() });
+      setEdicion(null);
+      await fetchGenerales(clienteSeleccionado);
+    } catch (error) {
+      setErrorGenerales(error?.response?.data?.message || "No se pudo completar la operación.");
+    }
+  };
+
+  const abrirEdicion = (r) => {
+    setErrorEdicion("");
+    setMotivo({ ...MOTIVO_VACIO, motivo_cambio: r.faltantes?.length ? "Completar expediente" : "" });
+    setEdicion({ id: r._id, persona: { ...personaDesdeRegistro(r), tipo_acto: r.tipo_acto || datosCliente?.motivo || "" }, anterior: r });
+  };
+
+  const guardarEdicion = async (e) => {
+    e.preventDefault();
+    if (!motivoCompleto(motivo)) {
+      setErrorEdicion("Indique el motivo de la actualización.");
+      return;
+    }
+    setGuardando(true);
+    setErrorEdicion("");
+    try {
+      await axios.put(`${API_URL}/clientes-generales/${edicion.id}`, { ...datosBasicos(edicion.persona), ...motivo });
+      setEdicion(null);
+      await fetchGenerales(clienteSeleccionado);
+    } catch (error) {
+      setErrorEdicion(error?.response?.data?.message || "No se pudieron guardar los cambios.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const descargarCuestionario = async (r) => {
+    try {
+      const res = await axios.get(`${API_URL}/clientes-generales/cuestionario/${r._id}`, { responseType: "blob" });
+      const link = document.createElement("a");
+      link.href = window.URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
+      link.download = `cuestionario-${r.clienteId}.pdf`;
+      link.click();
+      window.URL.revokeObjectURL(link.href);
+    } catch (error) {
+      setErrorGenerales("No se pudo generar el cuestionario.");
+    }
+  };
+
+  const rolesDe = (motivo = "") => {
+    const m = String(motivo).toUpperCase();
+    if (m.includes("PODER")) return [{ value: "Apoderado", label: "Apoderado" }, { value: "Poderdante", label: "Poderdante" }];
+    if (m.includes("RATIF") || m.includes("TESTAMENTO")) return [{ value: "Compareciente", label: "Compareciente" }, { value: "Testigo", label: "Testigo" }];
+    return [];
+  };
+
   // Cargar clientes al montar
   useEffect(() => {
     const fetchClientes = async () => {
       try {
         setLoadingClientes(true);
-        const res = await axios.get(`${API_URL}/clientes`);
+        const res = await axios.get(`${API_URL}/clientes/mis-clientes`, {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        });
         // res.data ya viene con: id, nombre, numero_telefono, estado, servicio, tieneCita...
         // Filtramos solo Asignado / Finalizado (igual que en RegistrarGenerales)
         const filtrados = res.data.filter(
@@ -78,6 +147,10 @@ const ConsultarGenerales = () => {
       setLoadingGenerales(true);
       setErrorGenerales("");
       setGenerales([]);
+      setPuedeEditar(false);
+      axios.get(`${API_URL}/clientes-generales/permiso/${clienteId}`)
+        .then((r) => setPuedeEditar(!!r.data?.puedeEditar))
+        .catch(() => setPuedeEditar(false));
 
       const res = await axios.get(
         `${API_URL}/clientes-generales/por-cliente/${clienteId}`
@@ -115,6 +188,7 @@ const ConsultarGenerales = () => {
 
   // Manejar cambio en el select
   const handleChangeCliente = (option) => {
+    setEdicion(null);
     if (!option) {
       setClienteSeleccionado(null);
       setDatosCliente(null);
@@ -280,7 +354,7 @@ const ConsultarGenerales = () => {
                   <tr>
                     <th>#</th>
                     <th>Rol</th>
-                    <th>Nombre completo</th>
+                    <th>Nombre o razón social</th>
                     <th>Lugar de nacimiento</th>
                     <th>Fecha de nacimiento</th>
                     <th>Ocupación</th>
@@ -292,6 +366,7 @@ const ConsultarGenerales = () => {
                     <th>Correo electrónico</th>
                     <th>CURP</th>
                     <th>RFC</th>
+                    <th>Expediente</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -327,6 +402,43 @@ const ConsultarGenerales = () => {
                       <td>{p.correo_electronico}</td>
                       <td>{p.curp}</td>
                       <td>{p.rfc}</td>
+                      <td>
+                        <div style={{ color: p.faltantes?.length ? "#b91c1c" : "#15803d" }} title={(p.faltantes || []).join(", ")}>
+                          {p.faltantes?.length ? `Incompleto (${p.faltantes.length})` : "Completo"}
+                        </div>
+                        {p.bc_pendientes?.length > 0 && (
+                          <div style={{ color: "#b45309" }} title={p.bc_pendientes.join(" · ")}>⚠ Falta Beneficiario Controlador</div>
+                        )}
+                        {p.grado_efectivo && (
+                          <div style={{ color: p.grado_efectivo === "ALTO" ? "#b91c1c" : "#374151" }} title={(p.riesgo_pendientes || []).join(" · ")}>
+                            Riesgo {p.grado_efectivo.toLowerCase()}{p.riesgo_pendientes?.length ? ` · faltan ${p.riesgo_pendientes.length}` : ""}
+                          </div>
+                        )}
+                        {p.alerta_riesgo?.length > 0 && (
+                          <div style={{ color: "#b91c1c" }}>⚠ Riesgo alto en cliente #{p.alerta_riesgo.join(", #")}</div>
+                        )}
+                        {p.grado_efectivo === "ALTO" && (
+                          <button type="button" onClick={() => descargarCuestionario(p)}>Cuestionario</button>
+                        )}
+                        <div className="cg-ec-extra">{textoUltimoCambio(p.ultima_actualizacion)}</div>
+                        {p.revision_pendiente && <div style={{ color: "#b45309", fontWeight: 600 }}>Revisión anual pendiente</div>}
+                        {p.dado_de_baja && <div style={{ color: "#b91c1c", fontWeight: 600 }}>DADO DE BAJA: {p.baja?.motivo}</div>}
+                        {puedeEditar ? (
+                          <>
+                            {!p.dado_de_baja && (
+                              <button type="button" className="pf-btn" onClick={() => abrirEdicion(p)}>
+                                {p.faltantes?.length ? "Completar" : "Editar"}
+                              </button>
+                            )}
+                            <button type="button" className="pf-btn" onClick={() => setHistorialDe(p)}>Ver historial</button>
+                            <button type="button" className="pf-btn" onClick={() => cambiarBaja(p, p.dado_de_baja ? "reactivar" : "baja")}>
+                              {p.dado_de_baja ? "Reactivar" : "Dar de baja"}
+                            </button>
+                          </>
+                        ) : (
+                          <div className="cg-ec-extra">Solo lectura: modifica el abogado asignado, sus asistentes o el administrador.</div>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -334,6 +446,49 @@ const ConsultarGenerales = () => {
 
             </div>
           )}
+        </div>
+      )}
+
+      <HistorialExpediente persona={historialDe} onClose={() => setHistorialDe(null)} />
+
+      {edicion && (
+        <div className="registrar-generales-container pf-edicion">
+          <form onSubmit={guardarEdicion}>
+            <h3>Expediente de {edicion.anterior.nombre_completo}</h3>
+            {!edicion.anterior.primer_apellido && edicion.persona.tipo_persona === "FISICA" && (
+              <div className="pf-aviso">
+                Registro anterior. Nombre capturado: <strong>{edicion.anterior.nombre_completo}</strong>.
+                Sepárelo en nombre(s) y apellidos, y revise el domicilio.
+              </div>
+            )}
+            <div className="form-group">
+              <label>Tipo de acto u operación *</label>
+              <input
+                list="cg-tipos-acto" required value={edicion.persona.tipo_acto}
+                onChange={(e) => setEdicion({ ...edicion, persona: { ...edicion.persona, tipo_acto: e.target.value } })}
+              />
+              <datalist id="cg-tipos-acto">
+                {TIPOS_ACTO.map((t) => <option key={t} value={t} />)}
+              </datalist>
+            </div>
+            <div className="pf-aviso">
+              Aquí se editan los datos básicos. Identificación, Beneficiario Controlador y lo demás se
+              completan en "Expedientes" → Complemento del abogado.
+            </div>
+            <div className="persona-block">
+              <PersonaForm
+                parte="basica"
+                id="edicion"
+                persona={edicion.persona}
+                onChange={(persona) => setEdicion((a) => ({ ...a, persona }))}
+                rolesDisponibles={rolesDe(datosCliente?.motivo)}
+              />
+            </div>
+            <MotivoCambio value={motivo} onChange={setMotivo} />
+            {errorEdicion && <p className="mensaje-error">{errorEdicion}</p>}
+            <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Guardar cambios"}</button>
+            <button type="button" className="pf-btn" onClick={() => setEdicion(null)}>Cancelar</button>
+          </form>
         </div>
       )}
     </div>

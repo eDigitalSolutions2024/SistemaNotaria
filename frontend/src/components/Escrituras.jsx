@@ -13,6 +13,7 @@ import { renderAsync as renderDocxAsync } from 'docx-preview';
 import { resaltarHallazgos, irAHallazgo } from '../utils/resaltarHallazgos';
 import '../css/styles.css';
 import '../css/Escrituras.css';
+import AvisoRiesgoCliente from './AvisoRiesgoCliente';
 import EscrituraEstatus from './EscriturasEstatus';
 import ExpedientePLD from './pld/ExpedientePLD';
 import { listarAvisos } from './pld/pldApi';
@@ -2744,6 +2745,8 @@ const onSaveEdit = async (id) => {
             <div style={{ fontWeight: 700, fontSize: 14.5, color: '#1a2233' }}>Nueva escritura</div>
           </div>
 
+          <AvisoRiesgoCliente clienteId={selectedCliente?._id || selectedCliente?.id} nombre={newRow.cliente} />
+
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: '#667085', letterSpacing: 0.3 }}>CLIENTE</span>
@@ -2987,7 +2990,6 @@ if (sugerido != null) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <span style={{ fontSize: 20 }}>📄</span>
                 <div style={{ fontWeight: 700, fontSize: 14.5, color: '#1a2233' }}>Documento del Poder (Word)</div>
-                <span style={{ fontSize: 11, color: '#8a6d00', fontWeight: 600, marginLeft: 2 }}>· opcional por el momento</span>
               </div>
 
               <label

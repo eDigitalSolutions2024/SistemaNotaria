@@ -11,6 +11,8 @@ const {
 } = require('../utils/clientNameValidation');
 const auth = require('../middleware/auth');
 const { registrar } = require('../utils/bitacora');
+const { equipoDe } = require('../utils/equipo');
+const { clientesVisibles } = require('../utils/accesoExpediente');
 
 function getRole(req) {
   return String(req.user?.role || req.user?.rol || '').toUpperCase();
@@ -235,19 +237,39 @@ if (String(tipoServicio).toLowerCase() === 'presupuesto') {
 
 
 
+// Clientes para Registrar/Consultar datos generales: abogados y asistentes
+// reciben solo los de su equipo.
+router.get('/mis-clientes', auth, async (req, res) => {
+  try {
+    const todos = await Cliente.find().sort({ _id: 1 }).lean();
+    const visibles = await clientesVisibles(req.user, todos);
+    res.json(await conNombreAbogado(visibles));
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ mensaje: 'Error al obtener clientes' });
+  }
+});
+
 //Regresa datos de clientes con abogados asignados
 router.get('/', async (req, res) => {
   try {
-    const clientes = await Cliente.find()
-    .sort({_id: 1 })
-    .populate('abogado_asignado');
+    const clientes = await Cliente.find().sort({ _id: 1 }).lean();
+    res.json(await conNombreAbogado(clientes));
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ mensaje: 'Error al obtener clientes' });
+  }
+});
 
+async function conNombreAbogado(clientes) {
     const abogados = await Abogado.find({}, { _id: 1, nombre: 1 });
     const mapaAbogados = {};
     abogados.forEach(ab => { mapaAbogados[ab._id] = ab.nombre; });
 
     const respuesta = clientes.map(cliente => {
-      const abogadoNombre = cliente.abogado_asignado?.nombre ||
+      // un abogado asignado que ya no existe no cuenta (como hacía populate)
+      const asignado = mapaAbogados[cliente.abogado_asignado] ? cliente.abogado_asignado : null;
+      const abogadoNombre = mapaAbogados[asignado] ||
                             mapaAbogados[cliente.abogado_preferido] ||
                             "No asignado";
 
@@ -256,7 +278,7 @@ router.get('/', async (req, res) => {
         nombre: cliente.nombre,
         numero_telefono: cliente.numero_telefono || '',  // ← NUEVO
         abogado: abogadoNombre,
-        abogado_id: cliente.abogado_asignado?._id || cliente.abogado_preferido || null,
+        abogado_id: asignado || cliente.abogado_preferido || null,
         hora_llegada: cliente.hora_llegada,
         estado: cliente.estado,
         accion: cliente.accion || '',
@@ -266,12 +288,8 @@ router.get('/', async (req, res) => {
       };
     });
 
-    res.json(respuesta);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ mensaje: 'Error al obtener clientes' });
-  }
-});
+    return respuesta;
+}
 
 
 
@@ -339,7 +357,10 @@ router.get('/by-servicio', auth, async (req, res) => {
     if (servicio === 'Presupuesto' && getRole(req) !== 'ADMIN') {
       const miId = Number(req.user?.id);
       if (Number.isFinite(miId)) {
-        filtro.$or = [{ abogado_asignado: miId }, { abogado_preferido: miId }];
+        // Equipo = abogado jefe + sus asistentes: todos ven los clientes del equipo.
+        const eq = await equipoDe(miId);
+        const ids = eq.ids.length ? eq.ids : [miId];
+        filtro.$or = [{ abogado_asignado: { $in: ids } }, { abogado_preferido: { $in: ids } }];
       } else {
         filtro._id = -1; // sin id de usuario válido, no debe ver nada
       }

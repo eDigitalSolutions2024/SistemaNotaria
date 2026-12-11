@@ -16,9 +16,10 @@
  */
 
 const Escritura      = require('../models/Escritura');
-const ClienteGeneral = require('../models/ClienteGeneral');
 const AvisoPLD       = require('../models/AvisoPLD');
 const { detectarObligacion } = require('./detectorObligacion');
+const { ESTADOS_COMPLETABLES, personasDeAviso, completarPersonas } = require('./avisoPersonas');
+const { montoDe, manualVigente, deteccionManual, deteccionDe } = require('./clasificacion');
 
 // ── Constantes ────────────────────────────────────────────────────────────────
 
@@ -28,29 +29,6 @@ const RE_PLACEHOLDER = /^(por definir|—|-{1,3}|pendiente|sin definir|s\/d)$/i;
 const ESTADOS_INMUTABLES = ['PRESENTADO', 'CANCELADO', 'RECHAZADO_SPPLD'];
 
 // ── Helpers internos ──────────────────────────────────────────────────────────
-
-function formatFechaPLD(date) {
-  if (!date) return undefined;
-  const d = new Date(date);
-  if (isNaN(d)) return undefined;
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  return `${dd}/${mm}/${d.getFullYear()}`;
-}
-
-function buildCompareciente(persona) {
-  return {
-    tipoPersona:      'FISICA',
-    nombreCompleto:   persona.nombre_completo || undefined,
-    fechaNacimiento:  formatFechaPLD(persona.fecha_nacimiento),
-    rfc:              persona.rfc  || undefined,
-    curp:             persona.curp || undefined,
-    nacionalidad:     'MEXICANA',
-    domicilio:        [persona.domicilio, persona.colonia].filter(Boolean).join(', ') || undefined,
-    rol:              persona.rol  || undefined,
-    clienteGeneralId: String(persona._id),
-  };
-}
 
 function generarReferenciaOperador(anio, numeroControl) {
   return `NOT-${anio}-${String(numeroControl).padStart(5, '0')}`;
@@ -67,16 +45,6 @@ function calcularFechaConservacion(fechaOperacion) {
   const fe = new Date(fechaOperacion);
   fe.setFullYear(fe.getFullYear() + 10);
   return fe;
-}
-
-async function cargarComparecientes(escritura) {
-  const clienteNum = Number(escritura.cliente);
-  if (!Number.isFinite(clienteNum) || clienteNum <= 0) return [];
-  const personas = await ClienteGeneral
-    .find({ clienteId: clienteNum })
-    .sort({ createdAt: 1 })
-    .lean();
-  return personas.map(buildCompareciente);
 }
 
 // ── Operaciones sobre AvisoPLD ────────────────────────────────────────────────
@@ -100,7 +68,7 @@ async function _crearAviso(escritura, deteccion, usuarioId) {
     portal:               deteccion.portal,
 
     monto:           null,
-    montoPrellenado: escritura.valorAvaluo ?? null,
+    montoPrellenado: montoDe(escritura),
 
     fechaOperacion:   escritura.fecha,
     fechaVencimiento: deteccion.fechaVencimiento,
@@ -117,7 +85,7 @@ async function _crearAviso(escritura, deteccion, usuarioId) {
       nota:        deteccion.razon,
     }],
 
-    comparecientes: await cargarComparecientes(escritura),
+    ...(await personasDeAviso(escritura)),
 
     fechaExpiracionConservacion: calcularFechaConservacion(escritura.fecha),
     noAplicaRazon: deteccion.aplica ? undefined : deteccion.razon,
@@ -131,9 +99,12 @@ async function _crearAviso(escritura, deteccion, usuarioId) {
   await aviso.save();
 }
 
-async function _actualizarAviso(aviso, escritura, deteccion, usuarioId) {
+async function _actualizarAviso(aviso, escritura, deteccionNueva, usuarioId) {
+  const deteccion = aviso.porAcumulacion?.alertaId
+    ? { ...deteccionNueva, aplica: true, fechaVencimiento: aviso.fechaVencimiento }
+    : deteccionNueva;
   const estadoObjetivo       = resolverEstadoInicial(deteccion);
-  const montoPrellenadoNuevo = escritura.valorAvaluo ?? null;
+  const montoPrellenadoNuevo = montoDe(escritura);
 
   // Idempotency early-exit: si ningún campo relevante cambió y el estado objetivo
   // es el mismo, no hay nada que persistir; se omite el save.
@@ -149,7 +120,9 @@ async function _actualizarAviso(aviso, escritura, deteccion, usuarioId) {
   aviso.incisoLegal          = deteccion.incisoLegal;
   aviso.tipoFEP              = deteccion.tipoFEP;
   aviso.descripcionActividad = deteccion.actividad?.nombre;
-  aviso.confianzaDeteccion   = deteccion.confianza;
+  // si el trámite cambió, la clasificación a mano ya no corresponde
+  if (aviso.clasificacionManual && !manualVigente(escritura, aviso)) aviso.clasificacionManual = null;
+  aviso.confianzaDeteccion   = aviso.clasificacionManual ? 'MANUAL' : deteccion.confianza;
   aviso.portal               = deteccion.portal;
   aviso.fechaVencimiento     = deteccion.fechaVencimiento;
   aviso.montoPrellenado      = montoPrellenadoNuevo;
@@ -209,12 +182,12 @@ async function processEscritura(escrituraId, usuarioId = 'sistema') {
 
     if (RE_PLACEHOLDER.test(String(escritura.tipoTramite || '').trim())) return;
 
-    const deteccion = detectarObligacion(escritura);
-
     const aviso = await AvisoPLD.findOne({
       escrituraId: escritura._id,
       tipoAviso:   'ORDINARIO',
     });
+
+    const deteccion = deteccionDe(escritura, aviso);
 
     if (!aviso) {
       if (deteccion.aplica || deteccion.confianza === 'REQUIERE_REVISION') {
@@ -226,6 +199,7 @@ async function processEscritura(escrituraId, usuarioId = 'sistema') {
     if (ESTADOS_INMUTABLES.includes(aviso.estado)) return;
 
     await _actualizarAviso(aviso, escritura, deteccion, usuarioId);
+    await completarPersonas(aviso, escritura, usuarioId);
   } catch (err) {
     if (err.code === 11000) {
       // Race condition: dos invocaciones concurrentes intentaron crear el aviso al mismo
@@ -280,4 +254,76 @@ async function cancelByEscritura(escrituraId, usuarioId = 'sistema') {
   }
 }
 
-module.exports = { processEscritura, cancelByEscritura };
+/**
+ * Deja como pendiente el aviso de una Escritura que, sumada a otras del mismo
+ * cliente, alcanzó el umbral (art. 24 Bis 1). Crea el aviso si no existía.
+ * @returns {Promise<{ generado: boolean, estado: string }>}
+ */
+async function marcarPorAcumulacion(numeroControl, { alertaId, total, umbral, fechaVencimiento, nota, usuario }) {
+  const escritura = await Escritura.findOne({ numeroControl }).lean();
+  if (!escritura) return { generado: false, estado: 'Escritura no encontrada' };
+
+  const filtro = { escrituraId: escritura._id, tipoAviso: 'ORDINARIO' };
+  let aviso = await AvisoPLD.findOne(filtro);
+  if (!aviso) {
+    await _crearAviso(escritura, detectarObligacion(escritura), usuario);
+    aviso = await AvisoPLD.findOne(filtro);
+  }
+  // Los que ya están en trámite, presentados o cancelados no se tocan.
+  if (aviso.estado !== 'NO_APLICA') return { generado: false, estado: aviso.estado };
+
+  aviso.registrarTransicion(aviso.portal === 'DECLARANOT' ? 'PENDIENTE_DECLARANOT' : 'PENDIENTE', 'ACUMULACION', usuario, nota);
+  aviso.porAcumulacion   = { alertaId, total, umbral, fecha: new Date() };
+  aviso.fechaVencimiento = fechaVencimiento;
+  aviso.justificacion    = nota;
+  aviso.noAplicaRazon    = undefined;
+  aviso.updatedBy        = usuario;
+  await aviso.save();
+  return { generado: true, estado: aviso.estado };
+}
+
+/**
+ * Al capturar datos generales: lleva a los avisos las personas que les falten.
+ * Con clienteId, solo los de ese cliente.
+ */
+async function completarAvisos(clienteId) {
+  const filtro = { estado: { $in: ESTADOS_COMPLETABLES }, tipoAviso: 'ORDINARIO' };
+  if (clienteId) {
+    const ids = await Escritura.find({ $or: [{ clienteId }, { cliente: String(clienteId) }] }).distinct('_id');
+    filtro.escrituraId = { $in: ids };
+  }
+  for (const aviso of await AvisoPLD.find(filtro)) {
+    try {
+      const escritura = await Escritura.findById(aviso.escrituraId).lean();
+      if (escritura) await completarPersonas(aviso, escritura, 'sistema');
+    } catch (err) {
+      console.error('[pldService/completar] aviso=%s error=%s', aviso._id, err.message);
+    }
+  }
+}
+
+/**
+ * Fija a mano la actividad de un aviso, o que no es vulnerable.
+ */
+async function clasificarAviso(aviso, escritura, { inciso, motivo, usuario }) {
+  const manual = { inciso, motivo, usuario, fecha: new Date(), tramite: String(escritura.tipoTramite || '') };
+  const d = deteccionManual(escritura, manual);
+  aviso.clasificacionManual  = manual;
+  aviso.incisoLegal          = d.incisoLegal;
+  aviso.tipoFEP              = d.tipoFEP;
+  aviso.descripcionActividad = d.actividad?.nombre || 'No es actividad vulnerable';
+  aviso.portal               = d.portal;
+  aviso.confianzaDeteccion   = 'MANUAL';
+  aviso.montoPrellenado      = montoDe(escritura);
+  aviso.justificacion        = d.razon;
+  aviso.noAplicaRazon        = d.aplica ? undefined : d.razon;
+  aviso.updatedBy            = usuario;
+  const estado = resolverEstadoInicial(d);
+  if (aviso.estado !== estado) aviso.registrarTransicion(estado, 'CLASIFICACION_MANUAL', usuario, d.razon);
+  else aviso.historialEstados.push({ estadoDesde: estado, estadoHasta: estado, evento: 'CLASIFICACION_MANUAL', fecha: new Date(), usuario, nota: d.razon });
+  await aviso.save();
+  await completarPersonas(aviso, escritura, usuario);
+  return aviso;
+}
+
+module.exports = { processEscritura, cancelByEscritura, marcarPorAcumulacion, completarAvisos, clasificarAviso };

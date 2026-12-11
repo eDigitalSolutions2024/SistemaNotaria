@@ -12,6 +12,7 @@ const HistorialEntradaSchema = new Schema(
     fecha:       { type: Date,   default: Date.now },
     usuario:     { type: String },
     nota:        { type: String },
+    motivo:      { type: String }, // motivo capturado al actualizar datos del expediente
   },
   { _id: false }
 );
@@ -89,7 +90,9 @@ const AvisoPLDSchema = new Schema(
     incisoLegal:          { type: String },
     tipoFEP:              { type: String }, // '1'..'9' o null (DeclaraNOT)
     descripcionActividad: { type: String },
-    confianzaDeteccion:   { type: String, enum: ['AUTOMATICA', 'REQUIERE_REVISION'] },
+    confianzaDeteccion:   { type: String, enum: ['AUTOMATICA', 'REQUIERE_REVISION', 'MANUAL'] },
+    // Fijada por una persona: { inciso, tramite, motivo, usuario, fecha }
+    clasificacionManual:  { type: Schema.Types.Mixed, default: null },
     portal:               { type: String, enum: ['SPPLD', 'DECLARANOT'] },
 
     // Datos específicos del tipo de actividad (tipoFEP), no cubiertos por
@@ -106,6 +109,14 @@ const AvisoPLDSchema = new Schema(
     monto:           { type: Number, default: null },
     moneda:          { type: String, default: 'MXN' },
     montoPrellenado: { type: Number }, // valorAvaluo de la Escritura (referencia)
+
+    // Aviso que se debe por acumulación de 6 meses (la escritura sola no llega al umbral)
+    porAcumulacion: {
+      alertaId: { type: String },
+      total:    { type: Number },
+      umbral:   { type: Number },
+      fecha:    { type: Date },
+    },
 
     // Fechas críticas
     fechaOperacion:    { type: Date, required: true },
@@ -136,6 +147,17 @@ const AvisoPLDSchema = new Schema(
     // Comparecientes (snapshot congelado)
     comparecientes:     { type: [ComparecienteSchema], default: [] },
     snapshotCongelado:  { type: Boolean, default: false },
+
+    // Quien solicita materialmente el instrumento (art. 13)
+    solicitante: {
+      nombreCompleto: { type: String },
+      fechaNacimiento: { type: String },
+      curp: { type: String },
+      rfc: { type: String },
+      identificacionNombre: { type: String },
+      identificacionAutoridad: { type: String },
+      identificacionNumero: { type: String },
+    },
 
     // Beneficiarios controladores
     beneficiariosControladores: { type: [BeneficiarioControladorSchema], default: [] },

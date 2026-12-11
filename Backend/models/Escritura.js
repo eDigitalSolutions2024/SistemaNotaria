@@ -18,6 +18,10 @@ const EscrituraSchema = new Schema(
     // cambia a: { type: Number, required: true, index: true, set: numOrNull }
     cliente: { type: String, required: true, index: true },
 
+    // Id real del Cliente (turno). `cliente` puede traer el nombre (legado);
+    // este campo es el ancla estable del expediente digital.
+    clienteId: { type: Number, default: null, index: true },
+
     fecha: { type: Date, required: true },
     abogado: { type: String, required: true, index: true },
 
@@ -105,6 +109,12 @@ const EscrituraSchema = new Schema(
 
     // date: fecha envío NTD
     fechaEnvioNTD: { type: Date, default: null },
+
+    // Cómo se pagó la operación y por qué canal se atendió (prevención de lavado)
+    formasPagoOperacion: { type: [String], default: [] },
+    canalAtencion: { type: String, default: '' },
+    // { categoria, valor, pagos:[{forma,monto,fecha}], anticipado, historial } (Fracc. VI)
+    pagoOperacion: { type: Schema.Types.Mixed, default: null },
 
     // ===== Folios cancelados =====
     // Marca puramente informativa: el número se tomó pero los folios quedaron

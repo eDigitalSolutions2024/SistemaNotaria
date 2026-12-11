@@ -1,0 +1,200 @@
+// src/components/ComplementoAbogado.jsx
+// Pestaña "Completar datos" del expediente: el abogado termina por pasos lo que
+// recepción no captura.
+import React, { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
+import { Alert, Button } from '@mui/material';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+
+import API_URL from '../api';
+import PersonaForm, { personaDesdeRegistro, datosComplemento } from './PersonaForm';
+import SolicitanteInstrumento from './SolicitanteInstrumento';
+import BeneficiariosActo from './BeneficiariosActo';
+import { MotivoCambio, MOTIVO_VACIO, motivoCompleto } from './HistorialExpediente';
+import '../css/RegistrarGenerales.css';
+
+const PERFIL = ['monto_mensual_estimado', 'actos_mensuales_estimados', 'origen_recursos', 'destino_recursos', 'proposito_relacion'];
+const esPreguntaBC = (f) => f.startsWith('¿Conoce');
+const cuantos = (n) => (n ? `Faltan ${n}` : 'Listo');
+
+// Pasos que se llenan por persona
+const PASOS_PERSONA = [
+  {
+    id: 'identificacion', titulo: 'Identificación', ayuda: 'El documento con el que se identificó.',
+    faltan: (r) => (r.faltantes_complemento || []).filter((f) => !esPreguntaBC(f)).length,
+  },
+  {
+    id: 'beneficiario', titulo: 'Beneficiario Controlador', ayuda: '¿Alguien más se beneficia de este acto o lo controla?',
+    faltan: (r) => (r.faltantes_complemento || []).filter(esPreguntaBC).length + (r.bc_pendientes?.length || 0),
+  },
+  {
+    id: 'operaciones', titulo: 'Operaciones', ayuda: 'Cuánto espera operar el cliente y de dónde vienen sus recursos.',
+    faltan: (r) => PERFIL.filter((c) => r[c] === undefined || r[c] === null || r[c] === '').length,
+  },
+  {
+    id: 'riesgo', titulo: 'Grado de riesgo', ayuda: 'Uso interno de la notaría. El cliente no lo ve.',
+    faltan: (r) => r.riesgo_pendientes?.length || 0,
+  },
+];
+
+export default function ComplementoAbogado({ clienteId, personaInicial, solicitante, onGuardado }) {
+  const [personas, setPersonas] = useState(null);
+  const [edicion, setEdicion] = useState(null); // { id, persona, cambiada }
+  const [paso, setPaso] = useState('identificacion');
+  const [motivo, setMotivo] = useState(MOTIVO_VACIO);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const [exito, setExito] = useState('');
+
+  const abrir = useCallback((r) => {
+    setError('');
+    setMotivo({ ...MOTIVO_VACIO, motivo_cambio: r.faltantes_complemento?.length ? 'Completar expediente' : '' });
+    setEdicion({ id: r._id, persona: personaDesdeRegistro(r), cambiada: false });
+  }, []);
+
+  const cargar = useCallback(async () => {
+    try {
+      const { data } = await axios.get(`${API_URL}/clientes-generales/por-cliente/${clienteId}`);
+      const lista = (data || []).filter((r) => !r.dado_de_baja);
+      setPersonas(lista);
+      return lista;
+    } catch (e) {
+      setPersonas([]);
+      setError(e?.response?.data?.message || 'No se pudieron cargar las personas del cliente.');
+      return [];
+    }
+  }, [clienteId]);
+
+  useEffect(() => {
+    cargar().then((lista) => { if (lista.length) abrir(lista[0]); });
+  }, [cargar, abrir]);
+
+  const elegirPersona = useCallback((r) => {
+    if (edicion?.id === r._id) return;
+    if (edicion?.cambiada && !window.confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
+    setExito('');
+    abrir(r);
+  }, [edicion, abrir]);
+
+  // se llegó desde el botón "Completar datos" de una persona en el resumen
+  useEffect(() => {
+    const r = personas?.find((x) => x._id === personaInicial?.id);
+    if (r) { elegirPersona(r); setPaso('identificacion'); }
+    // solo cuando se vuelve a pedir una persona
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [personaInicial]);
+
+  if (personas === null) return <div className="exp-card">Cargando…</div>;
+  if (!personas.length) {
+    return <div className="exp-card">{error || 'Primero registre sus datos generales en "Registrar" → Datos generales.'}</div>;
+  }
+
+  const actual = personas.find((r) => r._id === edicion?.id) || personas[0];
+  const pasos = [
+    ...PASOS_PERSONA.map((p) => {
+      const n = p.faltan(actual);
+      return { ...p, estado: cuantos(n), listo: !n };
+    }),
+    {
+      id: 'solicitante', titulo: 'Solicitante', ayuda: 'Quién vino a pedir el instrumento.',
+      estado: cuantos(solicitante?.pendientes?.length || 0), listo: !solicitante?.pendientes?.length,
+    },
+    { id: 'beneficiarios', titulo: 'Beneficiarios', ayuda: 'Herederos, legatarios o fideicomisarios.', estado: 'Si aplica', opcional: true },
+  ];
+  const indice = pasos.findIndex((p) => p.id === paso);
+  const info = pasos[indice];
+  const dePersona = PASOS_PERSONA.some((p) => p.id === paso);
+  const siguiente = pasos[indice + 1];
+
+  const guardar = async (e) => {
+    e.preventDefault();
+    setExito('');
+    if (!edicion.cambiada) { setPaso(siguiente.id); return; }
+    if (!motivoCompleto(motivo)) { setError('Indique el motivo de la actualización.'); return; }
+    setGuardando(true);
+    setError('');
+    try {
+      await axios.put(`${API_URL}/clientes-generales/${edicion.id}`, {
+        ...datosComplemento(edicion.persona), ...motivo, seccion: 'COMPLEMENTO',
+      });
+      const lista = await cargar();
+      const guardada = lista.find((r) => r._id === edicion.id);
+      if (guardada) abrir(guardada);
+      setExito('Guardado.');
+      setPaso(siguiente.id);
+      onGuardado?.();
+    } catch (err) {
+      setError(err?.response?.data?.message || 'No se pudieron guardar los cambios.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <>
+      {personas.length > 1 && (
+        <div className="exp-selector">
+          {personas.map((r) => (
+            <button key={r._id} type="button" className={r._id === actual._id ? 'activo' : ''} onClick={() => elegirPersona(r)}>
+              {r.nombre_completo}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="exp-pasos">
+        {pasos.map((p, i) => (
+          <button
+            key={p.id} type="button" onClick={() => { setPaso(p.id); setError(''); setExito(''); }}
+            className={`exp-paso ${p.id === paso ? 'activo' : ''} ${p.listo ? 'listo' : ''} ${p.opcional ? 'opcional' : ''}`}
+          >
+            <span className="exp-paso-num">{p.listo ? <CheckCircleIcon fontSize="small" /> : i + 1}</span>
+            <span>
+              <span className="exp-paso-titulo">{p.titulo}</span>
+              <span className="exp-paso-estado">{p.estado}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="exp-card">
+        <div className="exp-paso-cab">
+          <h3>{info.titulo}</h3>
+          <span className="exp-tenue">{info.ayuda}</span>
+        </div>
+
+        {exito && <Alert severity="success" sx={{ mb: 1 }}>{exito}</Alert>}
+
+        {dePersona && edicion && (
+          <div className="registrar-generales-container exp-form">
+            <form onSubmit={guardar}>
+              <div className="persona-block">
+                <PersonaForm
+                  key={edicion.id}
+                  parte="complemento"
+                  seccion={paso}
+                  riesgo
+                  persona={edicion.persona}
+                  onChange={(persona) => setEdicion((a) => ({ ...a, persona, cambiada: true }))}
+                />
+              </div>
+              {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
+              <div className="exp-pie">
+                {edicion.cambiada && <MotivoCambio value={motivo} onChange={setMotivo} />}
+                <div className="exp-pie-botones">
+                  {indice > 0 && <Button onClick={() => setPaso(pasos[indice - 1].id)}>Anterior</Button>}
+                  <Button type="submit" variant="contained" disabled={guardando}>
+                    {guardando ? 'Guardando…' : edicion.cambiada ? 'Guardar y continuar' : 'Continuar'}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {paso === 'solicitante' && <SolicitanteInstrumento clienteId={clienteId} version={personas.length} onGuardado={onGuardado} />}
+        {paso === 'beneficiarios' && <BeneficiariosActo clienteId={clienteId} />}
+      </div>
+    </>
+  );
+}

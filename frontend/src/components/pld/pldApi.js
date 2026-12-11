@@ -90,17 +90,23 @@ export async function listarCatalogo(catalogoId, fecha) {
  * endpoint de escritura del módulo además de generar-xml — alcance
  * acotado a ese arreglo, no un PATCH genérico del aviso.
  */
-export async function guardarComparecientes(avisoId, comparecientes) {
-  const { data } = await axios.put(`${API}/pld/avisos/${avisoId}/comparecientes`, { comparecientes });
+export async function guardarComparecientes(avisoId, comparecientes, motivo) {
+  const { data } = await axios.put(`${API}/pld/avisos/${avisoId}/comparecientes`, { comparecientes, ...motivo });
   return data; // { guardado: true, aviso }
+}
+
+/** Copia al aviso los beneficiarios controladores del expediente de identificación. */
+export async function traerBeneficiarios(avisoId, motivo) {
+  const { data } = await axios.post(`${API}/pld/avisos/${avisoId}/beneficiarios`, { ...motivo });
+  return data;
 }
 
 /**
  * Guardado parcial de datosActividad (pantalla Actividad). Mismo patrón
  * acotado que guardarComparecientes.
  */
-export async function guardarActividad(avisoId, datosActividad) {
-  const { data } = await axios.put(`${API}/pld/avisos/${avisoId}/actividad`, { datosActividad });
+export async function guardarActividad(avisoId, datosActividad, motivo) {
+  const { data } = await axios.put(`${API}/pld/avisos/${avisoId}/actividad`, { datosActividad, ...motivo });
   return data; // { guardado: true, aviso }
 }
 

@@ -1,5 +1,7 @@
 'use strict';
 
+const { equipoDe } = require('../utils/equipo');
+
 // Roles PLD (independientes del sistema de turnos)
 const PLD_ROLES = Object.freeze({
   ADMINISTRADOR: 'ADMINISTRADOR',
@@ -91,7 +93,7 @@ function resolverRolPLD(userOrRole) {
  * @param {string} permiso — clave de PERMISOS_PLD (e.g. 'puedeDetectar')
  */
 function requirePermisoPLD(permiso) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     const rolPLD = resolverRolPLD(req.user);
     if (!rolPLD) {
       return res.status(403).json({ mensaje: 'Sin acceso al módulo PLD.' });
@@ -104,6 +106,15 @@ function requirePermisoPLD(permiso) {
     }
     req.rolPLD    = rolPLD;
     req.permisos  = permisos;
+    // abogado y asistentes se ven entre sí
+    const rolSistema = String(req.user?.role || '').toUpperCase();
+    if (!permisos.puedeVerTodo && ['ABOGADO', 'ASISTENTE'].includes(rolSistema)) {
+      try {
+        req.nombresEquipo = (await equipoDe(req.user.id)).nombres;
+      } catch (e) {
+        console.error('[pld/roles] equipo:', e.message);
+      }
+    }
     next();
   };
 }
@@ -115,6 +126,7 @@ function requirePermisoPLD(permiso) {
  */
 function buildFiltroScope(req) {
   if (req.permisos?.puedeVerTodo) return {};
+  if (req.nombresEquipo?.length) return { abogado: { $in: req.nombresEquipo } };
   return { abogado: req.user.nombre };
 }
 

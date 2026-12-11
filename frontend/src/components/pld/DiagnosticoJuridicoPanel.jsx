@@ -36,7 +36,7 @@ const PANEL_WIDTH = 320;
 
 const ACCIONES_MOTOR = {
   SOLICITAR_DATO_FALTANTE: { texto: 'Completa el dato faltante de la actividad para que el motor pueda decidir.', seccion: 'actividad' },
-  IDENTIFICAR_BENEFICIARIO_CONTROLADOR: { texto: 'Identifica al beneficiario controlador — requerido por esta actividad, sin pantalla dedicada todavía.', seccion: null },
+  IDENTIFICAR_BENEFICIARIO_CONTROLADOR: { texto: 'Identifica al beneficiario controlador: captúralo en Datos generales del cliente y tráelo al aviso.', seccion: 'datosGenerales' },
 };
 
 function VeredictoChip({ aplicaPLD }) {

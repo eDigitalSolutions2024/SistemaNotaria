@@ -4,6 +4,8 @@ import axios from "axios";
 import "../css/ReciboNotaria17.css";
 import { useAuth } from "../auth/AuthContext";
 
+const FORMAS_PAGO = [["EFECTIVO", "Efectivo"], ["TRANSFERENCIA", "Transferencia"], ["CHEQUE", "Cheque"], ["TARJETA", "Tarjeta"], ["METALES", "Metales preciosos"], ["OTRO", "Otro"]];
+
 
 const API = process.env.REACT_APP_API_URL || "http://localhost:4000";
 const SAVE_URL = `${API}/recibos`;
@@ -64,6 +66,7 @@ export default function ReciboNotaria17({ row }) {
     control: "",
     totalTramite: "",
     totalPagado: "",      // Escritura: pagado acumulado (solo lectura)
+    pagos: [{ forma: "", monto: "" }], // forma(s) de pago de este recibo
     abono: "",            // Escritura: abono del recibo actual
     /*totalImpuestos: "",
     valorAvaluo: "",
@@ -447,6 +450,7 @@ export default function ReciboNotaria17({ row }) {
   /* ---------------- helpers / validación / submit ---------------- */
 
   const resetFormForType = (tipo, keepFecha) => ({
+    pagos: [{ forma: "", monto: "" }],
     fecha: keepFecha || hoy,
     tipoTramite: tipo,
     recibiDe: "",
@@ -538,6 +542,16 @@ export default function ReciboNotaria17({ row }) {
     }
   }
 
+  const pagos = f.pagos?.length ? f.pagos : [{ forma: "", monto: "" }];
+  const cambiarPago = (i, cambios) => setF((prev) => ({ ...prev, pagos: pagos.map((x, j) => (j === i ? { ...x, ...cambios } : x)) }));
+  if (pagoActual > 0) {
+    if (pagos.some((x) => !x.forma)) {
+      errors.pagos = "Seleccione la forma de pago";
+    } else if (pagos.length > 1 && Math.abs(pagos.reduce((s, x) => s + toNum(x.monto), 0) - pagoActual) > 0.01) {
+      errors.pagos = `Los montos deben sumar $${fmtMoney(pagoActual)}`;
+    }
+  }
+
   if (f.tipoTramite === "Protocolito" && !String(f.control || "").trim()) {
     errors.control = "Requerido";
   }
@@ -567,6 +581,7 @@ export default function ReciboNotaria17({ row }) {
         totalTramite: toNum(f.totalTramite),
         totalPagado: totalPagadoEnviar,
         abono: usaAbono ? abonoNum : undefined,
+        pagos: pagos.map((x) => ({ forma: x.forma, monto: pagos.length > 1 ? toNum(x.monto) : totalPagadoEnviar })),
         restante,
         /*totalImpuestos: toNum(f.totalImpuestos),
         valorAvaluo: toNum(f.valorAvaluo),
@@ -973,6 +988,24 @@ export default function ReciboNotaria17({ row }) {
                 />
               </Field>
             )}
+
+            <Field label="Forma de pago *" error={errors.pagos} className="span-2">
+              {pagos.map((x, i) => (
+                <div key={i} style={{ display: "flex", gap: 8, marginBottom: 6, alignItems: "center" }}>
+                  <select value={x.forma} onChange={(e) => cambiarPago(i, { forma: e.target.value })} style={{ flex: 1 }}>
+                    <option value="">Selecciona…</option>
+                    {FORMAS_PAGO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                  </select>
+                  {pagos.length > 1 && (
+                    <>
+                      <input placeholder="Monto" inputMode="decimal" value={x.monto} onChange={(e) => cambiarPago(i, { monto: e.target.value })} style={{ width: 140 }} />
+                      <button type="button" onClick={() => setF({ ...f, pagos: pagos.filter((_, j) => j !== i) })} style={{ background: "none", border: "none", color: "#2563eb", padding: 0, width: "auto", alignSelf: "flex-start", cursor: "pointer", textDecoration: "underline", boxShadow: "none" }}>Quitar</button>
+                    </>
+                  )}
+                </div>
+              ))}
+              <button type="button" onClick={() => setF({ ...f, pagos: [...pagos, { forma: "", monto: "" }] })} style={{ background: "none", border: "none", color: "#2563eb", padding: 0, width: "auto", alignSelf: "flex-start", cursor: "pointer", textDecoration: "underline", boxShadow: "none" }}>+ Pagó con más de una forma</button>
+            </Field>
 
             <Field label="Restante (auto)">
               <input

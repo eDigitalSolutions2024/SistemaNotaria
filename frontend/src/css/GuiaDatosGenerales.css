@@ -1,0 +1,146 @@
+/* Recorrido guiado de datos generales */
+.registrar-generales-container button.guia-boton-inicio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 16px;
+  border: 3px solid #f59e0b;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* campo resaltado */
+.registrar-generales-container .guia-activa {
+  outline: 4px solid #f59e0b;
+  outline-offset: 6px;
+  border-radius: 8px;
+  background: #fffbeb;
+  scroll-margin-top: 120px;
+}
+
+/* espacio para que los últimos campos puedan quedar sobre el panel */
+.registrar-generales-container form.guia-en-curso {
+  margin-bottom: 65vh !important;
+}
+
+.guia-panel {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 1500;
+  width: min(760px, calc(100vw - 24px));
+  max-height: 55vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 16px 20px;
+  background: #fff;
+  border: 3px solid #f59e0b;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  text-align: left;
+}
+
+.guia-panel h3 {
+  margin: 8px 0 6px;
+  font-size: 24px;
+  color: #1a202c;
+}
+
+.registrar-generales-container .guia-panel p {
+  margin: 4px 0;
+  padding: 0;
+  text-align: left;
+  font-size: 19px;
+  line-height: 1.4;
+  color: #1f2937;
+}
+
+.registrar-generales-container .guia-panel p.guia-pregunta {
+  font-weight: 700;
+}
+
+.registrar-generales-container .guia-panel p.guia-nota {
+  font-size: 15px;
+  color: #6b7280;
+}
+
+.registrar-generales-container .guia-panel p.guia-aviso {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-weight: 600;
+}
+
+.guia-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #92400e;
+}
+
+.guia-cerrar {
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.guia-barra {
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: #fef3c7;
+  overflow: hidden;
+}
+
+.guia-barra > div {
+  height: 100%;
+  background: #f59e0b;
+}
+
+.guia-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.guia-botones button {
+  min-height: 52px;
+  padding: 10px 22px;
+  border-radius: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.guia-sec {
+  border: 2px solid #d1d5db;
+  background: #fff;
+  color: #374151;
+}
+
+.guia-sec:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.guia-pri {
+  margin-left: auto;
+  border: 2px solid #2563eb;
+  background: #2563eb;
+  color: #fff;
+}

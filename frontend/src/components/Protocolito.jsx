@@ -15,6 +15,7 @@ import CustodiaControl from './custodia/CustodiaControl';
 
 import '../css/styles.css';
 import '../css/Protocolito.css';
+import AvisoRiesgoCliente from './AvisoRiesgoCliente';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010';
 // Socket.io toma la parte de la URL después del host como namespace, no como
@@ -1566,6 +1567,8 @@ const descargarPlantilla = (id) => {
             <span style={{ fontSize: 20 }}>📝</span>
             <div style={{ fontWeight: 700, fontSize: 14.5, color: '#1a2233' }}>Nuevo trámite</div>
           </div>
+
+          <AvisoRiesgoCliente clienteId={selectedCliente?._id || selectedCliente?.id} nombre={newRow.cliente} />
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

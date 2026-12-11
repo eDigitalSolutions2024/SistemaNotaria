@@ -428,3 +428,96 @@ input:required:valid {
   accent-color: #7c3aed;
 }
 
+/* ==== Expediente de identificación (PersonaForm) ==== */
+.pf-titulo {
+  margin: 18px 0 10px;
+  font-size: 15px;
+  color: #0369a1;
+  border-bottom: 1px solid #bae6fd;
+  padding-bottom: 4px;
+}
+
+.persona-block .form-row {
+  margin-bottom: 12px;
+}
+
+.registrar-generales-container label.pf-casilla {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 6px 0 10px;
+  text-align: left;
+  font-size: 14px;
+  color: #374151;
+  cursor: pointer;
+}
+
+/* los estilos generales de input estiran la casilla a todo el ancho */
+.registrar-generales-container label.pf-casilla input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 17px !important;
+  height: 17px !important;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  accent-color: #3b82f6;
+  cursor: pointer;
+}
+
+.registrar-generales-container label.pf-casilla span {
+  flex: 0 1 auto;
+  text-align: left;
+}
+
+.pf-aviso {
+  margin: 10px 0 14px;
+  padding: 10px 14px;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #78350f;
+}
+
+.pf-btn {
+  margin: 6px 0 0 8px;
+  padding: 6px 12px;
+  border: 1px solid #2563eb;
+  border-radius: 6px;
+  background: #fff;
+  color: #1d4ed8;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* el buscador interno de las listas no debe heredar el estilo de los inputs */
+.form-group input.geo__input {
+  width: 100% !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.registrar-generales-container.pf-edicion {
+  min-height: 0 !important;
+  padding: 0 !important;
+}
+
+/* Beneficiario Controlador */
+.pf-beneficiario {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+/* Expediente de un beneficiario dentro de su tarjeta */
+.registrar-generales-container.benef-expediente {
+  min-height: 0 !important;
+  padding: 12px 0 !important;
+  background: transparent !important;
+}

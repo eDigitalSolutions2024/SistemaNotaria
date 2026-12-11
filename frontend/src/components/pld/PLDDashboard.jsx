@@ -57,6 +57,7 @@ const ESTADOS_AVISO = [
 
 const FILTROS_INICIALES = {
   estado: '', desde: '', hasta: '', tipoActo: '', abogado: '', numeroControl: '', compareciente: '', q: '',
+  montoMin: '', montoMax: '',
   vencimiento: '',
 };
 
@@ -319,7 +320,7 @@ export default function PLDDashboard() {
     }
   }
 
-  const filtrosAvanzadosActivos = ['desde', 'hasta', 'tipoActo', 'numeroControl', 'compareciente', 'abogado']
+  const filtrosAvanzadosActivos = ['desde', 'hasta', 'tipoActo', 'numeroControl', 'compareciente', 'abogado', 'montoMin', 'montoMax']
     .filter((campo) => filtrosInput[campo] !== '').length;
 
   function NoRowsOverlay() {
@@ -400,6 +401,11 @@ export default function PLDDashboard() {
       field: 'comparecientes', headerName: 'Compareciente(s)', flex: 1, minWidth: 200, sortable: false,
       valueGetter: (value) => resumenComparecientes(value),
       renderCell: (params) => <span title={params.value}>{params.value}</span>,
+    },
+    {
+      field: 'monto', headerName: 'Monto', width: 140, sortable: false,
+      valueGetter: (value, row) => value ?? row.montoPrellenado ?? null,
+      valueFormatter: (value) => (value == null ? '—' : Number(value).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })),
     },
     {
       field: 'abogado', headerName: 'Responsable', width: 170, valueGetter: (value) => value || '—',
@@ -527,10 +533,17 @@ export default function PLDDashboard() {
                 sx={{ minWidth: 150 }}
               />
               <TextField
-                label="Compareciente" size="small" value={filtrosInput.compareciente}
+                label="Nombre del cliente o compareciente" size="small" value={filtrosInput.compareciente}
                 onChange={(e) => actualizarFiltro('compareciente', e.target.value)}
-                sx={{ minWidth: 170 }}
+                sx={{ minWidth: 270 }}
               />
+              {[['montoMin', 'Monto desde ($)'], ['montoMax', 'Monto hasta ($)']].map(([campo, etiqueta]) => (
+                <TextField
+                  key={campo} label={etiqueta} type="number" size="small" value={filtrosInput[campo]}
+                  inputProps={{ min: 0 }} onChange={(e) => actualizarFiltro(campo, e.target.value)}
+                  sx={{ width: 160 }}
+                />
+              ))}
               {puedeVerTodo && (
                 <TextField
                   label="Abogado responsable" size="small" value={filtrosInput.abogado}

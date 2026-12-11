@@ -18,6 +18,9 @@ const protocolitoSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  // Id del Cliente (turno) de origen; ancla del expediente digital. Los
+  // protocolitos anteriores no lo tienen y se resuelven por nombre.
+  clienteId: { type: Number, default: null, index: true },
   fecha: {
     type: Date,
     required: true

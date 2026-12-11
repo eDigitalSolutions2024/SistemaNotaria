@@ -28,6 +28,7 @@ import ExpedientePLDSidebar from './ExpedientePLDSidebar';
 import ExpedientePLDHeader from './ExpedientePLDHeader';
 import ExpedientePLDStepper from './ExpedientePLDStepper';
 import DiagnosticoJuridicoPanel from './DiagnosticoJuridicoPanel';
+import ContextoExpediente from './ContextoExpediente';
 import DashboardTab from './tabs/DashboardTab';
 import DatosGeneralesTab from './tabs/DatosGeneralesTab';
 import ActividadTab from './tabs/ActividadTab';
@@ -59,6 +60,7 @@ export default function ExpedientePLD({ escrituraId, row, onClose, tabInicial = 
   const [diagnostico, setDiagnostico] = useState(null);
   const [diagnosticoError, setDiagnosticoError] = useState(null);
   const [cargandoDiagnostico, setCargandoDiagnostico] = useState(false);
+  const [version, setVersion] = useState(0); // recarga tras clasificar o traer personas
 
   useEffect(() => {
     let cancelado = false;
@@ -96,7 +98,7 @@ export default function ExpedientePLD({ escrituraId, row, onClose, tabInicial = 
     })();
 
     return () => { cancelado = true; };
-  }, [row?.numeroControl]);
+  }, [row?.numeroControl, version]);
 
   // Única fuente de verdad de completitud — Sidebar, Dashboard y
   // Validaciones la reciben por prop en vez de recalcularla cada uno.
@@ -173,6 +175,7 @@ export default function ExpedientePLD({ escrituraId, row, onClose, tabInicial = 
 
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <ExpedientePLDHeader row={row} aviso={aviso} onVolver={onClose} />
+          <ContextoExpediente aviso={aviso} puedeEditar={puedeEditar} onCambio={() => setVersion((v) => v + 1)} />
           <ExpedientePLDStepper tabActivo={tabActivo} onChange={setTabActivo} completitud={completitud} aviso={aviso} />
 
           {tabActivo === 'dashboard' && (

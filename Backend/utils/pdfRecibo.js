@@ -4,6 +4,8 @@ const QRCode = require('qrcode');
 const fs = require('fs');
 const path = require('path');
 
+const { textoPagos } = require('./formasPago');
+
 function money(n) {
   const v = Number(n || 0);
   return `$${v.toLocaleString('es-MX', {
@@ -206,13 +208,13 @@ function drawHeaderBar(
   doc.font('Helvetica-Bold').fontSize(9).fillColor('#000')
      .text('Presupuesto', box1x + 6, y + 4, { width: boxW - 12, align: 'left' });
   doc.font('Helvetica').fontSize(10).fillColor('#000')
-     .text(money(totalTramite), box1x + 6, y + 12, { width: boxW - 12, align: 'right' });
+     .text(money(totalTramite), box1x + 6, y + 20, { width: boxW - 12, align: 'right' });
 
   doc.lineWidth(0.8).strokeColor('#d3d3d3').rect(box2x, y, boxW, boxH).stroke();
   doc.font('Helvetica-Bold').fontSize(9).fillColor('#000')
      .text('Total', box2x + 6, y + 4, { width: boxW - 12, align: 'left' });
   doc.font('Helvetica').fontSize(10).fillColor('#000')
-     .text(money(totalPagado), box2x + 6, y + 12, { width: boxW - 12, align: 'right' });
+     .text(money(totalPagado), box2x + 6, y + 20, { width: boxW - 12, align: 'right' });
 
   // “RECIBO # <folio>”
   const safeLeft = xTitle + 160;
@@ -237,17 +239,70 @@ function drawRowLine(doc, x1, x2, y) {
     .stroke();
 }
 
-function drawLabelValue(doc, label, value, x, y, wLabel, wValue) {
-  doc.font('Helvetica-Bold').fontSize(9).fillColor('#000').text(label + ':', x, y, {
-    width: wLabel,
-  });
-  doc.font('Helvetica').fontSize(9).fillColor('#000').text(value || '—', x + wLabel + 4, y, {
-    width: wValue,
-  });
-  return y + 16;
+const NOTA_PIE =
+  'ESTE DOCUMENTO NO TIENE EFECTOS FISCALES Y AMPARA EL IMPORTE QUE ' +
+  'HABRA DE PAGARSE A LAS DIVERSAS DEPENDENCIAS QUIENES EXPEDIRAN LOS ' +
+  'COMPROBANTES FISCALES A NOMBRE DEL INTERESADO';
+
+const LABEL_W = 120;      // ancho de la columna de etiquetas
+const COL_QR_W = 90;      // ancho de la columna del QR
+const BLOQUE_MIN_H = 310; // alto mínimo de ORIGINAL/COPIA
+const SEPARADOR_H = 40;
+
+/** Filas de la tabla del recibo: [etiqueta, valor] */
+function filasRecibo(data) {
+  const etiquetaControl = data.tipoTramite === 'Protocolito' ? '# Trámite' : 'Control';
+  const restante = Number(
+    data.restante ?? Math.max(0, (data.totalTramite || 0) - (data.totalPagado || 0))
+  );
+
+  return [
+    ['Fecha', formatFechaES(data.fecha)],
+    ['Tipo de trámite', data.tipoTramite],
+    ['Recibí de', data.recibiDe],
+    ['Abogado Responsable', data.abogado],
+    ['Concepto', data.concepto],
+    [etiquetaControl, data.control],
+    ['Total del Trámite', money(data.totalTramite)],
+    // Abono visible cuando > 0
+    ...(Number(data.abono || 0) > 0 ? [['Abono (este recibo)', money(data.abono)]] : []),
+    ['Total Pagado', money(data.totalPagado)],
+    ...(data.pagos?.length ? [['Forma de pago', textoPagos(data.pagos)]] : []),
+    ['Restante', money(restante)],
+  ].map(([label, value]) => [label, String(value || '—')]);
 }
 
-async function drawBloque(doc, data, etiqueta, assets) {
+/** Alto de una fila según las líneas que ocupe el valor (mínimo 16) */
+function altoFila(doc, value, wValue, fontSize) {
+  doc.font('Helvetica').fontSize(fontSize);
+  return Math.max(16, Math.ceil(doc.heightOfString(value, { width: wValue })) + 5);
+}
+
+/** Alto total que ocupará un bloque, sin dibujarlo */
+function altoBloque(doc, data, fontSize) {
+  const wContent = doc.page.width - doc.page.margins.left - doc.page.margins.right - COL_QR_W - 8;
+  const filas = filasRecibo(data).reduce(
+    (suma, [, value]) => suma + altoFila(doc, value, wContent - LABEL_W - 4, fontSize),
+    0
+  );
+  doc.font('Helvetica-Oblique').fontSize(8);
+  const nota = doc.heightOfString(NOTA_PIE, { width: wContent, align: 'justify' });
+  // encabezado (60) + filas + firmas (42) + nota al pie
+  return Math.max(BLOQUE_MIN_H, 60 + filas + 42 + Math.ceil(nota) + 4);
+}
+
+function drawLabelValue(doc, label, value, x, y, wValue, fontSize) {
+  const alto = altoFila(doc, value, wValue, fontSize);
+  doc.font('Helvetica-Bold').fontSize(9).fillColor('#000').text(label + ':', x, y, {
+    width: LABEL_W,
+  });
+  doc.font('Helvetica').fontSize(fontSize).fillColor('#000').text(value, x + LABEL_W + 4, y, {
+    width: wValue,
+  });
+  return y + alto;
+}
+
+async function drawBloque(doc, data, etiqueta, assets, fontSize) {
   const left = doc.page.margins.left;
   const right = doc.page.width - doc.page.margins.right;
 
@@ -280,57 +335,16 @@ async function drawBloque(doc, data, etiqueta, assets) {
   }
 
   // Contenido (tipo tabla)
-  const colLeftW = 90;
-  const x1 = left + colLeftW + 8;
+  const x1 = left + COL_QR_W + 8;
   const x2 = right;
   const wContent = right - x1;
 
   let yy = y;
 
-  yy = drawLabelValue(doc, 'Fecha', formatFechaES(data.fecha), x1, yy, 110, wContent - 110);
-  drawRowLine(doc, x1, x2, yy - 2);
-
-  yy = drawLabelValue(doc, 'Tipo de trámite', data.tipoTramite || '—', x1, yy, 120, wContent - 120);
-  drawRowLine(doc, x1, x2, yy - 2);
-
-  yy = drawLabelValue(doc, 'Recibí de', data.recibiDe || '—', x1, yy, 120, wContent - 120);
-  drawRowLine(doc, x1, x2, yy - 2);
-
-  yy = drawLabelValue(
-    doc,
-    'Abogado Responsable',
-    data.abogado || '—',
-    x1,
-    yy,
-    120,
-    wContent - 120
-  );
-  drawRowLine(doc, x1, x2, yy - 2);
-
-  yy = drawLabelValue(doc, 'Concepto', data.concepto || '—', x1, yy, 120, wContent - 120);
-  drawRowLine(doc, x1, x2, yy - 2);
-
-  const etiquetaControl = data.tipoTramite === 'Protocolito' ? '# Trámite' : 'Control';
-  yy = drawLabelValue(doc, etiquetaControl, data.control || '—', x1, yy, 120, wContent - 120);
-  drawRowLine(doc, x1, x2, yy - 2);
-
-  yy = drawLabelValue(doc, 'Total del Trámite', money(data.totalTramite), x1, yy, 120, 140);
-  drawRowLine(doc, x1, x2, yy - 2);
-
-  // Abono visible cuando > 0
-  if (Number(data.abono || 0) > 0) {
-    yy = drawLabelValue(doc, 'Abono (este recibo)', money(data.abono), x1, yy, 120, 140);
+  for (const [label, value] of filasRecibo(data)) {
+    yy = drawLabelValue(doc, label, value, x1, yy, wContent - LABEL_W - 4, fontSize);
     drawRowLine(doc, x1, x2, yy - 2);
   }
-
-  yy = drawLabelValue(doc, 'Total Pagado', money(data.totalPagado), x1, yy, 120, 140);
-  drawRowLine(doc, x1, x2, yy - 2);
-
-  const restante = Number(
-    data.restante ?? Math.max(0, (data.totalTramite || 0) - (data.totalPagado || 0))
-  );
-  yy = drawLabelValue(doc, 'Restante', money(restante), x1, yy, 120, 140);
-  drawRowLine(doc, x1, x2, yy - 2);
 
   // Firmas
   yy += 22;
@@ -360,19 +374,16 @@ async function drawBloque(doc, data, etiqueta, assets) {
     .text('Notaría 17', signX2, yy, { width: lineLen, align: 'center' });
 
   // Nota al pie
-  const notaPie = 'ESTE DOCUMENTO NO TIENE EFECTOS FISCALES Y AMPARA EL IMPORTE QUE ' +
-                  'HABRA DE PAGARSE A LAS DIVERSAS DEPENDENCIAS QUIENES EXPEDIRAN LOS ' +
-                  'COMPROBANTES FISCALES A NOMBRE DEL INTERESADO';
-
   yy += 16;
   doc
     .font('Helvetica-Oblique')
     .fontSize(8)
     .fillColor('#666')
-    .text(notaPie, x1, yy, { width: wContent, align: 'justify' });
+    .text(NOTA_PIE, x1, yy, { width: wContent, align: 'justify' });
 
   // cierre del bloque
-  doc.y = Math.max(yy + 28, y + 250);
+  // doc.y ya quedó al final de la nota al pie
+  doc.y = Math.max(doc.y + 4, y + 250);
 }
 
 function drawSeparator(doc) {
@@ -391,7 +402,7 @@ function drawSeparator(doc) {
 async function buildReciboPDF(res, data) {
   const doc = new PDFDocument({
     size: 'LETTER',
-    margins: { top: 64, bottom: 64, left: 64, right: 64 },
+    margins: { top: 36, bottom: 36, left: 64, right: 64 },
   });
 
   res.setHeader('Content-Type', 'application/pdf');
@@ -404,14 +415,24 @@ async function buildReciboPDF(res, data) {
 
   const assets = { logoBuf: tryLoadLogo() };
 
-  // ORIGINAL
-  await drawBloque(doc, data, 'ORIGINAL', assets);
+  // Si el texto crece y ORIGINAL + COPIA no caben en la hoja, primero se reduce
+  // la letra de los valores; si aun así no caben, la COPIA pasa a otra hoja.
+  const disponible = doc.page.height - doc.page.margins.top - doc.page.margins.bottom;
+  const cabenJuntos = (size) => 2 * altoBloque(doc, data, size) + SEPARADOR_H <= disponible;
+  const ajustado = [9, 8, 7].find(cabenJuntos);
+  const fontSize = ajustado || 9;
 
-  // separador
-  drawSeparator(doc);
+  // ORIGINAL
+  await drawBloque(doc, data, 'ORIGINAL', assets, fontSize);
+
+  if (ajustado) {
+    drawSeparator(doc);
+  } else {
+    doc.addPage();
+  }
 
   // COPIA
-  await drawBloque(doc, data, 'COPIA', assets);
+  await drawBloque(doc, data, 'COPIA', assets, fontSize);
 
   doc.end();
 }

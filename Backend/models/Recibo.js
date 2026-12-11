@@ -16,6 +16,9 @@ const ReciboSchema = new Schema({
   abono:        { type: Number, default: 0, min: 0 },
   restante:     { type: Number, required: true, min: 0 },
 
+  // Cómo pagó este abono (puede dividirse). Vacío en recibos anteriores.
+  pagos: [{ _id: false, forma: String, monto: Number }],
+
   totalImpuestos:   { type: Number, default: 0, min: 0 },
   valorAvaluo:      { type: Number, default: 0, min: 0 },
   totalGastosExtra: { type: Number, default: 0, min: 0 },

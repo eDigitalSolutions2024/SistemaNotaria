@@ -11,9 +11,13 @@ import PersonAddIcon      from '@mui/icons-material/PersonAdd';
 import LibraryBooksIcon   from '@mui/icons-material/LibraryBooks';
 import ManageSearchIcon   from '@mui/icons-material/ManageSearch';
 import BadgeIcon          from '@mui/icons-material/Badge';
+import Badge from '@mui/material/Badge';
 import ReceiptLongIcon    from '@mui/icons-material/ReceiptLong';
 import AddCardIcon        from '@mui/icons-material/AddCard';
 import FolderOpenIcon     from '@mui/icons-material/FolderOpen';
+import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import FolderSharedIcon   from '@mui/icons-material/FolderShared';
 import DescriptionIcon    from '@mui/icons-material/Description';
 import MenuBookIcon       from '@mui/icons-material/MenuBook';
 import RequestQuoteIcon   from '@mui/icons-material/RequestQuote';
@@ -46,6 +50,9 @@ import Presupuesto        from '../components/Presupuesto';
 import Calendario         from '../components/Calendario';
 import PLDSeccion         from '../components/pld/PLDSeccion';
 import CustodiaBitacora   from '../components/custodia/CustodiaBitacora';
+import ExpedientesClientes from '../components/ExpedientesClientes';
+import ConsolidadoClientes from '../components/ConsolidadoClientes';
+import MetodologiaRiesgos from '../components/MetodologiaRiesgos';
 import CustodiaPendientesBanner from '../components/custodia/CustodiaPendientesBanner';
 import AnunciosAdmin      from '../components/anuncios/AnunciosAdmin';
 import AnunciosDisplay    from '../components/anuncios/AnunciosDisplay';
@@ -74,6 +81,9 @@ const SECTION_LABELS = {
   'calendario':          'Calendario',
   'ExpedientesPLD':      'Expedientes PLD',
   'custodia':            'Custodia de Documentos',
+  'expedientes':         'Expedientes',
+  'consolidado':         'Consolidado y alertas',
+  'metodologia':         'Metodología de riesgos',
   'anuncios':            'Anuncios',
   'admin-panel':         'Panel de administrador',
 };
@@ -107,7 +117,9 @@ function AuthedApp() {
     role === 'ADMIN' || role === 'admin' || PLD_USUARIOS_EXTRA.includes(user?.id);
   // Anuncios: solo ADMIN redacta/envía; el aviso emergente (AnunciosDisplay)
   // en cambio se monta para todos los roles, más abajo.
-  const puedeVerAnuncios = role === 'ADMIN' || role === 'admin';
+  // Expedientes digitales: solo ADMIN (todos) y abogados/asistentes (los suyos).
+  const puedeVerExpedientes = ['ADMIN', 'ABOGADO', 'ASISTENTE'].includes(String(role).toUpperCase());
+  const puedeVerAnuncios =role === 'ADMIN' || role === 'admin';
   const esAdmin = role === 'ADMIN' || role === 'admin';
   // Recibos: los abogados no pueden generar recibos (candado ya existente
   // en el backend) — así que tampoco les mostramos el menú.
@@ -211,17 +223,32 @@ function AuthedApp() {
   }, [logout, INACTIVITY_LIMIT]);
 
   const [seccion,               setSeccion]               = useState(role === 'PROTOCOLITO' ? 'registrar-generales' : 'registrar-cliente');
+
+  // Alertas abiertas del consolidado, para el menú
+  const [alertasAbiertas, setAlertasAbiertas] = useState(0);
+  useEffect(() => {
+    if (!puedeVerExpedientes) return undefined;
+    const contar = () => axios.get(`${API}/consolidado/alertas/conteo`)
+      .then(({ data }) => setAlertasAbiertas(data.abiertas || 0))
+      .catch(() => {});
+    contar();
+    const t = setInterval(contar, 5 * 60 * 1000);
+    window.addEventListener('alertas-actualizadas', contar);
+    return () => { clearInterval(t); window.removeEventListener('alertas-actualizadas', contar); };
+  }, [puedeVerExpedientes, seccion]);
   const [mostrarSubmenu,           setMostrarSubmenu]           = useState(false);
   const [mostrarSubmenuRecibos,    setMostrarSubmenuRecibos]    = useState(false);
   const [mostrarSubmenuEscrituras, setMostrarSubmenuEscrituras] = useState(false);
   const [mostrarSubmenuGestiones,  setMostrarSubmenuGestiones]  = useState(false);
   const [sidebarOpen,           setSidebarOpen]           = useState(true);
   const [reciboRow,             setReciboRow]             = useState(null);
+  const [clienteExpediente,     setClienteExpediente]     = useState(null);
 
   const isMobile = () => window.innerWidth < 992;
 
   const go = (sec) => {
     setSeccion(sec);
+    setClienteExpediente(null);
     setMostrarSubmenu(false);
     setMostrarSubmenuRecibos(false);
     setMostrarSubmenuEscrituras(false);
@@ -253,7 +280,11 @@ function AuthedApp() {
     switch (seccion) {
       case 'registrar-cliente':   return <RegistrarCliente />;
       case 'registrar-abogado':   return <FormAbogado />;
-      case 'registrar-generales': return <RegistrarGenerales />;
+      case 'registrar-generales': return (
+        <RegistrarGenerales
+          onIrExpediente={puedeVerExpedientes ? (id) => { go('expedientes'); setClienteExpediente(id); } : undefined}
+        />
+      );
       case 'consultar-generales': return <ConsultarGenerales />;
       case 'protocolito':
         return (
@@ -278,6 +309,9 @@ function AuthedApp() {
       case 'presupuesto': return <Presupuesto />;
       case 'calendario':  return <Calendario />;
       case 'custodia':    return <CustodiaBitacora />;
+      case 'metodologia': return esAdmin ? <MetodologiaRiesgos /> : <RegistrarCliente />;
+      case 'consolidado': return puedeVerExpedientes ? <ConsolidadoClientes /> : <RegistrarCliente />;
+      case 'expedientes': return puedeVerExpedientes ? <ExpedientesClientes clienteInicial={clienteExpediente} /> : <RegistrarCliente />;
       case 'ExpedientesPLD':
         return puedeVerExpedientesPLD ? <PLDSeccion /> : <RegistrarCliente />;
       case 'anuncios':
@@ -506,6 +540,35 @@ function AuthedApp() {
                 <CalendarMonthIcon sx={isz} />
                 {sidebarOpen && <span>Calendario</span>}
               </li>
+
+              {/* ── Expedientes digitales (por cliente) ── */}
+              {puedeVerExpedientes && (
+              <li className={`nav-item ${seccion === 'expedientes' ? 'active' : ''}`}
+                  title="Expedientes" onClick={() => go('expedientes')}>
+                <FolderSharedIcon sx={isz} />
+                {sidebarOpen && <span>Expedientes</span>}
+              </li>
+              )}
+
+              {/* ── Consolidado por cliente y alertas ── */}
+              {puedeVerExpedientes && (
+              <li className={`nav-item ${seccion === 'consolidado' ? 'active' : ''}`}
+                  title="Consolidado y alertas" onClick={() => go('consolidado')}>
+                <Badge badgeContent={alertasAbiertas} color="error">
+                  <NotificationsActiveIcon sx={isz} />
+                </Badge>
+                {sidebarOpen && <span>Consolidado y alertas</span>}
+              </li>
+              )}
+
+              {/* ── Metodología de riesgos (solo admin) ── */}
+              {esAdmin && (
+              <li className={`nav-item ${seccion === 'metodologia' ? 'active' : ''}`}
+                  title="Metodología de riesgos" onClick={() => go('metodologia')}>
+                <AssessmentIcon sx={isz} />
+                {sidebarOpen && <span>Metodología de riesgos</span>}
+              </li>
+              )}
 
               {/* ── Custodia de documentos ── */}
               <li className={`nav-item ${seccion === 'custodia' ? 'active' : ''}`}

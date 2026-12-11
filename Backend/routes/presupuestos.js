@@ -14,6 +14,7 @@ const PDFDocument = require('pdfkit');
 const { validateRealClientName } = require('../utils/clientNameValidation');
 const auth = require('../middleware/auth');
 const { registrar } = require('../utils/bitacora');
+const { equipoDe } = require('../utils/equipo');
 
 function getRole(req) {
   return String(req.user?.role || req.user?.rol || '').toUpperCase();
@@ -111,7 +112,7 @@ function renderPresupuestoPDF(res, presupuesto) {
       width: contentW,
       align: 'center',
     });
-    doc.text('TEL. (656) 625-7332 Y (656) 625-7334', m, doc.y + 1, { width: contentW, align: 'center' });
+    doc.text('TEL. (2 Y (656) 625-7334', m, doc.y + 1, { width: contentW, align: 'center' });
     doc.text('MAIL: NOTARIA17CDJ@HOTMAIL.COM', m, doc.y + 1, { width: contentW, align: 'center' });
 
     doc.moveDown(0.35);
@@ -439,12 +440,14 @@ router.post("/", auth, async (req, res) => {
     // asignar el cliente a otro abogado. ADMIN puede para cualquiera.
     if (getRole(req) !== 'ADMIN') {
       const miId = Number(req.user?.id);
+      const eq = Number.isFinite(miId) ? await equipoDe(miId) : { ids: [] };
+      const idsEquipo = eq.ids.length ? eq.ids : [miId];
       const asignadoAMi =
         Number.isFinite(miId) &&
-        (Number(clienteDoc.abogado_asignado) === miId || Number(clienteDoc.abogado_preferido) === miId);
+        (idsEquipo.includes(Number(clienteDoc.abogado_asignado)) || idsEquipo.includes(Number(clienteDoc.abogado_preferido)));
       if (!asignadoAMi) {
         return res.status(403).json({
-          message: 'Este cliente no está asignado a ti. Solo puedes crear presupuestos para tus propios clientes.',
+          message: 'Este cliente no está asignado a ti ni a tu equipo. Solo puedes crear presupuestos para clientes de tu equipo.',
           code: 'CLIENTE_NO_ASIGNADO',
         });
       }

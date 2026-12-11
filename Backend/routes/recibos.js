@@ -11,6 +11,7 @@ const Presupuesto = require('../models/Presupuesto');
 
 const { buildReciboPDF } = require('../utils/pdfRecibo');
 const { registrar } = require('../utils/bitacora');
+const { leerPagos, textoPagos } = require('../utils/formasPago');
 const XLSX = require('xlsx');
 
 // Si la Escritura tiene presupuesto ligado, el total del trámite lo manda
@@ -164,6 +165,7 @@ function mapToExcelRow(r) {
     Fecha: r.fecha ? new Date(r.fecha).toISOString().slice(0, 10) : '',
     Cliente: r.recibiDe || '',
     Concepto: r.concepto || '',
+    FormaDePago: textoPagos(r.pagos),
     Total:
       r.total != null
         ? Number(r.total)
@@ -514,7 +516,11 @@ router.post('/', async (req, res) => {
       }
     }
 
+    const { pagos, error: errorPagos } = leerPagos(req.body?.pagos, totalPagado);
+    if (errorPagos) return res.status(400).json({ ok: false, msg: errorPagos });
+
     const payload = {
+      pagos: totalPagado > 0 ? pagos : [],
       fecha: new Date(),
       tipoTramite,
       recibiDe,

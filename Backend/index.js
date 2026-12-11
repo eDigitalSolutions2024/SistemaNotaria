@@ -143,6 +143,9 @@ mongoose
 
     // Sincronización periódica (incremental) del calendario con Outlook
     require('./services/outlookService').startScheduler();
+
+    // Revisión diaria de las alertas por cliente
+    require('./utils/consolidado').programarRevisionDiaria();
   })
   .catch((err) => console.error('❌ Error al conectar MongoDB:', err));
 
@@ -189,6 +192,11 @@ app.use('/api/recibos', (req, res, next) => {
 app.use('/api/plantillas', require('./routes/plantillas'));
 app.use('/api/escrituras', escriturasRoutes);
 app.use('/api/clientes-generales', require('./routes/clientesGenerales'));
+app.use('/api/beneficiarios', require('./routes/beneficiarios'));
+app.use('/api/consolidado', require('./routes/consolidado'));
+app.use('/api/metodologia', require('./routes/metodologia'));
+app.use('/api/listas', require('./routes/listas'));
+app.use('/api/efectivo', require('./routes/efectivo'));
 app.use('/api/presupuestos', require('./routes/presupuestos'));
 app.use('/api/cerveceria', require('./routes/cerveceria'));
 app.use('/api/gestion-especial-modulos', require('./routes/gestionEspecialModulos'));
@@ -197,6 +205,7 @@ app.use('/api/calendar', calendarRoutes);
 app.use('/auth/microsoft', microsoftRoutes);
 app.use('/api/pld', auth, require('./routes/pld'));
 app.use('/api/custodia', auth, require('./routes/custodia'));
+app.use('/api/expediente-digital', auth, require('./routes/expedienteDigital'));
 app.use('/api/anuncios', auth, require('./routes/anuncios'));
 app.use('/api/bitacora', auth, require('./routes/bitacora'));
 app.use('/api/manual', auth, require('./routes/manual'));

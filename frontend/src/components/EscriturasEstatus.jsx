@@ -20,10 +20,12 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 
 import { useAuth } from '../auth/AuthContext';
+import PagoOperacion from './PagoOperacion';
 // Punto de entrada al Expediente PLD desde el ciclo de vida de la Escritura
 // (nueva arquitectura: el PLD deja de ser un módulo aparte). Componente
 // reutilizado tal cual, sin cambios — solo cambia desde dónde se invoca.
 import ExpedientePLD from './pld/ExpedientePLD';
+import ExpedienteDigital from './ExpedienteDigital';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010';
 
@@ -469,6 +471,7 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
         comentariosEstatus: serializeListField(comentariosList),
         documentacionFaltante: serializeListField(faltanteList),
         fechaEnvioNTD: row.fechaEnvioNTD || null,
+        canalAtencion: row.canalAtencion || '',
       });
       await load();
     } catch (error) {
@@ -650,7 +653,8 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
   const totalOf = (r) => Number(r?.total ?? r?.totalPagado ?? r?.monto ?? r?.importeTotal ?? 0);
 
   if (!escrituraId) return <div style={{ padding: 16 }}>No hay ID de escritura.</div>;
-  if (loading) return <div style={{ padding: 16 }}>Cargando…</div>;
+  // al recargar la misma escritura no se desmonta, para no perder lo no guardado
+  if (loading && String(row?._id) !== String(escrituraId)) return <div style={{ padding: 16 }}>Cargando…</div>;
   if (!row) return <div style={{ padding: 16 }}>No se pudo cargar la escritura.</div>;
 
   // Expediente PLD de ESTA escritura real (row.numeroControl ya cargado
@@ -771,6 +775,11 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
           </div>
         </div>
       </div>
+
+      {/* Expediente digital (escaneos + historial) */}
+      {row.numeroControl != null && ['ADMIN', 'ABOGADO', 'ASISTENTE'].includes(String(user?.role || '').toUpperCase()) && (
+        <ExpedienteDigital control={row.numeroControl} />
+      )}
 
       {/* Historial de recibos */}
       <div style={{ marginTop: 12, padding: 12, border: '1px solid #eee', borderRadius: 10 }}>
@@ -898,6 +907,22 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
             </Table>
           )}
         </div>
+      </div>
+
+      {/* Prevención de lavado: operación */}
+      <div style={{ marginTop: 12, padding: 12, border: '1px solid #eee', borderRadius: 10 }}>
+        <h3 style={{ marginTop: 0 }}>Pago de la operación y canal</h3>
+        <p style={{ marginTop: 0, fontSize: 13, color: '#555' }}>Cómo se pagó el acto (por ejemplo, el precio de la compraventa). Los pagos a la notaría se capturan en cada recibo.</p>
+        <PagoOperacion escrituraId={row._id} />
+        <label style={{ fontSize: 14 }}>
+          Canal de atención{' '}
+          <select value={row.canalAtencion || ''} onChange={(e) => setRow((p) => ({ ...p, canalAtencion: e.target.value }))}>
+            <option value="">Sin capturar</option>
+            <option value="PRESENCIAL">Presencial</option>
+            <option value="REPRESENTANTE">Por medio de representante o apoderado</option>
+            <option value="A_DISTANCIA">A distancia</option>
+          </select>
+        </label>
       </div>
 
       {/* Notas */}
