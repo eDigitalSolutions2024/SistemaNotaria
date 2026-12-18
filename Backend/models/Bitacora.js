@@ -15,6 +15,8 @@ const BitacoraSchema = new Schema(
     entidad: { type: String, default: '' },
     entidadId: { type: Schema.Types.Mixed, default: null },
     detalle: { type: String, default: '' },
+    // cliente al que pertenece el movimiento: se conserva aunque el trámite se elimine
+    clienteId: { type: Number, default: null, index: true },
   },
   { timestamps: true }
 );

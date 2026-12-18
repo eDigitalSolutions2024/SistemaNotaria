@@ -825,6 +825,7 @@ router.post('/avisos/:id/personas', requirePermisoPLD('puedeEditar'), async (req
     const { aviso, escritura } = datos;
     if (!ESTADOS_COMPLETABLES.includes(aviso.estado)) return res.status(409).json({ mensaje: `No se puede editar un aviso en estado ${aviso.estado}.` });
     const { agregados } = await completarPersonas(aviso, escritura, req.user?.nombre || '', { forzar: true, motivo: motivoCambio.motivo });
+    await registrar(req, { accion: 'COMPLETAR_PERSONAS_AVISO_PLD', entidad: 'AvisoPLD', entidadId: aviso.numeroControl, detalle: `Personas del aviso completadas (motivo: ${motivoCambio.motivo})` });
     return res.json({ guardado: true, agregados, aviso });
   } catch (err) {
     console.error('[pld/avisos/:id/personas]', err);

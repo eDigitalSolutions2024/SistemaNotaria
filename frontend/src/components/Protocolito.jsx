@@ -467,13 +467,22 @@ const canJustifyRecibos =
     }
   };
 
+  // Equipo (abogado jefe + asistentes): cada uno ve los trámites de todo el equipo
+  const [nombresEquipo, setNombresEquipo] = useState([]);
+  useEffect(() => {
+    if (canSeeAll) return;
+    axios.get(`${API}/abogados/mi-equipo`)
+      .then(({ data }) => setNombresEquipo(Array.isArray(data?.nombres) ? data.nombres : []))
+      .catch(() => setNombresEquipo([]));
+  }, [canSeeAll]);
+
   // --- Filas visibles por rol ---
   const visibleRows = React.useMemo(() => {
     if (canSeeAll) return rows;
-    const me = norm(currentUserName);
-    if (!me) return [];
-    return rows.filter(r => norm(r?.abogado).includes(me));
-  }, [rows, canSeeAll, currentUserName]);
+    const equipo = [...new Set([currentUserName, ...nombresEquipo].map(norm).filter(Boolean))];
+    if (!equipo.length) return [];
+    return rows.filter(r => equipo.some((n) => norm(r?.abogado).includes(n)));
+  }, [rows, canSeeAll, currentUserName, nombresEquipo]);
 
   // Helpers usuarios
   const getUserName = (u) =>

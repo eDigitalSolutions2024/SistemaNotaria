@@ -37,6 +37,15 @@ const PASOS_PERSONA = [
   },
 ];
 
+// Las fotos viajan aparte: no son datos del expediente.
+const sinFotos = (persona) => ({
+  ...persona,
+  beneficiarios_controladores: (persona.beneficiarios_controladores || []).map(({ fotos, ...b }) => b),
+});
+const hayFotos = (persona) => !!persona?.beneficiarios_controladores?.some((b) => b.fotos?.length);
+// mismo criterio con el que el servidor descarta beneficiarios vacíos
+const conDatos = (b) => Object.entries(b).some(([k, v]) => k !== '_id' && k !== 'fotos' && String(v ?? '').trim());
+
 export default function ComplementoAbogado({ clienteId, personaInicial, solicitante, onGuardado }) {
   const [personas, setPersonas] = useState(null);
   const [edicion, setEdicion] = useState(null); // { id, persona, cambiada }
@@ -71,7 +80,7 @@ export default function ComplementoAbogado({ clienteId, personaInicial, solicita
 
   const elegirPersona = useCallback((r) => {
     if (edicion?.id === r._id) return;
-    if (edicion?.cambiada && !window.confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
+    if ((edicion?.cambiada || hayFotos(edicion?.persona)) && !window.confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
     setExito('');
     abrir(r);
   }, [edicion, abrir]);
@@ -109,19 +118,55 @@ export default function ComplementoAbogado({ clienteId, personaInicial, solicita
   const guardar = async (e) => {
     e.preventDefault();
     setExito('');
-    if (!edicion.cambiada) { setPaso(siguiente.id); return; }
-    if (!motivoCompleto(motivo)) { setError('Indique el motivo de la actualización.'); return; }
+    const conFotos = hayFotos(edicion.persona);
+    if (!edicion.cambiada && !conFotos) { setPaso(siguiente.id); return; }
+    if (edicion.cambiada && !motivoCompleto(motivo)) { setError('Indique el motivo de la actualización.'); return; }
     setGuardando(true);
     setError('');
     try {
-      await axios.put(`${API_URL}/clientes-generales/${edicion.id}`, {
-        ...datosComplemento(edicion.persona), ...motivo, seccion: 'COMPLEMENTO',
-      });
+      if (edicion.cambiada) {
+        await axios.put(`${API_URL}/clientes-generales/${edicion.id}`, {
+          ...datosComplemento(sinFotos(edicion.persona)), ...motivo, seccion: 'COMPLEMENTO',
+        });
+      }
       const lista = await cargar();
       const guardada = lista.find((r) => r._id === edicion.id);
       if (guardada) abrir(guardada);
-      setExito('Guardado.');
-      setPaso(siguiente.id);
+
+      // ya guardados, los beneficiarios nuevos tienen identificador: se suben sus fotos
+      const fallidas = [];
+      const enviados = (edicion.persona.beneficiarios_controladores || []).filter(conDatos);
+      for (let i = 0; i < enviados.length; i += 1) {
+        const bcId = guardada?.beneficiarios_controladores?.[i]?._id;
+        for (const foto of enviados[i].fotos || []) {
+          try {
+            if (!bcId) throw new Error('Sin beneficiario');
+            const fd = new FormData();
+            fd.append('beneficiarioId', bcId);
+            fd.append('foto', foto.file);
+            await axios.post(`${API_URL}/clientes-generales/${edicion.id}/identificacion`, fd);
+            URL.revokeObjectURL(foto.url);
+          } catch (err) {
+            fallidas.push({ i, foto });
+          }
+        }
+      }
+      if (fallidas.length) {
+        // se quedan en pantalla para reintentar con "Guardar"
+        setEdicion((a) => ({
+          ...a,
+          persona: {
+            ...a.persona,
+            beneficiarios_controladores: a.persona.beneficiarios_controladores.map((b, i) => ({
+              ...b, fotos: fallidas.filter((x) => x.i === i).map((x) => x.foto),
+            })),
+          },
+        }));
+        setError(`No se pudieron subir ${fallidas.length} foto(s). Vuelva a presionar Guardar para reintentar.`);
+      } else {
+        setExito(conFotos ? 'Guardado. Las fotos quedaron en la pestaña Documentos.' : 'Guardado.');
+        setPaso(siguiente.id);
+      }
       onGuardado?.();
     } catch (err) {
       setError(err?.response?.data?.message || 'No se pudieron guardar los cambios.');
@@ -175,7 +220,11 @@ export default function ComplementoAbogado({ clienteId, personaInicial, solicita
                   seccion={paso}
                   riesgo
                   persona={edicion.persona}
-                  onChange={(persona) => setEdicion((a) => ({ ...a, persona, cambiada: true }))}
+                  fotosBC
+                  onChange={(persona) => setEdicion((a) => ({
+                    ...a, persona,
+                    cambiada: a.cambiada || JSON.stringify(sinFotos(persona)) !== JSON.stringify(sinFotos(a.persona)),
+                  }))}
                 />
               </div>
               {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
@@ -184,7 +233,7 @@ export default function ComplementoAbogado({ clienteId, personaInicial, solicita
                 <div className="exp-pie-botones">
                   {indice > 0 && <Button onClick={() => setPaso(pasos[indice - 1].id)}>Anterior</Button>}
                   <Button type="submit" variant="contained" disabled={guardando}>
-                    {guardando ? 'Guardando…' : edicion.cambiada ? 'Guardar y continuar' : 'Continuar'}
+                    {guardando ? 'Guardando…' : edicion.cambiada || hayFotos(edicion.persona) ? 'Guardar y continuar' : 'Continuar'}
                   </Button>
                 </div>
               </div>

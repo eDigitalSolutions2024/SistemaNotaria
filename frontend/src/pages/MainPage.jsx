@@ -56,6 +56,7 @@ import MetodologiaRiesgos from '../components/MetodologiaRiesgos';
 import CustodiaPendientesBanner from '../components/custodia/CustodiaPendientesBanner';
 import AnunciosAdmin      from '../components/anuncios/AnunciosAdmin';
 import AnunciosDisplay    from '../components/anuncios/AnunciosDisplay';
+import BarraNotificaciones from '../components/BarraNotificaciones';
 import ManualFlotante     from '../components/ManualFlotante';
 import ActualizacionVersion from '../components/ActualizacionVersion';
 import VistaAdminSwitcher from '../components/VistaAdminSwitcher';
@@ -703,6 +704,7 @@ function AuthedApp() {
           </div>
         </header>
 
+        <BarraNotificaciones onVerAlertas={puedeVerExpedientes ? () => go('consolidado') : undefined} />
         <CustodiaPendientesBanner />
 
         <main className="contenido">

@@ -487,6 +487,11 @@ router.post('/express-presupuesto', auth, async (req, res) => {
 
     await nuevoCliente.save();
 
+    await registrar(req, {
+      accion: 'CREAR_CLIENTE', entidad: 'Cliente', entidadId: nuevoCliente._id,
+      detalle: `Cliente "${nuevoCliente.nombre}" registrado desde presupuesto exprés`,
+    });
+
     const io = req.app.get('io');
     io.emit('clienteActualizado');
 

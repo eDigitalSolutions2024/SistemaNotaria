@@ -207,6 +207,7 @@ app.use('/api/pld', auth, require('./routes/pld'));
 app.use('/api/custodia', auth, require('./routes/custodia'));
 app.use('/api/expediente-digital', auth, require('./routes/expedienteDigital'));
 app.use('/api/anuncios', auth, require('./routes/anuncios'));
+app.use('/api/notificaciones', auth, require('./routes/notificaciones'));
 app.use('/api/bitacora', auth, require('./routes/bitacora'));
 app.use('/api/manual', auth, require('./routes/manual'));
 app.use('/api/sistema', auth, require('./routes/sistema'));

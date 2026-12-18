@@ -127,6 +127,17 @@ const EscrituraSchema = new Schema(
       fecha: { type: Date, default: null },
     },
 
+    // ===== Folios no entregados =====
+    // Marca informativa: quien tenga el permiso `marcarFoliosNoEntregados`
+    // señala que los folios de esta escritura aún no se le han entregado.
+    // No bloquea nada ni cambia el volumen; guarda quién/cuándo/nota.
+    foliosNoEntregados: {
+      marcado: { type: Boolean, default: false, index: true },
+      nota: { type: String, default: '' },
+      por: { type: String, default: '' },
+      fecha: { type: Date, default: null },
+    },
+
     // ===== Trazabilidad =====
     createdBy: { type: String },
     updatedBy: { type: String },

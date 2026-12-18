@@ -1,10 +1,13 @@
 // frontend/src/components/RegistrarGenerales.jsx
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
+import { io } from "socket.io-client";
 import API_URL from "../api";
 import Select from "react-select";
 import "../css/RegistrarGenerales.css";
 import GuiaDatosGenerales from "./GuiaDatosGenerales";
+import FotoIdentificacion from "./FotoIdentificacion";
+import { useAuth } from "../auth/AuthContext";
 import PersonaForm, { crearPersonaVacia, datosBasicos, TIPOS_ACTO } from "./PersonaForm";
 
 const selectStyles = {
@@ -58,31 +61,94 @@ const selectStyles = {
 
 
 
+// Borrador de la captura: sobrevive a una recarga de la página. Vive solo en la
+// pestaña (son datos personales y el equipo puede ser compartido) y por usuario.
+// Las fotos no se guardan en el borrador.
+function leerBorrador(clave) {
+  try { return JSON.parse(sessionStorage.getItem(clave)) || {}; } catch { return {}; }
+}
+
 export default function RegistrarGenerales({ onIrExpediente }) {
+  const { user } = useAuth();
+  const claveBorrador = `borradorGenerales:${user?.id ?? ""}`;
+  const [borrador] = useState(() => leerBorrador(claveBorrador));
   const formRef = useRef(null); // lo recorre la guía interactiva
   const [clientes, setClientes] = useState([]);
   const [loadingClientes, setLoadingClientes] = useState(true);
   const [errorClientes, setErrorClientes] = useState("");
-  const [clienteSeleccionado, setClienteSeleccionado] = useState("");
+  const [clienteSeleccionado, setClienteSeleccionado] = useState(borrador.cliente || "");
   const [clienteData, setClienteData] = useState(null);
 
   // Array de personas (cada elemento es un objeto con todos los campos)
-  const [personas, setPersonas] = useState([
-    crearPersonaVacia()
-  ]);
+  const [personas, setPersonas] = useState(() => (borrador.personas?.length
+    ? borrador.personas.map((p) => ({ ...crearPersonaVacia(), ...p }))
+    : [crearPersonaVacia()]));
 
-  const [tipoActo, setTipoActo] = useState("");
+  const [tipoActo, setTipoActo] = useState(borrador.tipoActo || "");
   const [guardadoId, setGuardadoId] = useState(null); // cliente recién guardado
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState("");
+  // fotos que no se pudieron subir tras guardar: se reintentan sin volver a registrar
+  const [fotosPendientes, setFotosPendientes] = useState([]);
+  const [subiendoFotos, setSubiendoFotos] = useState(false);
+
+  const subirFotos = async (pendientes) => {
+    setSubiendoFotos(true);
+    const fallidas = [];
+    for (const foto of pendientes) {
+      try {
+        const fd = new FormData();
+        fd.append("foto", foto.file);
+        await axios.post(`${API_URL}/clientes-generales/${foto.personaId}/identificacion`, fd, {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        });
+      } catch (error) {
+        console.error("Error al subir la identificación:", error);
+        fallidas.push(foto);
+      }
+    }
+    setFotosPendientes(fallidas);
+    setSubiendoFotos(false);
+  };
 
   const [searchCliente, setSearchCliente] = useState("");
 
+  // Guarda el borrador con cada cambio; con el formulario en blanco lo elimina
+  useEffect(() => {
+    const sinFotos = personas.map(({ fotos, ...p }) => p);
+    const enBlanco = !clienteSeleccionado && JSON.stringify(sinFotos) === JSON.stringify([crearPersonaVacia()]);
+    try {
+      if (enBlanco) sessionStorage.removeItem(claveBorrador);
+      else sessionStorage.setItem(claveBorrador, JSON.stringify({ cliente: clienteSeleccionado, tipoActo, personas: sinFotos }));
+    } catch (e) {
+      console.warn("No se pudo guardar el borrador:", e);
+    }
+  }, [claveBorrador, clienteSeleccionado, tipoActo, personas]);
+
+  // Al recuperar un borrador: vuelve a ligar el cliente (o lo quita si ya no está disponible)
+  useEffect(() => {
+    if (loadingClientes || errorClientes || !clienteSeleccionado || clienteData) return;
+    const data = clientes.find((c) => (c._id ?? c.id) === clienteSeleccionado);
+    if (data) setClienteData(data);
+    else setClienteSeleccionado("");
+  }, [loadingClientes, errorClientes, clientes, clienteSeleccionado, clienteData]);
+
+  const limpiarCaptura = () => {
+    if (!window.confirm("¿Borrar todo lo capturado en este formulario?")) return;
+    personas.forEach((p) => (p.fotos || []).forEach((f) => URL.revokeObjectURL(f.url)));
+    setClienteSeleccionado("");
+    setClienteData(null);
+    setTipoActo("");
+    setPersonas([crearPersonaVacia()]);
+    setGuardadoId(null);
+    setMensaje("");
+  };
+
   // 🔹 Cargar clientes al montar el componente
   useEffect(() => {
-    const fetchClientes = async () => {
+    const fetchClientes = async (silencioso = false) => {
       try {
-        setLoadingClientes(true);
+        if (!silencioso) setLoadingClientes(true);
         const res = await axios.get(`${API_URL}/clientes/mis-clientes`, {
           headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
         });
@@ -101,6 +167,11 @@ export default function RegistrarGenerales({ onIrExpediente }) {
     };
 
     fetchClientes();
+
+    // otro usuario dio de alta o cambió un cliente: recarga la lista sin recargar la página
+    const socket = io(API_URL.replace(/\/api\/?$/, ""), { path: "/socket.io" });
+    socket.on("clienteActualizado", () => fetchClientes(true));
+    return () => socket.disconnect();
   }, []);
 
   const esPoder = Boolean(
@@ -234,16 +305,21 @@ export default function RegistrarGenerales({ onIrExpediente }) {
 
       const payload = {
         clienteId: clienteIdNum,
-        personas: personas.map((p) => ({ ...datosBasicos(p), tipo_acto: tipoActo.trim() })),
+        personas: personas.map(({ fotos, ...p }) => ({ ...datosBasicos(p), tipo_acto: tipoActo.trim() })),
       };
 
-      await axios.post(`${API_URL}/clientes-generales`, payload);
+      const { data: creados } = await axios.post(`${API_URL}/clientes-generales`, payload);
 
+      // el servidor devuelve los registros en el mismo orden en que se enviaron
+      const fotosNuevas = personas.flatMap((p, i) =>
+        (p.fotos || []).map((f) => ({ file: f.file, personaId: creados[i]?._id, nombre: creados[i]?.nombre_completo })));
+      personas.forEach((p) => (p.fotos || []).forEach((f) => URL.revokeObjectURL(f.url)));
 
       setMensaje("Datos generales guardados correctamente.");
       setGuardadoId(clienteIdNum);
       // Opcional: limpiar formulario
       setPersonas([crearPersonaVacia()]);
+      await subirFotos(fotosNuevas);
     } catch (error) {
       console.error("Error al guardar datos generales:", error);
       setMensaje(
@@ -344,6 +420,11 @@ export default function RegistrarGenerales({ onIrExpediente }) {
               parte="basica"
             />
 
+            <FotoIdentificacion
+              fotos={p.fotos || []}
+              onChange={(fotos) => handleChangePersona(index, { ...p, fotos })}
+            />
+
             {personas.length > 1 && (
               <button
                 type="button"
@@ -369,12 +450,29 @@ export default function RegistrarGenerales({ onIrExpediente }) {
           <button type="submit" disabled={guardando || loadingClientes}>
             {guardando ? "Guardando..." : "Guardar datos generales"}
           </button>
+          <button
+            type="button" onClick={limpiarCaptura} disabled={guardando}
+            style={{ width: "auto", marginTop: 8, background: "none", border: "none", boxShadow: "none", color: "#64748b", textDecoration: "underline", cursor: "pointer", padding: 4 }}
+          >
+            Borrar lo capturado
+          </button>
         </div>
 
         {mensaje && (
           <p style={{ marginTop: 10, color: guardadoId ? "green" : "red" }}>
             {mensaje}
           </p>
+        )}
+
+        {subiendoFotos && <p>Subiendo fotos de identificación…</p>}
+        {!subiendoFotos && fotosPendientes.length > 0 && (
+          <div style={{ color: "#b91c1c", marginTop: 8 }}>
+            Los datos se guardaron, pero no se subieron {fotosPendientes.length} foto(s) de{" "}
+            {[...new Set(fotosPendientes.map((f) => f.nombre))].join(", ")}.{" "}
+            <button type="button" className="pf-btn" onClick={() => subirFotos(fotosPendientes)}>
+              Reintentar
+            </button>
+          </div>
         )}
 
         {guardadoId && (

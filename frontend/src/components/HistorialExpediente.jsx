@@ -62,7 +62,7 @@ export function HistorialExpediente({ persona, onClose }) {
 
   return (
     <Dialog open={!!persona} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle>Historial del expediente · {persona?.nombre_completo}</DialogTitle>
+      <DialogTitle>Historial generales · {persona?.nombre_completo}</DialogTitle>
       <DialogContent dividers>
         {error && <Typography color="error">{error}</Typography>}
         {!error && !lista && <Typography>Cargando…</Typography>}

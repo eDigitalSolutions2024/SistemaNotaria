@@ -215,6 +215,7 @@ function Detalle({ clave, onVolver }) {
 export default function ConsolidadoClientes() {
   const { user } = useAuth();
   const [pestana, setPestana] = useState('clientes');
+  const esAdmin = String(user?.role || '').toUpperCase() === 'ADMIN';
   const [clave, setClave] = useState('');
   const [q, setQ] = useState('');
   const [datos, setDatos] = useState(null);
@@ -254,7 +255,7 @@ export default function ConsolidadoClientes() {
         <Tab value="clientes" label="Clientes" />
         <Tab value="alertas" label="Alertas" />
         <Tab value="listas" label="Listas y búsqueda" />
-        <Tab value="efectivo" label="Efectivo y metales" />
+        {esAdmin && <Tab value="efectivo" label="Efectivo y metales" />}
       </Tabs>
       {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
 
@@ -280,7 +281,7 @@ export default function ConsolidadoClientes() {
 
       {pestana === 'listas' && <ListasOficiales esAdmin={String(user?.role || '').toUpperCase() === 'ADMIN'} />}
 
-      {pestana === 'efectivo' && <RegistroEfectivo />}
+      {pestana === 'efectivo' && esAdmin && <RegistroEfectivo />}
 
       {pestana === 'alertas' && (
         <>

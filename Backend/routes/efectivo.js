@@ -10,23 +10,21 @@ const auth = require('../middleware/auth');
 const Escritura = require('../models/Escritura');
 const AvisoPLD = require('../models/AvisoPLD');
 const Recibo = require('../models/Recibo');
-const Protocolito = require('../models/Protocolito');
 const ClienteGeneral = require('../models/ClienteGeneral');
 const { rolDe } = require('../utils/accesoExpediente');
-const { equipoDe } = require('../utils/equipo');
 const { registrar } = require('../utils/bitacora');
 const { FORMAS_PAGO, textoPagos } = require('../utils/formasPago');
 const { CATEGORIAS, EN_EFECTIVO, evaluarPago, mensajeProhibido, leerPago } = require('../utils/efectivo');
 const { detectarObligacion } = require('../pld/detectorObligacion');
 const { ACTIVIDADES_PLD } = require('../pld/umbrales');
 const generarHTMLDeclaracionPago = require('../pdf-templates/generarHTMLDeclaracionPago');
-const { sincronizarAlertas, norm } = require('../utils/consolidado');
+const { sincronizarAlertas } = require('../utils/consolidado');
 const { processEscritura } = require('../pld/pldService');
 
 router.use(auth);
 const permitir = (...roles) => (req, res, next) => (roles.includes(rolDe(req.user)) ? next() : res.status(403).json({ message: 'Sin permiso.' }));
 const captura = permitir('ADMIN', 'ABOGADO', 'ASISTENTE', 'RECEPCION');
-const consulta = permitir('ADMIN', 'ABOGADO', 'ASISTENTE'); // registro completo
+const consulta = permitir('ADMIN'); // registro completo: solo el administrador
 
 // La escritura con lo que se necesita para evaluarla.
 async function actoDe(e) {
@@ -128,17 +126,10 @@ async function registro(req) {
   const desde = /^\d{4}-\d{2}-\d{2}$/.test(req.query.desde || '') ? req.query.desde : '';
   const hasta = /^\d{4}-\d{2}-\d{2}$/.test(req.query.hasta || '') ? req.query.hasta : '';
   const enRango = (f) => (!desde || f >= desde) && (!hasta || f <= hasta);
-  let esMio = () => true;
-  if (rolDe(req.user) !== 'ADMIN') {
-    const { nombres } = await equipoDe(req.user.id);
-    const equipo = (nombres.length ? nombres : [req.user.nombre]).map(norm).filter(Boolean);
-    esMio = (abogado) => equipo.some((n) => norm(abogado).includes(n));
-  }
 
   const filas = [];
   const escrituras = await Escritura.find({ formasPagoOperacion: { $in: EN_EFECTIVO }, 'foliosCancelados.cancelado': { $ne: true } }).lean();
   for (const e of escrituras) {
-    if (!esMio(e.abogado)) continue;
     const r = evaluarPago(await actoDe(e));
     const enEfectivo = (e.pagoOperacion?.pagos || []).filter((p) => EN_EFECTIVO.includes(p.forma));
     // capturas sin montos: un renglón por forma
@@ -152,13 +143,7 @@ async function registro(req) {
   }
 
   const recibos = await Recibo.find({ 'pagos.forma': { $in: EN_EFECTIVO }, estatus: { $ne: 'Cancelado' } }).lean();
-  const abogadoDe = new Map(); // los recibos no siempre dicen el abogado
-  if (rolDe(req.user) !== 'ADMIN') {
-    for (const e of await Escritura.find({}).select('numeroControl abogado').lean()) abogadoDe.set(`Escritura:${e.numeroControl}`, e.abogado);
-    for (const t of await Protocolito.find({}).select('numeroTramite abogado').lean()) abogadoDe.set(`Protocolito:${t.numeroTramite}`, t.abogado);
-  }
   for (const x of recibos) {
-    if (!esMio(x.abogado || abogadoDe.get(`${x.tipoTramite}:${x.control}`))) continue;
     for (const p of x.pagos.filter((y) => EN_EFECTIVO.includes(y.forma))) {
       filas.push({
         fecha: diaISO(x.fecha), origen: 'Pago a la notaría', referencia: `${x.tipoTramite} ${x.control ?? ''}`.trim(), quien: x.recibiDe,

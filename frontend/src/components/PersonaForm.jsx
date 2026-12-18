@@ -7,6 +7,7 @@ import React from "react";
 import "../css/RegistrarGenerales.css";
 import { useGeo, CampoLista, esMexico as esPaisMexico, estadosMx, municipiosMx, localidadesMx, ciudadesDeEstado } from "./GeoCampos";
 import RiesgoSeccion, { RIESGO_VACIO } from "./RiesgoSeccion";
+import FotoIdentificacion from "./FotoIdentificacion";
 
 export const TIPOS_ACTO = [
   "Compraventa de inmueble",
@@ -274,9 +275,9 @@ function Domicilio({ valor, onChange, geo, conPais = false, required = true }) {
         )}
       </div>
       <div className="form-row">
+        <Campo label="Calle" value={valor.calle} onChange={c("calle")} required={required} />
         <Campo label="Colonia" value={valor.colonia} onChange={c("colonia")} required={required} />
         <Campo label="Código postal" value={valor.codigo_postal} onChange={c("codigo_postal")} required={required} />
-        <Campo label="Calle" value={valor.calle} onChange={c("calle")} required={required} />
       </div>
       <div className="form-row">
         <Campo label="Número exterior" value={valor.num_exterior} onChange={c("num_exterior")} required={required} placeholder="S/N si no tiene" />
@@ -301,7 +302,7 @@ function Identificacion({ valor, onChange, required = true }) {
 
 // Ningún campo es obligatorio: lo que falte se avisa en el expediente sin
 // impedir el guardado.
-function Beneficiarios({ persona: p, onChange, geo }) {
+function Beneficiarios({ persona: p, onChange, geo, conFoto }) {
   const moral = p.tipo_persona === "MORAL";
   const lista = p.beneficiarios_controladores || [];
   const set = (campo) => (v) => onChange({ [campo]: v });
@@ -368,6 +369,7 @@ function Beneficiarios({ persona: p, onChange, geo }) {
                   <Identificacion valor={b} onChange={(c) => cambiar(i, c)} required={false} />
                 </>
               )}
+              {conFoto && <FotoIdentificacion fotos={b.fotos || []} onChange={(fotos) => cambiar(i, { fotos })} />}
               <button type="button" className="btn-remove-persona" onClick={() => quitar(i)}>Quitar beneficiario</button>
             </div>
           ))}
@@ -389,7 +391,7 @@ function Beneficiarios({ persona: p, onChange, geo }) {
 }
 
 // parte: "basica" (recepción), "complemento" (abogado) o sin indicar (todo).
-export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [], riesgo = false, parte, seccion }) {
+export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [], riesgo = false, parte, seccion, fotosBC = false }) {
   // seccion: dentro del complemento, muestra solo ese paso
   const ver = (s) => !seccion || seccion === s;
   const verBasica = parte !== "complemento";
@@ -563,7 +565,7 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
           <Casilla label="Los poderes del representante constan en el acta constitutiva" checked={p.poderes_en_acta} onChange={set("poderes_en_acta")} />
           </>
           )}
-          {ver("beneficiario") && <Beneficiarios persona={p} onChange={setVarios} geo={geo} />}
+          {ver("beneficiario") && <Beneficiarios persona={p} onChange={setVarios} geo={geo} conFoto={fotosBC} />}
         </>
       ) : (
         <>
@@ -583,7 +585,7 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
               onChange={set("conoce_beneficiario_controlador")} required={exigir} opciones={[["SI", "Sí"], ["NO", "No"]]}
             />
           </div>
-          {p.conoce_beneficiario_controlador === "SI" && <Beneficiarios persona={p} onChange={setVarios} geo={geo} />}
+          {p.conoce_beneficiario_controlador === "SI" && <Beneficiarios persona={p} onChange={setVarios} geo={geo} conFoto={fotosBC} />}
           </>
           )}
         </>

@@ -39,7 +39,7 @@ function Persona({ p, puedeEditar, onCompletar, onSubir, onHistorial }) {
         )}
         {p.revisionPendiente && <Chip size="small" color="warning" label="Revisión anual pendiente" />}
         {puedeEditar && (
-          <Button size="small" startIcon={<HistoryIcon />} onClick={onHistorial} title={textoUltimoCambio(p.ultimaActualizacion)}>Historial</Button>
+          <Button size="small" startIcon={<HistoryIcon />} onClick={onHistorial} title={textoUltimoCambio(p.ultimaActualizacion)}>Historial generales</Button>
         )}
       </div>
 
@@ -75,6 +75,48 @@ function Persona({ p, puedeEditar, onCompletar, onSubir, onHistorial }) {
           <Button size="small" variant="outlined" onClick={onSubir} sx={{ mt: 1 }}>Subir documento</Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
+const pesos = (n) => (Number(n) || 0).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+
+function Presupuestos({ lista }) {
+  return (
+    <div className="exp-card">
+      <div className="exp-bloque-titulo">
+        <span>Presupuestos</span>
+        {lista.length > 0 && <span className="exp-tenue">{lista.length}</span>}
+      </div>
+      {!lista.length && <div className="exp-tenue">Este cliente no tiene presupuestos creados.</div>}
+      {lista.length > 0 && (
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ textAlign: 'left', color: '#64748b' }}>
+                {['Fecha', 'Trámite', 'Total', 'Creado por', 'Estado', ''].map((t) => <th key={t} style={{ padding: '6px 8px' }}>{t}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {lista.map((p) => (
+                <tr key={p._id} style={{ borderTop: '1px solid #eee' }}>
+                  <td style={{ padding: '6px 8px' }}>{new Date(p.createdAt || p.fecha).toLocaleDateString('es-MX')}</td>
+                  <td style={{ padding: '6px 8px' }}>{p.tipoTramite || '—'}</td>
+                  <td style={{ padding: '6px 8px', fontWeight: 600 }}>{pesos(p.totalPresupuesto)}</td>
+                  <td style={{ padding: '6px 8px' }}>{p.responsable || '—'}</td>
+                  <td style={{ padding: '6px 8px' }}>{p.usadoEnEscritura ? 'Usado en escritura' : 'Sin usar'}</td>
+                  <td style={{ padding: '6px 8px' }}>
+                    <Button size="small" variant="outlined" onClick={() => window.open(`${API}/presupuestos/${p._id}/pdf`, '_blank')}>
+                      Ver PDF
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -119,6 +161,8 @@ export default function ResumenExpediente({ exp, puedeEditar, onCompletar, onSub
           </div>
         </div>
       </div>
+
+      <Presupuestos lista={exp.presupuestos || []} />
 
       {exp.beneficiarios?.length > 0 && (
         <div className="exp-card">

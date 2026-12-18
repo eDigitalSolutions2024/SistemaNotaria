@@ -1,5 +1,12 @@
 const express = require('express');
 const router = express.Router();
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const multer = require('multer');
+const mongoose = require('mongoose');
+
+const DIR_EXPEDIENTES = path.join(__dirname, '..', 'ExpedientesDigitales'); // la misma que expedienteDigital.js
 
 const Cliente = require('../models/Cliente');
 const ClienteGeneral = require('../models/ClienteGeneral');
@@ -362,6 +369,69 @@ router.post('/', auth, async (req, res) => {
     console.error('Error al crear datos generales:', error);
     res.status(500).json({ message: 'Error al crear datos generales', error: error.message });
   }
+});
+
+// ── Foto de identificación (opcional) ─────────────────────────────────────────
+// Se guarda como documento "Identificación" de la persona en el expediente
+// digital del cliente. La puede subir quien registra datos generales (también
+// recepción y protocolito, que no tienen acceso al expediente digital).
+const subirFoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } }).single('foto');
+
+// tipo real por los primeros bytes; no se confía en el nombre ni el mimetype
+function tipoImagen(buf) {
+  if (!buf || buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { mime: 'image/jpeg', ext: 'jpg' };
+  if (buf[0] === 0x89 && buf.slice(1, 4).toString('ascii') === 'PNG') return { mime: 'image/png', ext: 'png' };
+  if (buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP') return { mime: 'image/webp', ext: 'webp' };
+  return null;
+}
+
+router.post('/:id/identificacion', auth, (req, res) => {
+  subirFoto(req, res, async (errorSubida) => {
+    let ruta = '';
+    try {
+      if (errorSubida) {
+        return res.status(400).json({ message: errorSubida.code === 'LIMIT_FILE_SIZE' ? 'La foto debe pesar máximo 10 MB.' : 'No se pudo procesar la foto.' });
+      }
+      if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Registro no encontrado.' });
+      const registro = await ClienteGeneral.findById(req.params.id);
+      if (!registro || registro.dado_de_baja) return res.status(404).json({ message: 'Registro no encontrado.' });
+      if (!(await puedeConsultar(req, res, registro.clienteId))) return;
+      const tipo = req.file && tipoImagen(req.file.buffer);
+      if (!tipo) return res.status(400).json({ message: 'La foto debe ser una imagen JPG, PNG o WEBP.' });
+
+      // la foto puede ser de la persona o de uno de sus Beneficiarios Controladores
+      const bcId = String(req.body?.beneficiarioId || '');
+      const bc = bcId ? (registro.beneficiarios_controladores || []).find((b) => String(b._id) === bcId) : null;
+      if (bcId && !bc) return res.status(404).json({ message: 'Beneficiario Controlador no encontrado.' });
+      const personaNombre = bc
+        ? `${[bc.nombres, bc.primer_apellido, bc.segundo_apellido].filter(Boolean).join(' ') || 'Sin nombre'} (Benef. Controlador)`
+        : registro.nombre_completo || '';
+
+      const carpeta = `c${registro.clienteId}`;
+      const archivo = `${crypto.randomUUID()}.${tipo.ext}`;
+      fs.mkdirSync(path.join(DIR_EXPEDIENTES, carpeta), { recursive: true });
+      ruta = path.join(DIR_EXPEDIENTES, carpeta, archivo);
+      fs.writeFileSync(ruta, req.file.buffer);
+      await ExpedienteDocumento.create({
+        clienteId: registro.clienteId, carpeta, control: null,
+        personaId: String(bc ? bc._id : registro._id), personaNombre,
+        lote: crypto.randomUUID(), loteNota: 'Registro de datos generales', categoria: 'Identificación',
+        nombreOriginal: `identificacion.${tipo.ext}`, archivo, mime: tipo.mime, bytes: req.file.size,
+        sha256: crypto.createHash('sha256').update(req.file.buffer).digest('hex'),
+        subidoPorId: req.user?.id != null ? Number(req.user.id) : null, subidoPorNombre: req.user?.nombre || '',
+      });
+      await registrar(req, {
+        accion: 'DIGITALIZAR_EXPEDIENTE', entidad: 'Cliente', entidadId: registro.clienteId,
+        detalle: `Foto de identificación de "${personaNombre}" (cliente #${registro.clienteId})`,
+      });
+      res.status(201).json({ ok: true });
+    } catch (error) {
+      if (ruta) fs.unlink(ruta, () => {});
+      console.error('Error al guardar la identificación:', error);
+      res.status(500).json({ message: 'Error al guardar la foto de identificación' });
+    }
+  });
 });
 
 // 🔹 Obtener todos los datos generales de un cliente

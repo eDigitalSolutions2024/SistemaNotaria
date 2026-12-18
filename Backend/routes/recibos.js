@@ -961,6 +961,16 @@ if (!Number.isFinite(numero)) return res.status(400).json({ ok:false, msg:'Núme
 
 // POST /api/recibos/link
 // body: { reciboId: string, control: number }
+// Deja en el historial del trámite cada vínculo o desvínculo de recibo.
+async function anotarVinculo(req, accion, reciboId, control) {
+  const esEscritura = await Escritura.exists({ numeroControl: control });
+  const tipo = esEscritura ? 'Escritura' : 'Protocolito';
+  await registrar(req, {
+    accion, entidad: tipo, entidadId: control,
+    detalle: `${accion === 'VINCULAR_RECIBO' ? 'Recibo vinculado a' : 'Recibo desvinculado de'} ${tipo} #${control} (recibo ${reciboId})`,
+  });
+}
+
 router.post('/link', async (req, res) => {
   try {
     // 🔒 Solo admin/caja/recepción pueden vincular
@@ -981,6 +991,8 @@ router.post('/link', async (req, res) => {
       { $setOnInsert: { reciboId, control: Number(control), createdAt: new Date() } },
       { upsert: true }
     );
+
+    await anotarVinculo(req, 'VINCULAR_RECIBO', reciboId, Number(control));
 
     // ✅ Después de crear el vínculo, actualiza estatus_recibo del trámite
     const ctrl = Number(control);
@@ -1036,6 +1048,7 @@ router.post('/link/bulk', async (req, res) => {
 
     if (!ops.length) return res.status(400).json({ ok: false, msg: 'Sin controles válidos' });
     await ReciboLink.bulkWrite(ops, { ordered: false });
+    for (const op of ops) await anotarVinculo(req, 'VINCULAR_RECIBO', reciboId, op.updateOne.filter.control);
 
     return res.json({ ok: true, linked: ops.length });
   } catch (e) {
@@ -1058,6 +1071,7 @@ router.delete('/link', async (req, res) => {
       return res.status(400).json({ ok: false, msg: 'Datos inválidos' });
     }
     await ReciboLink.deleteOne({ reciboId, control: Number(control) });
+    await anotarVinculo(req, 'DESVINCULAR_RECIBO', reciboId, Number(control));
 
 
         const ctrl = Number(control);

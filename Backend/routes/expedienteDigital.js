@@ -21,6 +21,8 @@ const path = require('path');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const multer = require('multer');
+const Compareciente = require('../models/Compareciente');
+const Presupuesto = require('../models/Presupuesto');
 
 const Escritura = require('../models/Escritura');
 const Protocolito = require('../models/Protocolito');
@@ -36,6 +38,9 @@ const { registrar } = require('../utils/bitacora');
 const { camposFaltantes, checklistDocumentos, pendientesBC, requiereBC, documentosBC, nombreBC, esMoral } = require('../utils/expedienteIdentificacion');
 const { revisionPendiente } = require('../utils/historialExpediente');
 const { puedeEditarExpediente } = require('../utils/accesoExpediente');
+const { movimientosDeCliente } = require('../utils/movimientosExpediente');
+const AlertaCliente = require('../models/AlertaCliente');
+const { norm: normLista } = require('../utils/consolidado');
 
 const DIR = path.join(__dirname, '..', 'ExpedientesDigitales');
 const MAX_BYTES = 30 * 1024 * 1024; // 30 MB por archivo
@@ -380,15 +385,40 @@ router.get('/clientes', async (req, res) => {
       { $match: { _id: { $in: nombres.map(lower) } } },
     ]);
     const nombreUnico = new Set(cuentas.filter((x) => x.n === 1).map((x) => x._id));
-    const [es, ps, docs] = await Promise.all([
+    const [es, ps, docs, generales, solicitantes] = await Promise.all([
       Escritura.find({ $or: [{ clienteId: { $in: ids } }, { cliente: { $in: ids.map(String) } }, { cliente: reNombres }] }).select('cliente clienteId abogado').lean(),
       Protocolito.find({ $or: [{ clienteId: { $in: ids } }, { clienteId: null, cliente: reNombres }] }).select('clienteId cliente abogado').lean(),
-      ExpedienteDocumento.aggregate([
-        { $match: { clienteId: { $in: ids }, anulado: false } },
-        { $group: { _id: '$clienteId', n: { $sum: 1 } } },
-      ]),
+      ExpedienteDocumento.find({ clienteId: { $in: ids }, anulado: false }).select('clienteId personaId categoria anulado').lean(),
+      ClienteGeneral.find({ clienteId: { $in: ids }, dado_de_baja: { $ne: true } }).lean(),
+      Compareciente.find({ clienteId: { $in: ids } }).lean(),
     ]);
-    const nDocs = new Map(docs.map((d) => [d._id, d.n]));
+    const nDocs = new Map();
+    for (const d of docs) nDocs.set(d.clienteId, (nDocs.get(d.clienteId) || 0) + 1);
+    // mismo cálculo que "datos por completar" de la ficha del cliente
+    const datosPorCompletar = (clienteId) => {
+      const personas = generales.filter((p) => p.clienteId === clienteId);
+      const comp = solicitantes.find((s) => s.clienteId === clienteId) || null;
+      const deSolicitante = comparecientes.pendientes(comp, comparecientes.resolver(comp, personas), docs.filter((d) => d.clienteId === clienteId));
+      return {
+        sinGenerales: !personas.length,
+        datosFaltantes: deSolicitante.length + personas.reduce((n, p) => n + camposFaltantes(p).length + pendientesBC(p).length + pendientesRiesgo(p).length, 0),
+      };
+    };
+
+    // coincidencias en listas: se agrupan por CURP, RFC o nombre de la persona
+    const clavesDe = (clienteId) => generales.filter((p) => p.clienteId === clienteId).flatMap((p) => [
+      p.curp && `CURP:${p.curp.trim().toUpperCase()}`, p.rfc && `RFC:${p.rfc.trim().toUpperCase()}`,
+      p.nombre_completo && `NOMBRE:${normLista(p.nombre_completo)}`,
+    ].filter(Boolean));
+    const enListas = await AlertaCliente.find({
+      tipo: 'COINCIDENCIA_LISTA', estado: { $in: ['ABIERTA', 'ATENDIDA'] }, persona: { $in: ids.flatMap(clavesDe) },
+    }).select('persona estado').lean();
+    const listaDe = (clienteId) => {
+      const claves = new Set(clavesDe(clienteId));
+      const suyas = enListas.filter((a) => claves.has(a.persona));
+      if (suyas.some((a) => a.estado === 'ABIERTA')) return 'REVISAR';
+      return suyas.length ? 'CONFIRMADA' : '';
+    };
 
     const clientes = [];
     for (const c of candidatos) {
@@ -403,6 +433,8 @@ router.get('/clientes', async (req, res) => {
       clientes.push({
         id: c._id, nombre: c.nombre, telefono: c.numero_telefono || '', servicio: c.servicio || '',
         escrituras: misEs.length, protocolitos: misPs.length, documentos: nDocs.get(c._id) || 0,
+        ...datosPorCompletar(c._id),
+        lista: listaDe(c._id),
       });
     }
     res.json({ ok: true, clientes });
@@ -437,8 +469,13 @@ router.get('/cliente/:clienteId', async (req, res) => {
         presentado: !!b.presentado,
         documentos: b.presentado ? checklistDocumentos(b.datos || {}, docs.filter((d) => d.personaId === String(b._id))) : [],
       }));
+    const presupuestos = await Presupuesto.find({ cliente: ctx.clienteId })
+      .sort({ createdAt: -1 })
+      .select('tipoTramite totalPresupuesto responsable createdAt fecha usadoEnEscritura')
+      .lean();
     res.json({
       ok: true,
+      presupuestos,
       beneficiarios,
       solicitante,
       cliente: { id: ctx.cliente._id, nombre: ctx.cliente.nombre, telefono: ctx.cliente.numero_telefono || '', servicio: ctx.cliente.servicio || '' },
@@ -532,6 +569,20 @@ router.get('/cliente/:clienteId/archivo/:id', async (req, res) => {
     enviarArchivo(req, res, d);
   } catch (e) {
     res.status(500).json({ ok: false, msg: 'Error leyendo documento', detalle: e.message });
+  }
+});
+
+/* GET /cliente/:clienteId/movimientos — todo lo que ha pasado con el expediente */
+router.get('/cliente/:clienteId/movimientos', async (req, res) => {
+  try {
+    const ctx = await cargarClienteAutorizado(req, res);
+    if (!ctx) return;
+    // riesgo, alertas y avisos PLD son reservados: solo administración
+    const movimientos = await movimientosDeCliente(ctx.clienteId, ctx.tramites, { confidencial: veTodo(ctx.user) });
+    res.json({ ok: true, movimientos });
+  } catch (e) {
+    console.error('MOVIMIENTOS EXPEDIENTE ERROR:', e);
+    res.status(500).json({ ok: false, msg: 'Error cargando los movimientos', detalle: e.message });
   }
 });
 

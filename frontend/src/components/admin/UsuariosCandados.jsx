@@ -11,6 +11,7 @@ const CANDADOS = [
   { clave: "recibosMontoBajo", label: "Recibos menores a $100" },
   { clave: "escriturasVistaTotal", label: "Ver todas las Escrituras" },
   { clave: "cancelarFolios", label: "Cancelar folios (Escrituras)" },
+  { clave: "marcarFoliosNoEntregados", label: "Marcar folios no entregados (Escrituras)" },
 ];
 
 function roleBadgeClass(role) {

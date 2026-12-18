@@ -12,6 +12,7 @@ const xlsx = require('xlsx');
 const Escritura = require('../models/Escritura');
 const { FORMAS_PAGO, CANALES } = require('../utils/formasPago');
 const Abogado = require('../models/Abogado');
+const Anuncio = require('../models/Anuncio');
 const Presupuesto = require('../models/Presupuesto');
 const Recibo = require('../models/Recibo');
 const EscrituraConfig = require('../models/EscrituraConfig');
@@ -21,6 +22,7 @@ const ReciboLink = require('../models/ReciboLink');
 
 const auth = require('../middleware/auth');
 const { registrar } = require('../utils/bitacora');
+const { diffTramite } = require('../utils/diffTramite');
 
 // (Opcional) si tienes modelo Cliente; si no, no pasa nada
 let Cliente = null;
@@ -212,6 +214,32 @@ async function countEscriturasSinReciboPorAbogado(nombreAbogado) {
   return Escritura.countDocuments(filter);
 }
 
+
+/**
+ * Candado por folios no entregados: si el usuario 1008 (o quien tenga el permiso)
+ * marcó una escritura porque faltan folios, el abogado responsable y su equipo
+ * no pueden tomar nuevos números de escritura hasta que la marca se quite.
+ * Devuelve los # de control de las escrituras que lo bloquean (vacío = libre).
+ */
+async function foliosNoEntregadosQueBloquean(user) {
+  const marcadas = await Escritura.find({
+    'foliosNoEntregados.marcado': true,
+    'foliosCancelados.cancelado': { $ne: true },
+  }).select('numeroControl abogado').lean();
+  if (!marcadas.length) return [];
+
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\./g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const eq = await equipoDe(user?.id);
+  const mios = [...new Set([user?.nombre, ...eq.nombres].map(norm).filter((n) => n.length > 3))];
+  if (!mios.length) return [];
+
+  return marcadas
+    .filter((e) => {
+      const ab = norm(e.abogado);
+      return ab.length > 3 && mios.some((n) => n === ab || n.includes(ab) || ab.includes(n));
+    })
+    .map((e) => e.numeroControl);
+}
 
 // ¿traslapan rangos [a,b) y [c,d)?
 function overlapped(aIni, aFin, bIni, bFin) {
@@ -1295,7 +1323,7 @@ summary.porAbogado.forEach(item => {
 
 
 // POST /escrituras/import
-router.post('/import', upload.single('file'), bloquearSiDeshabilitado, async (req, res) => {
+router.post('/import', auth, upload.single('file'), bloquearSiDeshabilitado, async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ mensaje: 'Sube un archivo .xlsx o .csv' });
 
@@ -1347,11 +1375,21 @@ router.post('/import', upload.single('file'), bloquearSiDeshabilitado, async (re
 
         const exists = await Escritura.findOne({ numeroControl: data.numeroControl });
         if (exists) {
+          const antes = exists.toObject();
           await Escritura.updateOne({ _id: exists._id }, { $set: data });
           actualizadas++;
+          const cambios = diffTramite(antes, data);
+          if (cambios) await registrar(req, {
+            accion: 'IMPORTAR_ACTUALIZACION_ESCRITURA', entidad: 'Escritura', entidadId: data.numeroControl, clienteId: exists.clienteId,
+            detalle: `Escritura #${data.numeroControl} actualizada por importación. ${cambios}`,
+          });
         } else {
           await Escritura.create(data);
           insertadas++;
+          await registrar(req, {
+            accion: 'CREAR_ESCRITURA', entidad: 'Escritura', entidadId: data.numeroControl,
+            detalle: `Escritura #${data.numeroControl} creada por importación — ${data.cliente}`,
+          });
         }
         procesadas++;
       } catch (err) {
@@ -1475,6 +1513,19 @@ router.post('/', auth, bloquearSiDeshabilitado, upload.single('documento'), asyn
           mensaje:
             `No puedes tomar un nuevo número de escritura: ` +
             `ya tienes ${pendientes} escrituras sin recibo o justificante a tu nombre.`,
+        });
+      }
+    }
+
+    // 🔐 Candado: folios que el usuario 1008 marcó como no entregados
+    if (!isAdmin) {
+      const bloquean = await foliosNoEntregadosQueBloquean(req.user);
+      if (bloquean.length) {
+        return res.status(403).json({
+          codigo: 'FOLIOS_NO_ENTREGADOS',
+          mensaje:
+            `No puedes tomar un nuevo número de escritura: faltan por devolver los folios de la(s) escritura(s) #${bloquean.join(', #')}. ` +
+            `Entrega esos folios; cuando se confirme, se te habilitará de nuevo.`,
         });
       }
     }
@@ -1808,6 +1859,7 @@ req.app.get('io')?.emit('escrituras:folio', await computeFolioActual());
 
 await registrar(req, {
   accion: 'CREAR_ESCRITURA',
+      clienteId: created.clienteId,
   entidad: 'Escritura',
   entidadId: created.numeroControl,
   detalle: `Escritura #${created.numeroControl} — ${created.tipoTramite || '—'} — ${created.cliente || '—'}`,
@@ -2349,6 +2401,7 @@ if (touchedMontos && hasMontoValue) {
 console.log('PUT body.fecha:', body.fecha);
 console.log('PUT base.fecha:', base.fecha);
 console.log('PUT merged.fecha:', merged.fecha);
+    const antes = await Escritura.findById(req.params.id).lean();
     // aplicar cambios: construir $set final con merged + out
     await Escritura.updateOne(
       { _id: req.params.id },
@@ -2387,9 +2440,10 @@ console.log('PUT merged.fecha:', merged.fecha);
 
     await registrar(req, {
       accion: 'EDITAR_ESCRITURA',
+      clienteId: updated.clienteId,
       entidad: 'Escritura',
       entidadId: updated.numeroControl,
-      detalle: `Escritura #${updated.numeroControl} editada — ${updated.tipoTramite || '—'} — ${updated.cliente || '—'}`,
+      detalle: `Escritura #${updated.numeroControl} editada — ${updated.tipoTramite || '—'} — ${updated.cliente || '—'}. ${diffTramite(antes, updated) || 'Sin cambios en los datos'}`,
     });
 
     return res.json(updated);
@@ -2506,6 +2560,10 @@ router.patch('/:id/presupuesto', auth, async (req, res) => {
     );
 
     const updated = await Escritura.findById(escritura._id).lean();
+    await registrar(req, {
+      accion: 'CAMBIAR_PRESUPUESTO_ESCRITURA', entidad: 'Escritura', entidadId: updated.numeroControl, clienteId: updated.clienteId,
+      detalle: `Se cambió el presupuesto ligado a la Escritura #${updated.numeroControl}`,
+    });
     res.json({ ok: true, data: updated });
   } catch (e) {
     console.error('CAMBIAR PRESUPUESTO DE ESCRITURA ERROR:', e);
@@ -2523,6 +2581,7 @@ router.delete('/:id', auth, bloquearSiDeshabilitado, async (req, res) => {
 
     await registrar(req, {
       accion: 'ELIMINAR_ESCRITURA',
+      clienteId: it.clienteId,
       entidad: 'Escritura',
       entidadId: it.numeroControl,
       detalle: `Escritura #${it.numeroControl} eliminada — ${it.tipoTramite || '—'} — ${it.cliente || '—'}`,
@@ -2570,7 +2629,7 @@ router.get('/:id/entrega-info', async (req, res) => {
 
 
 // POST /escrituras/:id/entregar
-router.post('/:id/entregar', bloquearSiDeshabilitado, async (req, res) => {
+router.post('/:id/entregar', auth, bloquearSiDeshabilitado, async (req, res) => {
   try {
     const { telefono, notas } = req.body || {};
     const it = await Escritura.findById(req.params.id);
@@ -2585,6 +2644,10 @@ router.post('/:id/entregar', bloquearSiDeshabilitado, async (req, res) => {
         }
       }
     );
+    await registrar(req, {
+      accion: 'ENTREGAR_ESCRITURA', entidad: 'Escritura', entidadId: it.numeroControl, clienteId: it.clienteId,
+      detalle: `Escritura #${it.numeroControl} marcada como entregada`,
+    });
     res.json({ ok: true, mensaje: 'Marcado como entregado' });
   } catch (e) {
     res.status(500).json({ mensaje: 'Error marcando como entregado', detalle: e.message });
@@ -2592,7 +2655,7 @@ router.post('/:id/entregar', bloquearSiDeshabilitado, async (req, res) => {
 });
 
 // POST /escrituras/:id/justificante
-router.post('/:id/justificante', bloquearSiDeshabilitado, async (req, res) => {
+router.post('/:id/justificante', auth, bloquearSiDeshabilitado, async (req, res) => {
   try {
     const { motivo } = req.body || {};
     if (!motivo || !motivo.trim()) return res.status(400).json({ mensaje: 'Motivo requerido' });
@@ -2614,6 +2677,10 @@ router.post('/:id/justificante', bloquearSiDeshabilitado, async (req, res) => {
         }
       }
     );
+    await registrar(req, {
+      accion: 'JUSTIFICAR_ESCRITURA', entidad: 'Escritura', entidadId: it.numeroControl, clienteId: it.clienteId,
+      detalle: `Justificante capturado en la Escritura #${it.numeroControl}: ${String(req.body?.justificante || req.body?.texto || '').slice(0, 300)}`,
+    });
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ mensaje: 'Error guardando justificante', detalle: e.message });
@@ -2676,6 +2743,121 @@ router.post('/:id/cancelar-folios', auth, bloquearSiDeshabilitado, async (req, r
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ mensaje: 'Error cancelando folios', detalle: e.message });
+  }
+});
+
+// POST /escrituras/:id/folios-no-entregados   body: { nota? }
+// DELETE /escrituras/:id/folios-no-entregados   (quita la marca: ya se entregaron)
+// Marca informativa (no bloquea nada ni toca el volumen). Solo ADMIN o quien
+// tenga el permiso especial `marcarFoliosNoEntregados` (Panel de administrador).
+async function puedeMarcarFoliosNoEntregados(req) {
+  const role = String(req.user?.role || req.user?.rol || '').toUpperCase();
+  if (role === 'ADMIN') return true;
+  // Se consulta la BD (no el token) para que dar/quitar el permiso surta efecto de inmediato.
+  const u = await Abogado.findById(req.user?.id).select('permisosEspeciales').lean();
+  return u?.permisosEspeciales?.marcarFoliosNoEntregados === true;
+}
+
+// Avisa (anuncio segmentado en vivo, con sonido) al abogado responsable de la
+// escritura y a su equipo —que son quienes tienen los folios— que NO se le han
+// entregado a quien los marcó. Reusa el sistema de anuncios: aviso en pantalla,
+// historial y registro de "Entendido". Nunca debe impedir que la marca se guarde.
+async function notificarFoliosNoEntregados(req, it, nota) {
+  try {
+    const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\./g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const objetivo = norm(it.abogado);
+    if (!objetivo) return 0;
+    const candidatos = await Abogado.find({ role: { $in: ['ABOGADO', 'ASISTENTE'] } }).select('_id nombre').lean();
+    const dueno = candidatos.find((a) => norm(a.nombre) === objetivo)
+      || candidatos.find((a) => norm(a.nombre) && (objetivo.includes(norm(a.nombre)) || norm(a.nombre).includes(objetivo)));
+    if (!dueno) return 0;
+
+    const equipo = await equipoDe(dueno._id);
+    const miId = Number(req.user?.id);
+    const miembros = (equipo.miembros.length ? equipo.miembros : [{ id: Number(dueno._id), nombre: dueno.nombre }])
+      .filter((m) => m.id !== miId); // no se avisa a quien hizo la marca
+    if (!miembros.length) return 0;
+
+    const quien = getUserNameFromReq(req) || 'Un usuario';
+    const anuncio = await Anuncio.create({
+      tipo: 'AUTOMATICO',
+      titulo: `URGENTE: folios no entregados — Escritura #${it.numeroControl}`,
+      mensaje:
+        `IMPORTANTE: ${quien} indica que NO se le han entregado los folios de la escritura #${it.numeroControl} ` +
+        `(volumen ${it.volumen || '—'}, folios ${it.folioDesde ?? '—'} a ${it.folioHasta ?? '—'}` +
+        `${it.cliente ? ', ' + it.cliente : ''}). Esos folios los tiene usted o su equipo: mientras no se devuelvan no podrán tomar nuevos números de escritura. Esto también puede pasar con el departamento de Sistemas, para verificar el bloqueo.` +
+        `${nota ? ' Nota: ' + nota : ''}`,
+      urgencia: 'URGENTE', // modal bloqueante: cada persona debe dar "Entendido"
+      sonido: true,
+      alcance: 'SEGMENTO',
+      destinatarios: miembros.map((m) => ({ usuarioId: m.id, usuarioNombre: m.nombre })),
+      creadoPorId: Number.isFinite(miId) ? miId : null,
+      creadoPorNombre: quien,
+    });
+    req.app.get('io')?.emit('anuncio:nuevo', anuncio.toObject());
+    return miembros.length;
+  } catch (e) {
+    console.error('NOTIFICAR FOLIOS NO ENTREGADOS ERROR:', e);
+    return 0;
+  }
+}
+
+router.post('/:id/folios-no-entregados', auth, bloquearSiDeshabilitado, async (req, res) => {
+  try {
+    if (!(await puedeMarcarFoliosNoEntregados(req))) {
+      return res.status(403).json({ mensaje: 'No tienes permiso para marcar folios no entregados' });
+    }
+    const it = await Escritura.findById(req.params.id);
+    if (!it) return res.status(404).json({ mensaje: 'No encontrado' });
+    if (it.foliosCancelados?.cancelado) {
+      return res.status(409).json({ mensaje: 'Los folios de esta escritura están cancelados' });
+    }
+    if (it.foliosNoEntregados?.marcado) {
+      return res.status(409).json({ mensaje: 'Esta escritura ya está marcada con folios no entregados' });
+    }
+    const nota = String(req.body?.nota || '').trim().slice(0, 500);
+    await Escritura.updateOne(
+      { _id: it._id },
+      { $set: { foliosNoEntregados: { marcado: true, nota, por: getUserNameFromReq(req) || 'sistema', fecha: new Date() } } }
+    );
+    await registrar(req, {
+      accion: 'MARCAR_FOLIOS_NO_ENTREGADOS',
+      entidad: 'Escritura',
+      entidadId: it.numeroControl,
+      detalle: `Folios no entregados en Escritura #${it.numeroControl} (vol ${it.volumen || '—'}, folios ${it.folioDesde ?? '—'} a ${it.folioHasta ?? '—'})${nota ? ' — ' + nota : ''}`,
+    });
+    const notificados = await notificarFoliosNoEntregados(req, it, nota);
+    req.app.get('io')?.emit('escrituras:foliosNoEntregados', { numeroControl: it.numeroControl, marcado: true });
+    res.json({ ok: true, notificados });
+  } catch (e) {
+    res.status(500).json({ mensaje: 'Error marcando folios no entregados', detalle: e.message });
+  }
+});
+
+router.delete('/:id/folios-no-entregados', auth, bloquearSiDeshabilitado, async (req, res) => {
+  try {
+    if (!(await puedeMarcarFoliosNoEntregados(req))) {
+      return res.status(403).json({ mensaje: 'No tienes permiso para marcar folios no entregados' });
+    }
+    const it = await Escritura.findById(req.params.id);
+    if (!it) return res.status(404).json({ mensaje: 'No encontrado' });
+    if (!it.foliosNoEntregados?.marcado) {
+      return res.status(409).json({ mensaje: 'Esta escritura no está marcada con folios no entregados' });
+    }
+    await Escritura.updateOne(
+      { _id: it._id },
+      { $set: { foliosNoEntregados: { marcado: false, nota: '', por: '', fecha: null } } }
+    );
+    await registrar(req, {
+      accion: 'QUITAR_FOLIOS_NO_ENTREGADOS',
+      entidad: 'Escritura',
+      entidadId: it.numeroControl,
+      detalle: `Se quitó la marca de folios no entregados en Escritura #${it.numeroControl} (marcada por ${it.foliosNoEntregados.por || '—'})`,
+    });
+    req.app.get('io')?.emit('escrituras:foliosNoEntregados', { numeroControl: it.numeroControl, marcado: false });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ mensaje: 'Error quitando la marca', detalle: e.message });
   }
 });
 

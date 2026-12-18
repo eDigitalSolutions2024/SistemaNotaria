@@ -1,6 +1,7 @@
 // frontend/src/components/ConsultarGenerales.jsx
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { io } from "socket.io-client";
 import Select from "react-select";
 import API_URL from "../api";
 import "../css/ConsultarGenerales.css";
@@ -116,9 +117,9 @@ const ConsultarGenerales = () => {
 
   // Cargar clientes al montar
   useEffect(() => {
-    const fetchClientes = async () => {
+    const fetchClientes = async (silencioso = false) => {
       try {
-        setLoadingClientes(true);
+        if (!silencioso) setLoadingClientes(true);
         const res = await axios.get(`${API_URL}/clientes/mis-clientes`, {
           headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
         });
@@ -138,6 +139,11 @@ const ConsultarGenerales = () => {
     };
 
     fetchClientes();
+
+    // otro usuario dio de alta o cambió un cliente: recarga la lista sin recargar la página
+    const socket = io(API_URL.replace(/\/api\/?$/, ""), { path: "/socket.io" });
+    socket.on("clienteActualizado", () => fetchClientes(true));
+    return () => socket.disconnect();
   }, []);
 
   // Cargar datos generales cuando se elige un cliente

@@ -7,12 +7,24 @@ const auth = require('../middleware/auth');
 const { registrar } = require('../utils/bitacora');
 
 const ROLES_VALIDOS = ['ADMIN', 'ABOGADO', 'ASISTENTE', 'PROTOCOLITO', 'RECEPCION'];
-const PERMISOS_VALIDOS = ['recibosMontoBajo', 'escriturasVistaTotal', 'cancelarFolios'];
+const PERMISOS_VALIDOS = ['recibosMontoBajo', 'escriturasVistaTotal', 'cancelarFolios', 'marcarFoliosNoEntregados'];
 
 function esAdmin(req) {
   const role = String(req.user?.role || req.user?.rol || '').toUpperCase();
   return role === 'ADMIN';
 }
+
+// Nombres del equipo del usuario en sesión (abogado jefe + sus asistentes).
+// Para ADMIN, PROTOCOLITO, RECEPCION o un asistente sin jefe, solo él mismo.
+router.get('/mi-equipo', auth, async (req, res) => {
+  try {
+    const { nombres } = await require('../utils/equipo').equipoDe(req.user?.id);
+    res.json({ nombres: nombres.length ? nombres : [req.user?.nombre].filter(Boolean) });
+  } catch (error) {
+    console.error('Error al obtener el equipo:', error);
+    res.status(500).json({ mensaje: 'Error al obtener el equipo' });
+  }
+});
 
 // Ruta para registrar abogado
 router.post('/', auth, async (req, res) => {
@@ -120,6 +132,10 @@ router.put('/liberar/:clienteId', auth, async (req, res) => {
     cliente.motivo = motivo;
     cliente.accion = accion;
     await cliente.save();
+    await registrar(req, {
+      accion: 'FINALIZAR_ATENCION', entidad: 'Cliente', entidadId: cliente._id,
+      detalle: `Atención finalizada del cliente "${cliente.nombre}"`,
+    });
 
     // 2. Obtener abogado actual
     const abogado = await Abogado.findById(cliente.abogado_asignado);

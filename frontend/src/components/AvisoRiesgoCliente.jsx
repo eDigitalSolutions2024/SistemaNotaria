@@ -26,9 +26,15 @@ export default function AvisoRiesgoCliente({ clienteId, nombre }) {
   }, [clienteId, nombre, permitido]);
 
   if (!motivos.length) return null;
+  const enLista = motivos.some((m) => /coincidencia/i.test(m)); // que no pase desapercibido
   return (
-    <Alert severity="warning" sx={{ my: 1, width: '100%' }}>
-      <AlertTitle>Revise antes de celebrar el acto</AlertTitle>
+    <Alert
+      severity={enLista ? 'error' : 'warning'} variant={enLista ? 'filled' : 'standard'}
+      sx={{ my: 1, width: '100%', ...(enLista ? { fontSize: 16, border: '3px solid #7f0000' } : {}) }}
+    >
+      <AlertTitle sx={enLista ? { fontSize: 22, fontWeight: 800 } : undefined}>
+        {enLista ? 'ALERTA: COINCIDENCIA EN LISTAS — revise antes de continuar' : 'Revise antes de celebrar el acto'}
+      </AlertTitle>
       {motivos.map((m) => <div key={m}>{m}</div>)}
     </Alert>
   );

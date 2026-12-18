@@ -548,6 +548,9 @@ export default function Escrituras({ onOpenRecibo }) {
   // Cancelar folios: solo ADMIN, o quien tenga el permiso especial
   // `cancelarFolios` (Panel de administrador).
   const canCancelFolios = isAdmin || user?.permisosEspeciales?.cancelarFolios === true;
+  // Marcar folios no entregados: ADMIN o quien tenga el permiso especial
+  // `marcarFoliosNoEntregados` (Panel de administrador).
+  const canMarcarNoEntregados = isAdmin || user?.permisosEspeciales?.marcarFoliosNoEntregados === true;
 
   // 🔹 Permisos
   const canExport =
@@ -720,6 +723,10 @@ const [pldMap, setPldMap] = useState({});
   const [cancelFoliosRow, setCancelFoliosRow] = useState(null);
   const [cancelFoliosText, setCancelFoliosText] = useState('');
   const [cancelFoliosSaving, setCancelFoliosSaving] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);  // fuerza recarga de la lista (socket)
+  const [noEntRow, setNoEntRow] = useState(null);      // escritura a marcar / desmarcar
+  const [noEntText, setNoEntText] = useState('');
+  const [noEntSaving, setNoEntSaving] = useState(false);
 
     // --- Modal: selección de presupuesto ---
   const [presupOpen, setPresupOpen] = useState(false);
@@ -924,12 +931,21 @@ function getNewFormErrors({ newRow, newVolumen, newFolioDesde, newFolioHasta, ne
 
 
   // --- Filas visibles por rol ---
+  // Equipo (abogado jefe + asistentes): cada uno ve las escrituras de todo el equipo
+  const [nombresEquipo, setNombresEquipo] = useState([]);
+  useEffect(() => {
+    if (canSeeAll) return;
+    axios.get(`${API}/abogados/mi-equipo`)
+      .then(({ data }) => setNombresEquipo(Array.isArray(data?.nombres) ? data.nombres : []))
+      .catch(() => setNombresEquipo([]));
+  }, [canSeeAll]);
+
   const visibleRows = React.useMemo(() => {
     if (canSeeAll) return rows;
-    const me = norm(currentUserName);
-    if (!me) return [];
-    return rows.filter(r => norm(r?.abogado).includes(me));
-  }, [rows, canSeeAll, currentUserName]);
+    const equipo = [...new Set([currentUserName, ...nombresEquipo].map(norm).filter(Boolean))];
+    if (!equipo.length) return [];
+    return rows.filter(r => equipo.some((n) => norm(r?.abogado).includes(n)));
+  }, [rows, canSeeAll, currentUserName, nombresEquipo]);
 
   
   // --- Candado: máximo 2 escrituras sin recibo por abogado ---
@@ -956,6 +972,24 @@ function getNewFormErrors({ newRow, newVolumen, newFolioDesde, newFolioHasta, ne
 
   // Candado solo para abogados / asistentes (no para ADMIN)
   const bloqueoPorRecibo = !isAdmin && mySinReciboCount >= 5;
+
+  // Candado por folios no entregados: si se marcó una escritura del abogado (o de su
+  // equipo) porque faltan folios por devolver, no puede tomar números nuevos hasta
+  // que quien la marcó la desmarque. El servidor también lo valida.
+  const escriturasPorDevolver = React.useMemo(() => {
+    if (isAdmin) return [];
+    const eq = [...new Set([currentUserName, ...nombresEquipo].map(norm).filter((n) => n.length > 3))];
+    if (!eq.length) return [];
+    return rows.filter((r) => {
+      if (!r?.foliosNoEntregados?.marcado || r?.foliosCancelados?.cancelado) return false;
+      const ab = norm(r?.abogado);
+      return ab.length > 3 && eq.some((n) => n === ab || n.includes(ab) || ab.includes(n));
+    });
+  }, [rows, isAdmin, currentUserName, nombresEquipo]);
+  const foliosPorDevolver = escriturasPorDevolver.map((r) => r.numeroControl);
+  const bloqueoPorFolios = escriturasPorDevolver.length > 0;
+  // quién tiene que confirmar la devolución (quien marcó los folios como faltantes)
+  const quienConfirmaFolios = [...new Set(escriturasPorDevolver.map((r) => r.foliosNoEntregados?.por).filter(Boolean))].join(', ');
 
 
 
@@ -1156,6 +1190,7 @@ async function fetchPresupuestosAll(apiBase) {
       return {
         id: String(p._id || p.id),
         clienteNombre: p.clienteNombre || p.cliente || p.nombreCliente || '—',
+        responsable: p.responsable || '—',
         fecha,
         descripcion,
         totalImpuestos,
@@ -1382,6 +1417,9 @@ const openPresupuestoPicker = async (target) => {
   useEffect(() => {
     const socket = io(SOCKET_ORIGIN, { path: '/socket.io' });
     socket.on('escrituras:folio', (data) => setFolioInfo(data));
+    // marcaron / quitaron "folios no entregados": recarga la lista para que la
+    // pantalla de bloqueo aparezca o se quite sin recargar la página
+    socket.on('escrituras:foliosNoEntregados', () => setRefreshTick((n) => n + 1));
     return () => socket.disconnect();
   }, []);
 
@@ -1474,7 +1512,7 @@ const openPresupuestoPicker = async (target) => {
     }
     fetchFolioActual();
   };
-  useEffect(() => { fetchData(); }, [q]);
+  useEffect(() => { fetchData(); }, [q, refreshTick]);
 
   // acciones
   const onEdit = (row) => {
@@ -1960,6 +1998,14 @@ const onSaveEdit = async (id) => {
     return;
   }
 
+  if (bloqueoPorFolios) {
+    setMsg({
+      type: 'warn',
+      text: `No puedes tomar un nuevo número de escritura: faltan por devolver los folios de la(s) escritura(s) #${foliosPorDevolver.join(', #')}.`
+    });
+    return;
+  }
+
   setAdding(true);
   setNewRow({ ...emptyRow, fecha: formatDateInput(new Date()) });
 
@@ -2336,6 +2382,36 @@ const onSaveEdit = async (id) => {
             )
           )}
 
+          {r?.foliosNoEntregados?.marcado && (
+            <span
+              style={{
+                padding: '6px 10px', fontSize: 12, fontWeight: 700, borderRadius: 4,
+                background: '#fff', color: '#b00000', border: '2px solid #7f0000', alignSelf: 'center', cursor: 'help',
+              }}
+              title={`Folios no entregados — marcado por ${r.foliosNoEntregados.por || '—'} el ${
+                r.foliosNoEntregados.fecha ? new Date(r.foliosNoEntregados.fecha).toLocaleString('es-MX') : '—'
+              }${r.foliosNoEntregados.nota ? `\nNota: ${r.foliosNoEntregados.nota}` : ''}`}
+            >
+              Folios no entregados
+            </span>
+          )}
+          {canMarcarNoEntregados && !r?.foliosCancelados?.cancelado && (
+            <button
+              className="btn"
+              style={{ padding: '6px 10px', fontSize: 13, background: '#fff', border: '2px solid #b00000', color: '#b00000', fontWeight: 700 }}
+              onClick={() => {
+                if (bloqueadoPorSoloLectura()) return;
+                setNoEntText('');
+                setNoEntRow(r);
+              }}
+              title={r?.foliosNoEntregados?.marcado
+                ? 'Quitar la marca: ya se entregaron los folios'
+                : 'Marcar que los folios de esta escritura no se han entregado'}
+            >
+              {r?.foliosNoEntregados?.marcado ? 'Ya entregados' : 'No entregados'}
+            </button>
+          )}
+
           {canDeliver && (
             <button
               className="btn btn-editar"
@@ -2536,9 +2612,11 @@ const onSaveEdit = async (id) => {
       const cliente = norm(r?.clienteNombre || r?.cliente || '');
       const descripcion = norm(r?.descripcion || '');
       const fecha = norm(r?.fecha || '');
+      const responsable = norm(r?.responsable || '');
 
       return (
         cliente.includes(query) ||
+        responsable.includes(query) ||
         descripcion.includes(query) ||
         fecha.includes(query)
       );
@@ -2547,7 +2625,50 @@ const onSaveEdit = async (id) => {
 
 
   return (
-    <div style={{ padding: 16 }}>
+    <div style={{ padding: 16, position: 'relative', minHeight: bloqueoPorFolios ? '90vh' : undefined }}>
+      {bloqueoPorFolios && (
+        // Pantalla completa del módulo: no se puede cerrar. Se quita sola cuando
+        // quien marcó los folios confirma que ya se devolvieron.
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          style={{
+            position: 'absolute', inset: 0, zIndex: 1300, background: 'rgba(170,0,0,0.97)',
+            color: '#fff', textAlign: 'center',
+          }}
+        >
+          <div style={{ position: 'sticky', top: '8vh', maxWidth: 1200, margin: '0 auto', padding: '0 32px' }}>
+            <div style={{ fontSize: 110, lineHeight: 1 }}>⚠</div>
+            <h1 style={{ fontSize: 'clamp(44px, 6vw, 84px)', margin: '14px 0 12px', letterSpacing: 2, lineHeight: 1.05 }}>FOLIOS SIN ENTREGAR</h1>
+            <p style={{ fontSize: 'clamp(24px, 2.6vw, 36px)', margin: '0 0 22px', lineHeight: 1.3 }}>
+              No se han entregado los folios de la(s) escritura(s) <b>#{foliosPorDevolver.join(', #')}</b>.
+              Escrituras está bloqueado para ti y tu equipo.
+            </p>
+            <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 10, padding: '16px 22px', margin: '0 auto 22px', textAlign: 'left' }}>
+              {escriturasPorDevolver.map((r) => (
+                <div key={r._id || r.numeroControl} style={{ fontSize: 'clamp(18px, 2vw, 28px)', padding: '6px 0' }}>
+                  <b>Escritura #{r.numeroControl}</b> · Volumen {r.volumen ?? '—'} · Folios {r.folioDesde ?? '—'} a {r.folioHasta ?? '—'}
+                  {r.foliosNoEntregados?.nota ? ` · Nota: ${r.foliosNoEntregados.nota}` : ''}
+                </div>
+              ))}
+            </div>
+            <p style={{ fontSize: 'clamp(22px, 2.4vw, 34px)', margin: 0, lineHeight: 1.3 }}>
+              <b>Debes entregar esos folios{quienConfirmaFolios ? ` a ${quienConfirmaFolios}` : ''}.</b>{' '}
+              En cuanto {quienConfirmaFolios || 'el responsable de folios'} confirme que los recibió,
+              se te dará permiso de seguir trabajando y esta pantalla se quitará sola.
+            </p>
+            <div
+              style={{
+                display: 'inline-block', marginTop: 28, padding: '10px 22px', borderRadius: 999,
+                background: 'rgba(255,255,255,0.15)', border: '2px solid rgba(255,255,255,0.6)',
+                fontSize: 'clamp(18px, 1.9vw, 26px)', fontWeight: 700,
+              }}
+            >
+              Esto también puede pasar con el departamento de Sistemas, para verificar el bloqueo.
+            </div>
+          </div>
+        </div>
+      )}
       <div className="escritura-title-wrap">
         <span className="escritura-title-line" />
         <h2 className="escritura-title">Escrituras</h2>
@@ -2660,10 +2781,18 @@ const onSaveEdit = async (id) => {
   <button
     className="btn btn-primary"
     onClick={startAdd}
-    disabled={adding || editingId || bloqueoPorRecibo || soloLectura}
+    disabled={adding || editingId || bloqueoPorRecibo || bloqueoPorFolios || soloLectura}
   >
     + Agregar escritura
   </button>
+)}
+
+{bloqueoPorFolios && (
+  <span style={{ fontSize: 12, color: '#b45309' }}>
+    No puedes tomar un nuevo número de escritura: faltan por devolver los folios de la(s)
+    escritura(s) #{foliosPorDevolver.join(', #')}. Entrégalos; cuando el responsable de
+    folios lo confirme se habilitará de nuevo.
+  </span>
 )}
 
 {bloqueoPorRecibo && (
@@ -3577,7 +3706,9 @@ if (sugerido != null) {
           }}
           disableRowSelectionOnClick
           getRowClassName={(params) =>
-            params?.row?.foliosCancelados?.cancelado ? 'row-folios-cancelados' : ''
+            params?.row?.foliosCancelados?.cancelado
+              ? 'row-folios-cancelados'
+              : params?.row?.foliosNoEntregados?.marcado ? 'row-folios-no-entregados' : ''
           }
           onRowDoubleClick={(params) => {
             setEstatusRow(params?.row || null);
@@ -3589,6 +3720,11 @@ if (sugerido != null) {
             '& .row-folios-cancelados': { backgroundColor: '#fdecea' },
             '& .row-folios-cancelados:hover': { backgroundColor: '#fbd5d1' },
             '& .row-folios-cancelados .MuiDataGrid-cell': { color: '#b71c1c', fontWeight: 600 },
+            // Folios no entregados: renglón en rojo alarmante (sólido, texto blanco)
+            '& .row-folios-no-entregados': { backgroundColor: '#e60000' },
+            '& .row-folios-no-entregados:hover': { backgroundColor: '#cc0000' },
+            '& .row-folios-no-entregados .MuiDataGrid-cell': { color: '#fff', fontWeight: 700 },
+            '& .row-folios-no-entregados .MuiDataGrid-cell a, & .row-folios-no-entregados .MuiDataGrid-cell u': { color: '#fff' },
             '& .MuiDataGrid-columnHeaders': { backgroundColor: '#f5f5f5' },
             '& .MuiDataGrid-cell': { py: 0.5, alignItems: 'stretch' },
             '& .MuiDataGrid-row': { maxHeight: 'unset' },
@@ -3887,6 +4023,81 @@ if (sugerido != null) {
         </DialogActions>
       </Dialog>
 
+      <Dialog
+        open={Boolean(noEntRow)}
+        onClose={() => !noEntSaving && setNoEntRow(null)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>
+          {noEntRow?.foliosNoEntregados?.marcado ? 'Folios ya entregados' : 'Folios no entregados'}
+        </DialogTitle>
+        <DialogContent dividers>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <div><b># Control:</b> {noEntRow?.numeroControl ?? '—'}</div>
+            <div>
+              <b>Volumen / Folios:</b> {noEntRow?.volumen ?? '—'} · {noEntRow?.folioDesde ?? '—'} a{' '}
+              {noEntRow?.folioHasta ?? '—'}
+            </div>
+            {noEntRow?.foliosNoEntregados?.marcado ? (
+              <div style={{ fontSize: 13, color: '#666' }}>
+                Marcada por {noEntRow.foliosNoEntregados.por || '—'}
+                {noEntRow.foliosNoEntregados.nota ? ` · Nota: ${noEntRow.foliosNoEntregados.nota}` : ''}.
+                Al confirmar se quita la marca porque ya se entregaron los folios.
+              </div>
+            ) : (
+              <>
+                <div style={{ fontSize: 13, color: '#666' }}>
+                  Solo deja el renglón identificado como pendiente de entrega; no bloquea nada ni cambia el volumen.
+                </div>
+                <TextField
+                  label="Nota (opcional)" size="small" multiline minRows={2}
+                  value={noEntText} onChange={(e) => setNoEntText(e.target.value)}
+                  inputProps={{ maxLength: 500 }}
+                />
+              </>
+            )}
+          </div>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setNoEntRow(null)} disabled={noEntSaving}>Volver</Button>
+          <Button
+            variant="contained"
+            color={noEntRow?.foliosNoEntregados?.marcado ? 'success' : 'warning'}
+            disabled={noEntSaving || soloLectura}
+            onClick={async () => {
+              if (bloqueadoPorSoloLectura()) return;
+              const yaMarcada = Boolean(noEntRow?.foliosNoEntregados?.marcado);
+              try {
+                setNoEntSaving(true);
+                if (yaMarcada) {
+                  await axios.delete(`${API}/escrituras/${noEntRow._id}/folios-no-entregados`);
+                  setMsg({ type: 'ok', text: `Se quitó la marca de folios no entregados de la escritura #${noEntRow.numeroControl}.` });
+                } else {
+                  const { data: resp } = await axios.post(`${API}/escrituras/${noEntRow._id}/folios-no-entregados`, { nota: noEntText.trim() });
+                  setMsg({
+                    type: 'ok',
+                    text: `Escritura #${noEntRow.numeroControl} marcada con folios no entregados. ` +
+                      (resp?.notificados
+                        ? `Se avisó a ${resp.notificados} persona(s) del equipo del abogado responsable.`
+                        : 'No se encontró al abogado responsable para avisarle.'),
+                  });
+                }
+                setNoEntRow(null);
+                setNoEntText('');
+                await fetchData();
+              } catch (e) {
+                setMsg({ type: 'error', text: e?.response?.data?.mensaje || 'No se pudo actualizar la marca' });
+              } finally {
+                setNoEntSaving(false);
+              }
+            }}
+          >
+            {noEntSaving ? 'Guardando…' : noEntRow?.foliosNoEntregados?.marcado ? 'Quitar marca' : 'Marcar no entregados'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       <Dialog open={justifyViewOpen} onClose={() => setJustifyViewOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Justificante del control</DialogTitle>
         <DialogContent dividers>
@@ -4002,7 +4213,12 @@ if (sugerido != null) {
     field: 'clienteNombre',
     headerName: 'Cliente',
     width: 200,
-    
+
+  },
+  {
+    field: 'responsable',
+    headerName: 'Creado por',
+    width: 180,
   },
   {
     field: 'descripcion',

@@ -37,6 +37,7 @@ const abogadoSchema = new mongoose.Schema({
     recibosMontoBajo: { type: Boolean, default: false },     // puede generar recibos < $100
     escriturasVistaTotal: { type: Boolean, default: false }, // ve/exporta todas las escrituras, sin poder entregar
     cancelarFolios: { type: Boolean, default: false },       // puede cancelar folios de una escritura (además de ADMIN)
+    marcarFoliosNoEntregados: { type: Boolean, default: false }, // puede marcar escrituras con folios aún no entregados a él
   }
 }, {
   timestamps: true,

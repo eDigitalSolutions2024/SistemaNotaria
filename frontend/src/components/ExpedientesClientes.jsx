@@ -8,11 +8,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios';
 import { Button, TextField, MenuItem, Chip, IconButton, LinearProgress, Tabs, Tab, Badge } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import HistoryIcon from '@mui/icons-material/History';
 
 import { useAuth } from '../auth/AuthContext';
 import { HistorialExpediente } from './HistorialExpediente';
 import ResumenExpediente, { datosPendientes } from './ResumenExpediente';
 import ComplementoAbogado from './ComplementoAbogado';
+import MovimientosExpediente from './MovimientosExpediente';
+import AvisoRiesgoCliente from './AvisoRiesgoCliente';
 import '../css/Expedientes.css';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
@@ -81,7 +85,7 @@ export default function ExpedientesClientes({ clienteInicial = null }) {
   const [progreso, setProgreso] = useState(null);
   const [abiertos, setAbiertos] = useState({});
   const [filtro, setFiltro] = useState('TODOS'); // TODOS | GENERAL | "Tipo:control"
-  const [tab, setTab] = useState('resumen'); // resumen | datos | documentos
+  const [tab, setTab] = useState('resumen'); // resumen | datos | documentos | movimientos
   const [personaACompletar, setPersonaACompletar] = useState(null);
 
   const cargar = useCallback(async () => {
@@ -209,20 +213,40 @@ export default function ExpedientesClientes({ clienteInicial = null }) {
         {buscando && <LinearProgress />}
         <div style={{ maxHeight: '65vh', overflowY: 'auto' }}>
           {!buscando && !clientes.length && !errLista && <span style={{ fontSize: 13, color: '#666' }}>Sin resultados.</span>}
-          {clientes.map((c) => (
+          {clientes.map((c) => {
+            // el cliente abierto usa el dato recién cargado, por si se acaba de completar
+            const faltan = exp && sel === c.id && exp.cliente.id === c.id ? nDatos : c.datosFaltantes;
+            const aviso = c.sinGenerales ? 'Faltan datos: no tiene datos generales registrados'
+              : faltan ? `Faltan datos por llenar (${faltan})` : '';
+            // coincidencia en listas: tarjeta de color para que no pase desapercibido
+            const lista = {
+              REVISAR: { texto: 'REQUIERE REVISIÓN — coincidencia en listas', fondo: '#c62828', borde: '#7f0000' },
+              CONFIRMADA: { texto: 'COINCIDENCIA CONFIRMADA en listas', fondo: '#4a148c', borde: '#1a0033' },
+            }[c.lista];
+            return (
             <div
               key={c.id} onClick={() => setSel(c.id)}
               style={{
                 padding: '8px 10px', borderRadius: 8, cursor: 'pointer', marginBottom: 4,
                 border: '1px solid ' + (sel === c.id ? '#1976d2' : '#eee'), background: sel === c.id ? '#f0f7ff' : '#fff',
+                ...(lista ? { background: lista.fondo, color: '#fff', border: `3px solid ${sel === c.id ? '#1976d2' : lista.borde}` } : {}),
               }}
             >
-              <div style={{ fontSize: 14, fontWeight: 600 }}>{c.nombre}</div>
-              <div style={{ fontSize: 12, color: '#666' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>{c.nombre}</span>
+                {aviso && (
+                  <span title={aviso} aria-label={aviso} role="img" style={{ display: 'inline-flex', flexShrink: 0 }}>
+                    <WarningAmberIcon style={{ fontSize: 20, color: lista ? '#ffeb3b' : '#ed6c02' }} />
+                  </span>
+                )}
+              </div>
+              {lista && <div style={{ fontSize: 12, fontWeight: 800, margin: '2px 0' }}>{lista.texto}</div>}
+              <div style={{ fontSize: 12, color: lista ? '#fff' : '#666' }}>
                 Cliente #{c.id} · {c.escrituras} escritura(s) · {c.protocolitos} protocolito(s) · {c.documentos} doc.
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -242,6 +266,12 @@ export default function ExpedientesClientes({ clienteInicial = null }) {
                   <h3>{exp.cliente.nombre}</h3>
                   <div className="exp-tenue">Cliente #{exp.cliente.id}{exp.cliente.telefono ? ` · ${exp.cliente.telefono}` : ''}</div>
                 </div>
+                <Button
+                  variant="contained" color="warning" size="large" startIcon={<HistoryIcon />}
+                  onClick={() => setTab('movimientos')} style={{ fontWeight: 700 }}
+                >
+                  Historial de movimientos
+                </Button>
                 <Button variant="contained" onClick={elegirArchivos} disabled={subiendo}>Agregar documentos</Button>
                 <Button variant="outlined" onClick={cargar} disabled={loading}>Refrescar</Button>
               </div>
@@ -259,11 +289,14 @@ export default function ExpedientesClientes({ clienteInicial = null }) {
               </div>
             </div>
 
+            <AvisoRiesgoCliente key={`${exp.cliente.id}-${exp.personas.length}`} clienteId={exp.cliente.id} nombre={exp.cliente.nombre} />
+
             <div className="exp-tabs">
               <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable">
                 <Tab value="resumen" label="Resumen" />
                 {editable && <Tab value="datos" label={<Badge color="warning" variant="dot" invisible={!nDatos}>Completar datos</Badge>} />}
                 <Tab value="documentos" label="Documentos" />
+                <Tab value="movimientos" label="Historial de movimientos" icon={<HistoryIcon fontSize="small" />} iconPosition="start" />
               </Tabs>
             </div>
 
@@ -298,6 +331,8 @@ export default function ExpedientesClientes({ clienteInicial = null }) {
                 {exp.personas.length > 0 && <div className="exp-tenue" style={{ marginTop: 8 }}>Al subir un documento, elija la "Persona" para que cuente en su expediente.</div>}
               </div>
             )}
+
+            {tab === 'movimientos' && <MovimientosExpediente url={`${BASE}/cliente/${sel}/movimientos`} params={vc} />}
 
             {/* cola de subida */}
             {tab === 'documentos' && cola.length > 0 && (

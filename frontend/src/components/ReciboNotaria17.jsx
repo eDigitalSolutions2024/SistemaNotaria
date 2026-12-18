@@ -4,7 +4,7 @@ import axios from "axios";
 import "../css/ReciboNotaria17.css";
 import { useAuth } from "../auth/AuthContext";
 
-const FORMAS_PAGO = [["EFECTIVO", "Efectivo"], ["TRANSFERENCIA", "Transferencia"], ["CHEQUE", "Cheque"], ["TARJETA", "Tarjeta"], ["METALES", "Metales preciosos"], ["OTRO", "Otro"]];
+const FORMAS_PAGO = [["EFECTIVO", "Efectivo"], ["TRANSFERENCIA", "Transferencia"], ["CHEQUE", "Cheque"], ["TARJETA", "Tarjeta"], ["OTRO", "Otro"]];
 
 
 const API = process.env.REACT_APP_API_URL || "http://localhost:4000";

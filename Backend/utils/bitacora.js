@@ -7,7 +7,7 @@ function obtenerIp(req) {
   return req.ip || req.connection?.remoteAddress || '';
 }
 
-async function registrar(req, { accion, entidad = '', entidadId = null, detalle = '', usuarioIdOverride, usuarioNombreOverride }) {
+async function registrar(req, { accion, entidad = '', entidadId = null, detalle = '', clienteId = null, usuarioIdOverride, usuarioNombreOverride }) {
   try {
     await Bitacora.create({
       usuarioId: usuarioIdOverride ?? req.user?.id ?? null,
@@ -17,6 +17,7 @@ async function registrar(req, { accion, entidad = '', entidadId = null, detalle 
       entidad,
       entidadId,
       detalle,
+      clienteId: Number.isFinite(Number(clienteId)) && clienteId !== null ? Number(clienteId) : null,
     });
   } catch (e) {
     console.error('BITACORA ERROR:', e);

@@ -162,6 +162,7 @@ export default function ConsultarPresupuestosModal({
                 <th>Fecha</th>
                 <th>Cliente</th>
                 <th>Trámite</th>
+                <th>Creado por</th>
                 <th>Total</th>
                 <th style={{ width: 240 }}>Acciones</th>
               </tr>
@@ -169,7 +170,7 @@ export default function ConsultarPresupuestosModal({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5}>Cargando...</td>
+                  <td colSpan={6}>Cargando...</td>
                 </tr>
               ) : items.length ? (
                 items.map((p) => (
@@ -180,6 +181,7 @@ export default function ConsultarPresupuestosModal({
                       {p.cliente?.nombre || p.nombreCliente || "(sin nombre)"}
                     </td>
                     <td>{p.tipoTramite || "-"}</td>
+                    <td>{p.responsable || "-"}</td>
                     <td>
                       {(Number(p.totalPresupuesto) || 0).toLocaleString("es-MX", {
                         style: "currency",
@@ -211,7 +213,7 @@ export default function ConsultarPresupuestosModal({
                 ))
               ) : (
                 <tr>
-                  <td colSpan={5}>No hay presupuestos.</td>
+                  <td colSpan={6}>No hay presupuestos.</td>
                 </tr>
               )}
             </tbody>

@@ -17,6 +17,7 @@ const ProtocolitoConfig = require('../models/ProtocolitoConfig');
 const Anuncio = require('../models/Anuncio');
 
 const auth = require('../middleware/auth');
+const { diffTramite } = require('../utils/diffTramite');
 const { registrar } = require('../utils/bitacora');
 const { buildVariables, generarDocx, PLANTILLAS_DIR, resolveFilePath } = require('../services/plantillaService');
 const { inspeccionarPoder, esTramitePoder, buildPoderContexto } = require('../services/poderInspeccionService');
@@ -659,6 +660,7 @@ router.post('/', auth, bloquearSiDeshabilitado, async (req, res) => {
 
         await registrar(req, {
           accion: 'CREAR_PROTOCOLITO',
+      clienteId: created.clienteId,
           entidad: 'Protocolito',
           entidadId: created.numeroTramite,
           detalle: `Protocolito #${created.numeroTramite} — ${created.tipoTramite || '—'} — ${created.cliente || '—'}`,
@@ -778,6 +780,7 @@ router.put('/:id', auth, bloquearSiDeshabilitado, uploadPoder.single('documento'
       }
     }
 
+    const antes = await Protocolito.findById(req.params.id).lean();
     const updated = await Protocolito.findByIdAndUpdate(
       req.params.id,
       update,
@@ -788,9 +791,10 @@ router.put('/:id', auth, bloquearSiDeshabilitado, uploadPoder.single('documento'
 
     await registrar(req, {
       accion: 'EDITAR_PROTOCOLITO',
+      clienteId: updated.clienteId,
       entidad: 'Protocolito',
       entidadId: updated.numeroTramite,
-      detalle: `Protocolito #${updated.numeroTramite} editado — ${updated.tipoTramite || '—'} — ${updated.cliente || '—'}`,
+      detalle: `Protocolito #${updated.numeroTramite} editado — ${updated.tipoTramite || '—'} — ${updated.cliente || '—'}. ${diffTramite(antes, updated.toObject()) || 'Sin cambios en los datos'}`,
     });
 
     res.json(updated);
@@ -839,6 +843,7 @@ router.delete('/:id', auth, bloquearSiDeshabilitado, async (req, res) => {
 
     await registrar(req, {
       accion: 'ELIMINAR_PROTOCOLITO',
+      clienteId: deleted.clienteId,
       entidad: 'Protocolito',
       entidadId: deleted.numeroTramite,
       detalle: `Protocolito #${deleted.numeroTramite} eliminado — ${deleted.tipoTramite || '—'} — ${deleted.cliente || '—'}`,
@@ -852,7 +857,7 @@ router.delete('/:id', auth, bloquearSiDeshabilitado, async (req, res) => {
 });
 
 /* ============================ IMPORT ============================ */
-router.post('/import', upload.single('file'), bloquearSiDeshabilitado, async (req, res) => {
+router.post('/import', auth, upload.single('file'), bloquearSiDeshabilitado, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ mensaje: 'Falta el archivo "file"' });
@@ -931,7 +936,18 @@ router.post('/import', upload.single('file'), bloquearSiDeshabilitado, async (re
       }
     }));
 
+    const previos = new Map((await Protocolito.find({ numeroTramite: { $in: deduped.map(r => r.numeroTramite) } }).lean())
+      .map(p => [p.numeroTramite, p]));
     const result = await Protocolito.bulkWrite(ops);
+    for (const r of deduped) {
+      const antes = previos.get(r.numeroTramite);
+      const cambios = antes ? diffTramite(antes, r) : '';
+      if (antes && !cambios) continue;
+      await registrar(req, {
+        accion: antes ? 'IMPORTAR_ACTUALIZACION_PROTOCOLITO' : 'CREAR_PROTOCOLITO', entidad: 'Protocolito', entidadId: r.numeroTramite, clienteId: antes?.clienteId ?? null,
+        detalle: antes ? `Protocolito #${r.numeroTramite} actualizado por importación. ${cambios}` : `Protocolito #${r.numeroTramite} creado por importación — ${r.cliente}`,
+      });
+    }
     const inserted = result.upsertedCount || 0;
     const updated  = result.modifiedCount || 0;
 
@@ -1502,7 +1518,7 @@ router.get('/:id/entrega-info', async (req, res) => {
  * Opcional: actualiza el teléfono del Cliente si se envía.
  * body: { telefono?: string, notas?: string }
  */
-router.post('/:id/entregar', bloquearSiDeshabilitado, async (req, res) => {
+router.post('/:id/entregar', auth, bloquearSiDeshabilitado, async (req, res) => {
   try {
     const { id } = req.params;
     const { telefono, notas } = req.body || {};
@@ -1526,6 +1542,11 @@ router.post('/:id/entregar', bloquearSiDeshabilitado, async (req, res) => {
         { $set: { numero_telefono: telefono } }
       ).catch(() => {}); // no interrumpir si falla
     }
+
+    await registrar(req, {
+      accion: 'ENTREGAR_PROTOCOLITO', entidad: 'Protocolito', entidadId: updated.numeroTramite, clienteId: updated.clienteId,
+      detalle: `Protocolito #${updated.numeroTramite} marcado como entregado${telefono ? `; teléfono del cliente: ${telefono}` : ''}${notas ? `; notas: ${notas}` : ''}`,
+    });
 
     return res.json({
       ok: true,
@@ -1587,6 +1608,10 @@ router.post('/:id/justificante', auth, bloquearSiDeshabilitado, async (req, res)
     );
 
     if (!doc) return res.status(404).json({ mensaje: 'Trámite no encontrado' });
+    await registrar(req, {
+      accion: 'JUSTIFICAR_PROTOCOLITO', entidad: 'Protocolito', entidadId: doc.numeroTramite, clienteId: doc.clienteId,
+      detalle: `Justificante capturado en el Protocolito #${doc.numeroTramite}: ${motivo.trim().slice(0, 300)}`,
+    });
     res.json({ ok: true, data: doc });
   } catch (err) {
     console.error(err);
