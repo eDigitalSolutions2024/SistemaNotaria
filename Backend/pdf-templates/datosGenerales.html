@@ -144,7 +144,20 @@
       border: 1px solid #d1d5db;
       border-radius: 3px;
       padding: 4mm;
+      /* Un bloque de persona puede ocupar más de media página: si se prohíbe
+         partirlo, salta completo a la hoja siguiente y deja la primera casi en
+         blanco. Se permite partir entre filas, pero nunca una fila a la mitad. */
+    }
+
+    .info-table tr {
+      break-inside: avoid;
       page-break-inside: avoid;
+    }
+
+    .persona-titulo,
+    .section-title {
+      break-after: avoid;
+      page-break-after: avoid;
     }
 
     .persona-titulo {

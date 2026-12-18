@@ -51,6 +51,28 @@ const DOCS_RIGHT = [
   ['otros', 'Otros'],
 ];
 
+// Cada casilla de "Documentación" corresponde a una categoría del expediente digital.
+// Si en el expediente (del trámite o general del cliente) hay un documento vigente de esa
+// categoría, la casilla se marca sola.
+const CATEGORIA_EXPEDIENTE = {
+  escriturasAntecedente: 'Escrituras (antecedente)',
+  identificacion: 'Identificación',
+  curp: 'CURP',
+  actaNacimiento: 'Acta de nacimiento',
+  actaMatrimonio: 'Acta de matrimonio',
+  constSitFiscal: 'Const. Sit. Fiscal',
+  planoYAvaluo: 'Plano y avalúo',
+  zonificacion: 'Zonificación',
+  predial: 'Predial',
+  agua: 'Agua',
+  luz: 'Luz',
+  poder: 'Poder',
+  constanciasJudiciales: 'Constancias judiciales',
+  subdivision: 'Subdivisión',
+  oficial: 'Oficial',
+  otros: 'Otros',
+};
+
 const fmtDate = (d) => {
   if (!d) return '';
   try {
@@ -297,11 +319,27 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
     return { honorarios, impuestos, extras, totalEscritura, pagado, saldo };
   }, [row, recibos]);
 
+  // Cuántos documentos vigentes hay en el expediente digital por categoría.
+  const [cobertura, setCobertura] = useState({});
+  const enExpediente = (k) => Number(cobertura?.[CATEGORIA_EXPEDIENTE[k]] || 0);
+
   const totals = useMemo(() => {
     const keys = [...DOCS_LEFT, ...DOCS_RIGHT].map(([k]) => k);
-    const done = keys.filter((k) => Boolean(documentos?.[k])).length;
+    const done = keys.filter((k) => Boolean(documentos?.[k]) || Number(cobertura?.[CATEGORIA_EXPEDIENTE[k]] || 0) > 0).length;
     return { total: keys.length, done, pending: keys.length - done };
-  }, [documentos]);
+  }, [documentos, cobertura]);
+
+  // Los roles que no ven el bloque "Expediente digital" también necesitan la cobertura
+  // para que la lista se marque sola; si no tienen acceso, se queda solo con lo manual.
+  const veExpedienteDigital = ['ADMIN', 'ABOGADO', 'ASISTENTE'].includes(String(user?.role || '').toUpperCase());
+  useEffect(() => {
+    if (veExpedienteDigital || row?.numeroControl == null) return;
+    let vivo = true;
+    axios.get(`${API}/expediente-digital/${row.numeroControl}`, { params: { tipo: 'Escritura' } })
+      .then(({ data }) => { if (vivo) setCobertura(data?.cobertura || {}); })
+      .catch(() => { if (vivo) setCobertura({}); });
+    return () => { vivo = false; };
+  }, [veExpedienteDigital, row?.numeroControl]);
 
   const loadCliente = async () => {
     setClienteNombre('');
@@ -706,25 +744,34 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
       {/* Documentación */}
       <div style={{ marginTop: 12, padding: 12, border: '1px solid #eee', borderRadius: 10 }}>
         <h3 style={{ marginTop: 0 }}>Documentación</h3>
+        <div style={{ fontSize: 12, color: '#666', marginBottom: 6 }}>
+          Se marca sola con lo que hay en el expediente digital. Lo que no esté escaneado se puede marcar a mano.
+        </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          <div>
-            {DOCS_LEFT.map(([k, label]) => (
-              <label key={k} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0' }}>
-                <input type="checkbox" checked={!!documentos[k]} onChange={() => toggleDoc(k)} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
-
-          <div>
-            {DOCS_RIGHT.map(([k, label]) => (
-              <label key={k} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0' }}>
-                <input type="checkbox" checked={!!documentos[k]} onChange={() => toggleDoc(k)} />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
+          {[DOCS_LEFT, DOCS_RIGHT].map((columna, i) => (
+            <div key={i}>
+              {columna.map(([k, label]) => {
+                const n = enExpediente(k);
+                return (
+                  <label key={k} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0' }}>
+                    <input
+                      type="checkbox"
+                      checked={n > 0 || !!documentos[k]}
+                      disabled={n > 0}
+                      onChange={() => toggleDoc(k)}
+                    />
+                    <span>{label}</span>
+                    {n > 0 && (
+                      <span style={{ fontSize: 12, color: '#2e7d32' }} title="Hay un documento vigente en el expediente digital">
+                        ✔ En expediente{n > 1 ? ` (${n})` : ''}
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         {/* Documentación faltante */}
@@ -777,8 +824,8 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
       </div>
 
       {/* Expediente digital (escaneos + historial) */}
-      {row.numeroControl != null && ['ADMIN', 'ABOGADO', 'ASISTENTE'].includes(String(user?.role || '').toUpperCase()) && (
-        <ExpedienteDigital control={row.numeroControl} />
+      {row.numeroControl != null && veExpedienteDigital && (
+        <ExpedienteDigital control={row.numeroControl} onCobertura={setCobertura} />
       )}
 
       {/* Historial de recibos */}

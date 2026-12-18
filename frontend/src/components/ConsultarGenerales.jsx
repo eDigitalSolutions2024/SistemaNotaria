@@ -35,7 +35,7 @@ const getLugarNacimientoDisplay = (p) => {
 };
 
 
-const ConsultarGenerales = () => {
+const ConsultarGenerales = ({ onIrExpediente }) => {
   const [clientes, setClientes] = useState([]);
   const [loadingClientes, setLoadingClientes] = useState(true);
   const [errorClientes, setErrorClientes] = useState("");
@@ -432,7 +432,17 @@ const ConsultarGenerales = () => {
                         {puedeEditar ? (
                           <>
                             {!p.dado_de_baja && (
-                              <button type="button" className="pf-btn" onClick={() => abrirEdicion(p)}>
+                              <button
+                                type="button"
+                                className="pf-btn"
+                                title={p.faltantes_complemento?.length ? `Faltan: ${p.faltantes_complemento.join(", ")}` : undefined}
+                                onClick={() => {
+                                  // Lo que falta (identificación, etc.) se llena en el expediente, no en este
+                                  // formulario de datos básicos: ahí mandamos directo a esa persona.
+                                  if (onIrExpediente && p.faltantes_complemento?.length) onIrExpediente(p.clienteId, p._id);
+                                  else abrirEdicion(p);
+                                }}
+                              >
                                 {p.faltantes?.length ? "Completar" : "Editar"}
                               </button>
                             )}

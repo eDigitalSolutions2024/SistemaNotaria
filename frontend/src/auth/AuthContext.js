@@ -172,25 +172,34 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // Arranca / detiene listeners de inactividad según estado
+  // Arranca / detiene listeners de inactividad según estado.
+  // OJO: aquí NO se debe limpiar el timer de expiración del JWT ni el
+  // interceptor 401. Los arman login() y la restauración de sesión, y este
+  // efecto corre DESPUÉS de ellos (y su cleanup corre en cada cambio de
+  // isAuthenticated), así que si los limpiara los destruiría recién creados
+  // y el logout automático por token vencido nunca se dispararía.
   useEffect(() => {
     if (isAuthenticated) {
       addActivityListeners();
     } else {
       removeActivityListeners();
-      clearExpTimer();
-      ejectAxios401Interceptor();
       // Limpia marca para no interferir si vuelve a loguearse otro usuario
       localStorage.removeItem(LS_LAST_ACTIVITY);
     }
-    // cleanup al desmontar
     return () => {
       removeActivityListeners();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]);
+
+  // Limpieza total solo al desmontar el provider
+  useEffect(() => {
+    return () => {
       clearExpTimer();
       ejectAxios401Interceptor();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated]);
+  }, []);
 
   // ============ API pública del contexto ============
   const login = ({ token: t, user: u }) => {

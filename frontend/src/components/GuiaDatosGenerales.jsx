@@ -13,7 +13,7 @@ const AYUDA = {
   "Cliente": "Busque su nombre en la lista. Puede escribir las primeras letras. Si no aparece, pida ayuda en recepción.",
   "Tipo de acto u operación": "Es el trámite que viene a hacer, por ejemplo compraventa, testamento o poder. Si no lo sabe, pregunte a su abogado.",
   "Tipo de persona": "Si el trámite es a su nombre, deje «Persona física». «Persona moral» es para empresas o asociaciones.",
-  "Rol en el trámite": "Marque cuál es su papel en el trámite. Si no está seguro, pregunte a su abogado.",
+  "Rol en el trámite": "Marque cuál es su papel en el trámite. En un poder: el Poderdante es quien otorga el poder, es decir, quien da a otra persona la autorización para actuar en su nombre. El Apoderado es quien recibe ese poder y actúa en nombre del poderdante. Si no está seguro, pregunte a su abogado.",
   "Nombre(s)": "Escriba solo su nombre o nombres, sin apellidos, como aparecen en su identificación. Ejemplo: María Guadalupe.",
   "Primer apellido": "Su apellido paterno. Ejemplo: Hernández.",
   "Segundo apellido": "Su apellido materno. Si no tiene, déjelo en blanco.",

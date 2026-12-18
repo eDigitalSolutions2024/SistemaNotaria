@@ -493,8 +493,8 @@ router.get('/pdf-data/:clienteId', auth, async (req, res) => {
     const pdfData = {
       notaria: {
         nombre: 'Notaría 17',
-        direccion: 'Dirección de la notaría',
-        telefono: 'Teléfono de la notaría',
+        direccion: 'Blvd. Teófilo Borunda 8670, Col. Partido Iglesias, C.P. 32618, Cd. Juárez, Chih.',
+        telefono: '(656) 625-7334',
       },
       cliente: {
         id: cliente._id,
@@ -568,8 +568,8 @@ router.get('/pdf/:clienteId', auth, async (req, res) => {
     const pdfData = {
       notaria: {
         nombre: 'Notaría 17',
-        direccion: 'Dirección de la notaría',   // luego lo ajustas
-        telefono: 'Teléfono de la notaría',     // idem
+        direccion: 'Blvd. Teófilo Borunda 8670, Col. Partido Iglesias, C.P. 32618, Cd. Juárez, Chih.',
+        telefono: '(656) 625-7334',
       },
       cliente: {
         id: cliente._id,

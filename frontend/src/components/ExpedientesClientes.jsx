@@ -9,6 +9,7 @@ import axios from 'axios';
 import { Button, TextField, MenuItem, Chip, IconButton, LinearProgress, Tabs, Tab, Badge } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import HistoryIcon from '@mui/icons-material/History';
 
 import { useAuth } from '../auth/AuthContext';
@@ -36,7 +37,7 @@ const fmtDT = (v) => {
 const keyTramite = (t) => `${t.tipo}:${t.control}`;
 const card = { padding: 12, border: '1px solid #eee', borderRadius: 10, background: '#fff' };
 
-export default function ExpedientesClientes({ clienteInicial = null }) {
+export default function ExpedientesClientes({ clienteInicial = null, personaInicial = null }) {
   const { esAdminReal } = useAuth();
   // Anular solo lo puede el admin real y no mientras mira "como" otro usuario.
   const [verComo, setVerComo] = useState(''); // '' = yo; id = ver como ese usuario (solo ADMIN)
@@ -57,22 +58,28 @@ export default function ExpedientesClientes({ clienteInicial = null }) {
   const [sel, setSel] = useState(clienteInicial); // id de cliente
   const cambiarVista = (v) => { setSel(null); setVerComo(v); };
 
+  // Se sube cada vez que cambia el expediente abierto (se subió un documento, se completó
+  // un dato…) para que el semáforo y el conteo de la lista no se queden con datos viejos.
+  const [tickLista, setTickLista] = useState(0);
+  const primeraCarga = useRef(true);
   useEffect(() => {
     let vivo = true;
+    const silencioso = !primeraCarga.current && tickLista > 0;
     const t = setTimeout(async () => {
-      setBuscando(true);
+      if (!silencioso) setBuscando(true);
       setErrLista('');
       try {
         const { data } = await axios.get(`${BASE}/clientes`, { params: { q, ...vc } });
         if (vivo) setClientes(data.clientes || []);
+        primeraCarga.current = false;
       } catch (e) {
         if (vivo) setErrLista(e?.response?.data?.msg || 'No se pudo buscar');
       } finally {
         if (vivo) setBuscando(false);
       }
-    }, 300);
+    }, silencioso ? 0 : 300);
     return () => { vivo = false; clearTimeout(t); };
-  }, [q, vc]);
+  }, [q, vc, tickLista]);
 
   /* ── expediente del cliente ── */
   const inputRef = useRef(null);
@@ -104,9 +111,20 @@ export default function ExpedientesClientes({ clienteInicial = null }) {
     }
   }, [sel, vc]);
 
+  // Si se llegó desde "Completar" en Consultar datos generales, abre directo la
+  // pestaña "Completar datos" con esa persona (solo la primera vez).
+  useEffect(() => { if (exp) setTickLista((n) => n + 1); }, [exp]);
+
+  const personaInicialUsada = useRef(false);
   useEffect(() => {
     setExp(null); setCola([]); setNota(''); setAbiertos({}); setFiltro('TODOS'); setTab('resumen'); setPersonaACompletar(null);
+    if (personaInicial && !personaInicialUsada.current && sel === clienteInicial) {
+      personaInicialUsada.current = true;
+      setTab('datos');
+      setPersonaACompletar({ id: personaInicial });
+    }
     cargar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cargar]);
 
   const agregar = (fileList) => {
@@ -234,9 +252,13 @@ export default function ExpedientesClientes({ clienteInicial = null }) {
             >
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 }}>
                 <span style={{ fontSize: 14, fontWeight: 600 }}>{c.nombre}</span>
-                {aviso && (
+                {aviso ? (
                   <span title={aviso} aria-label={aviso} role="img" style={{ display: 'inline-flex', flexShrink: 0 }}>
                     <WarningAmberIcon style={{ fontSize: 20, color: lista ? '#ffeb3b' : '#ed6c02' }} />
+                  </span>
+                ) : (
+                  <span title="Datos completos" aria-label="Datos completos" role="img" style={{ display: 'inline-flex', flexShrink: 0 }}>
+                    <CheckCircleIcon style={{ fontSize: 20, color: lista ? '#a5d6a7' : '#2e7d32' }} />
                   </span>
                 )}
               </div>

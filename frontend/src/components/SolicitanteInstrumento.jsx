@@ -22,6 +22,8 @@ const VACIO = {
   identificacion_nombre: 'Credencial para votar (INE)', identificacion_autoridad: 'Instituto Nacional Electoral', identificacion_numero: '',
 };
 const OTRA = 'OTRA';
+const MAX_MB = 30;
+const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff,application/pdf,image/*';
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
 
 export default function SolicitanteInstrumento({ clienteId, version = 0, onGuardado }) {
@@ -31,6 +33,7 @@ export default function SolicitanteInstrumento({ clienteId, version = 0, onGuard
   const [mensaje, setMensaje] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [verHistorial, setVerHistorial] = useState(false);
+  const [subiendo, setSubiendo] = useState(false);
   const url = `${API_URL}/clientes-generales/compareciente/${clienteId}`;
 
   const cargar = useCallback(async () => {
@@ -81,6 +84,37 @@ export default function SolicitanteInstrumento({ clienteId, version = 0, onGuard
     return undefined;
   };
 
+  // La copia de la identificación del solicitante se sube aquí mismo: va al expediente
+  // del cliente con categoría "Identificación" y ligada a este solicitante (documentosId),
+  // que es justo lo que el sistema revisa para dar el paso por completo.
+  const faltaCopiaId = existe && !!info?.datos?.documentosId && (info.pendientes || []).includes('Copia de su identificación');
+
+  const subirIdentificacion = async (e) => {
+    const archivo = e.target.files?.[0];
+    e.target.value = '';
+    if (!archivo) return;
+    if (archivo.size > MAX_MB * 1048576) return setMensaje({ severidad: 'error', texto: `"${archivo.name}" excede ${MAX_MB} MB.` });
+    setSubiendo(true);
+    setMensaje(null);
+    try {
+      const fd = new FormData();
+      fd.append('archivos', archivo);
+      fd.append('categorias', JSON.stringify(['Identificación']));
+      fd.append('tramites', JSON.stringify(['']));
+      fd.append('personas', JSON.stringify([info.datos.documentosId]));
+      fd.append('nota', 'Identificación del solicitante');
+      await axios.post(`${API_URL}/expediente-digital/cliente/${clienteId}`, fd, auth());
+      await cargar();
+      setMensaje({ severidad: 'success', texto: 'Identificación subida y ligada al solicitante.' });
+      onGuardado?.();
+    } catch (err) {
+      setMensaje({ severidad: 'error', texto: err?.response?.data?.msg || err?.response?.data?.message || 'No se pudo subir el archivo' });
+    } finally {
+      setSubiendo(false);
+    }
+    return undefined;
+  };
+
   const campo = (name, label, extra = {}) => (
     <TextField size="small" label={label} value={form[name]} onChange={set(name)} disabled={!puede} sx={{ flex: '1 1 200px' }} {...extra} />
   );
@@ -116,7 +150,21 @@ export default function SolicitanteInstrumento({ clienteId, version = 0, onGuard
       )}
 
       {info?.pendientes?.length > 0 && (
-        <Alert severity="warning" sx={{ mt: 1.5 }}>Falta: {info.pendientes.join(', ')}. La identificación se sube en este expediente, con "Agregar documentos".</Alert>
+        <Alert severity="warning" sx={{ mt: 1.5 }}>
+          Falta: {info.pendientes.join(', ')}.{!faltaCopiaId && ' La identificación se sube en este expediente, con "Agregar documentos".'}
+        </Alert>
+      )}
+
+      {faltaCopiaId && (
+        <Box sx={{ mt: 1.5, display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Button component="label" variant="outlined" disabled={subiendo}>
+            {subiendo ? 'Subiendo…' : 'Subir copia de la identificación'}
+            <input type="file" hidden accept={ACCEPT} onChange={subirIdentificacion} />
+          </Button>
+          <Typography variant="caption" color="text.secondary">
+            PDF o imagen, máx. {MAX_MB} MB. Se liga automáticamente a este solicitante.
+          </Typography>
+        </Box>
       )}
       {existe && puede && <MotivoCambio value={motivo} onChange={setMotivo} />}
       {existe && !puede && <Typography variant="body2" sx={{ mt: 1 }}>Solo el abogado asignado, sus asistentes o el administrador pueden modificarlo.</Typography>}

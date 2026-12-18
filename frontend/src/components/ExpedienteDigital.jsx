@@ -19,7 +19,7 @@ const fmtDT = (v) => {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
-export default function ExpedienteDigital({ control, tipo = 'Escritura' }) {
+export default function ExpedienteDigital({ control, tipo = 'Escritura', onCobertura }) {
   const { user } = useAuth();
   const esAdmin = [].concat(user?.roles || [], user?.rol || [], user?.role || [])
     .some((r) => String(r).toUpperCase() === 'ADMIN');
@@ -45,6 +45,7 @@ export default function ExpedienteDigital({ control, tipo = 'Escritura' }) {
       setCategorias(data.categorias || ['Otros']);
       setLotes(data.lotes || []);
       setTotal(data.total || 0);
+      onCobertura?.(data.cobertura || {});
       setAbiertos((prev) => (Object.keys(prev).length || !data.lotes?.length ? prev : { [data.lotes[0].lote]: true }));
     } catch (e) {
       setError(e?.response?.data?.msg || 'No se pudo cargar el expediente digital');

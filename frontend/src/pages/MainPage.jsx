@@ -244,12 +244,14 @@ function AuthedApp() {
   const [sidebarOpen,           setSidebarOpen]           = useState(true);
   const [reciboRow,             setReciboRow]             = useState(null);
   const [clienteExpediente,     setClienteExpediente]     = useState(null);
+  const [personaExpediente,     setPersonaExpediente]     = useState(null);
 
   const isMobile = () => window.innerWidth < 992;
 
   const go = (sec) => {
     setSeccion(sec);
     setClienteExpediente(null);
+    setPersonaExpediente(null);
     setMostrarSubmenu(false);
     setMostrarSubmenuRecibos(false);
     setMostrarSubmenuEscrituras(false);
@@ -286,7 +288,11 @@ function AuthedApp() {
           onIrExpediente={puedeVerExpedientes ? (id) => { go('expedientes'); setClienteExpediente(id); } : undefined}
         />
       );
-      case 'consultar-generales': return <ConsultarGenerales />;
+      case 'consultar-generales': return (
+        <ConsultarGenerales
+          onIrExpediente={puedeVerExpedientes ? (clienteId, personaId) => { go('expedientes'); setClienteExpediente(clienteId); setPersonaExpediente(personaId); } : undefined}
+        />
+      );
       case 'protocolito':
         return (
           <Protocolito
@@ -312,7 +318,7 @@ function AuthedApp() {
       case 'custodia':    return <CustodiaBitacora />;
       case 'metodologia': return esAdmin ? <MetodologiaRiesgos /> : <RegistrarCliente />;
       case 'consolidado': return puedeVerExpedientes ? <ConsolidadoClientes /> : <RegistrarCliente />;
-      case 'expedientes': return puedeVerExpedientes ? <ExpedientesClientes clienteInicial={clienteExpediente} /> : <RegistrarCliente />;
+      case 'expedientes': return puedeVerExpedientes ? <ExpedientesClientes clienteInicial={clienteExpediente} personaInicial={personaExpediente} /> : <RegistrarCliente />;
       case 'ExpedientesPLD':
         return puedeVerExpedientesPLD ? <PLDSeccion /> : <RegistrarCliente />;
       case 'anuncios':

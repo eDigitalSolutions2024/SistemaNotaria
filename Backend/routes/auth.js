@@ -72,7 +72,7 @@ if (abogado) console.log('[LOGIN] candidato:', {
     const token = jwt.sign(
       payload,
       process.env.JWT_SECRET || 'dev_secret',
-      { expiresIn: process.env.JWT_EXPIRES || '1h' }
+      { expiresIn: process.env.JWT_EXPIRES || process.env.JWT_EXPIRES_IN || '1h' }
     );
 
     await registrar(req, {
