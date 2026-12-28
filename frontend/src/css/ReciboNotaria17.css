@@ -253,3 +253,43 @@
   .no-print { display: none !important; }
 }
 
+
+/* ── Captura en dos columnas: datos a la izquierda, cuenta y botón a la derecha ── */
+.rn17 .rec { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 10px; align-items: start; max-width: 1536px; margin: 0 auto; }
+.rn17 .rec-datos, .rn17 .rec-lado { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rn17 .rec-lado { position: sticky; top: 8px; }
+.rn17 .rec .ui-tarjeta { padding: 12px 16px; margin: 0; }
+.rn17 .rec .ui-tarjeta-titulo { margin: 0 0 8px; }
+.rn17 .rec-rejilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; align-items: start; }
+.rn17 .rec-rejilla > * { min-width: 0; margin: 0; }
+.rn17 .rec .form-group { margin: 0; }
+.rn17 .rec-formas { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.rn17 .rec-forma { display: flex; gap: 8px; align-items: flex-end; }
+.rn17 .rec-rejilla.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 1500px) { .rn17 .rec-rejilla.cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1300px) { .rn17 .rec-rejilla.tres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rn17 .rec button.rec-quitar { width: 36px; height: 38px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #94a3b8; font-size: 1.2rem; cursor: pointer; }
+.rn17 .rec button.rec-quitar:hover { background: #fee2e2; color: #b91c1c; }
+.rn17 .rec button.rec-enlace { align-self: flex-start; width: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #2563eb; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.rn17 .rec-error { display: block; margin-top: 4px; color: #b91c1c; font-size: .8rem; }
+.rn17 .rec-nota { display: block; margin: 4px 0 8px; font-size: .8rem; color: #64748b; }
+.rn17 .rec-cuenta { margin: 0 0 12px; }
+.rn17 .rec-cuenta div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; }
+.rn17 .rec-cuenta dt { font-size: .86rem; font-weight: 500; color: #64748b; }
+.rn17 .rec-cuenta dd { margin: 0; font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums; }
+.rn17 .rec-cuenta .restante { margin-top: 4px; padding-top: 10px; border-top: 1px solid #e2e8f0; align-items: baseline; }
+.rn17 .rec-cuenta .restante dd { font-size: 1.5rem; font-weight: 700; color: #1d4ed8; }
+.rn17 .rec-aviso { margin-bottom: 10px; padding: 8px 11px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: .84rem; }
+.rn17 .rec-estado { display: flex; align-items: center; gap: 7px; font-size: .82rem; font-weight: 600; color: #b45309; }
+.rn17 .rec-estado i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.rn17 .rec-estado.ok { color: #15803d; }
+.rn17 .rec-barra { height: 6px; margin: 8px 0; border-radius: 999px; background: #eef2f7; overflow: hidden; }
+.rn17 .rec-barra span { display: block; height: 100%; background: #2563eb; }
+.rn17 .rec-barra span.ok { background: #16a34a; }
+.rec-lista { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow-y: auto; }
+.rec-lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #f1f5f9; font-size: .84rem; }
+.rec-lista li > span:first-child { flex: 1; min-width: 0; }
+.rec-lista small { display: block; color: #64748b; font-size: .72rem; }
+.rec-lista a { font-weight: 600; white-space: nowrap; }
+.MuiDialog-root .rec-lista { max-height: none; }
+@media (max-width: 1100px) { .rn17 .rec { grid-template-columns: 1fr; } .rn17 .rec-lado { position: static; } }

@@ -521,3 +521,19 @@ input:required:valid {
   padding: 12px 0 !important;
   background: transparent !important;
 }
+
+/* Cuadrícula del expediente: controles del mismo alto y alineados por abajo,
+   aunque un nombre de campo ocupe dos renglones */
+.form-row, .exp-form .form-row { align-items: stretch; row-gap: 14px; margin-bottom: 14px; }
+.form-row > .form-group { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; margin: 0; }
+.form-row > .form-group > label { margin: 0 0 6px; line-height: 1.3; font-size: 14px !important; }
+.form-row > .form-group > input:not([type="checkbox"]), .form-row > .form-group > select { height: 44px; margin: 0; box-sizing: border-box; }
+
+/* cajas de texto con el mismo aspecto que los selectores y las fechas */
+.form-group > input:not([type="checkbox"]):not([type="file"]), .form-group > select,
+.form-group > input:required:valid, .form-group > input:required:invalid {
+  height: 44px; box-sizing: border-box; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 14px;
+}
+.form-group > input:not([type="checkbox"]):hover { border-color: #94a3b8; }
+.form-group > input:not([type="checkbox"]):focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .14); }
+.pf-beneficiario > h4, .pf-beneficiario > strong, .pf-beneficiario > b { display: block; margin-bottom: 10px; }

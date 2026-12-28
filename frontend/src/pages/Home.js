@@ -54,7 +54,7 @@ function Home() {
   }, []);
 
   return (
-    <div className="contenedor-formulario-y-abogados">
+    <div className="contenedor-formulario-y-abogados pant-registrar-cliente">
       
       {/* Formulario de registro */}
       <div className="formulario-cliente">

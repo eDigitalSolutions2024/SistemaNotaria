@@ -89,7 +89,7 @@ router.get('/compareciente/:clienteId', auth, async (req, res) => {
       puedeEditar: await puedeEditarExpediente(req.user, clienteId),
       personas: personas.map((p) => ({
         id: String(p._id),
-        etiqueta: p.tipo_persona === 'MORAL'
+        etiqueta: p.tipo_persona === 'MORAL' || p.tipo_persona === 'FIDEICOMISO'
           ? 'Representante de ' + p.nombre_completo
           : p.nombre_completo,
       })),
@@ -198,9 +198,11 @@ router.get('/cuestionario/:id', auth, async (req, res) => {
   }
 });
 
+// Se espera antes de responder, para que la pantalla muestre el grado ya calculado.
+// Un error aquí no impide guardar.
 function reclasificar() {
-  if (require('mongoose').connection.readyState !== 1) return;
-  require('../pld/pldService').completarAvisos()
+  if (require('mongoose').connection.readyState !== 1) return Promise.resolve();
+  return require('../pld/pldService').completarAvisos()
     .then(() => require('../utils/consolidado').sincronizarAlertas())
     .catch((e) => console.error('Reclasificación:', e.message));
 }
@@ -363,7 +365,7 @@ router.post('/', auth, async (req, res) => {
       detalle: `Datos generales creados para cliente #${clienteId} (${creados.length} persona${creados.length === 1 ? '' : 's'})`,
     });
 
-    reclasificar();
+    await reclasificar();
     res.status(201).json(puedeVerRiesgo(req.user) ? creados : creados.map((c) => sinRiesgo(c.toObject ? c.toObject() : c)));
   } catch (error) {
     console.error('Error al crear datos generales:', error);
@@ -747,8 +749,10 @@ router.put('/:id', auth, async (req, res) => {
       detalle: `Datos generales editados: "${previo.nombre_completo || '—'}" (cliente #${previo.clienteId}). Motivo: ${motivo}`,
     });
 
-    reclasificar();
-    res.json(conFaltantes(previo));
+    await reclasificar();
+    // se relee: el cálculo escribe el grado directo en la base
+    const actual = (await ClienteGeneral.findById(previo._id)) || previo;
+    res.json(puedeVerRiesgo(req.user) ? conFaltantes(actual) : sinRiesgo(conFaltantes(actual)));
   } catch (error) {
     console.error('Error al actualizar datos generales:', error);
     res.status(500).json({ message: 'Error al actualizar datos generales', error: error.message });

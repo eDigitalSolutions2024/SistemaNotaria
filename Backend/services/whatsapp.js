@@ -9,22 +9,17 @@ function cleanPhone(raw) {
 }
 
 // ✅ 1) Subir media a WhatsApp (PDF) y obtener media_id
-async function uploadMediaFromUrl({ fileUrl, mimeType = "application/pdf" }) {
+async function uploadMedia({ buffer, mimeType = "application/pdf", filename = "documento.pdf" }) {
   const phoneNumberId = process.env.WA_PHONE_NUMBER_ID;
   const token = process.env.WA_ACCESS_TOKEN;
 
   if (!phoneNumberId || !token) throw new Error("WA_CONFIG_MISSING");
-  if (!fileUrl) throw new Error("WA_FILE_URL_MISSING");
-
-  // 1) Descargar el PDF desde tu propio backend (localhost sí sirve aquí)
-  const fileRes = await axios.get(fileUrl, { responseType: "arraybuffer" });
-
-  // 2) Subir a Meta como media
+  // Subir a Meta como media
   const form = new FormData();
   form.append("messaging_product", "whatsapp");
   form.append("type", mimeType);
-  form.append("file", Buffer.from(fileRes.data), {
-    filename: "presupuesto.pdf",
+  form.append("file", buffer, {
+    filename,
     contentType: mimeType,
   });
 
@@ -39,6 +34,13 @@ async function uploadMediaFromUrl({ fileUrl, mimeType = "application/pdf" }) {
   });
 
   return upRes.data; // { id: "MEDIA_ID" }
+}
+
+async function uploadMediaFromUrl({ fileUrl, mimeType = "application/pdf" }) {
+  if (!fileUrl) throw new Error("WA_FILE_URL_MISSING");
+  // El PDF se baja del propio backend (localhost sí sirve aquí)
+  const fileRes = await axios.get(fileUrl, { responseType: "arraybuffer" });
+  return uploadMedia({ buffer: Buffer.from(fileRes.data), mimeType, filename: "presupuesto.pdf" });
 }
 
 // ✅ 2) Enviar documento usando el media_id
@@ -72,10 +74,10 @@ async function sendDocumentById({ to, mediaId, filename = "presupuesto.pdf", cap
 
 // ✅ 3) Enviar documento vía plantilla aprobada (obligatorio para mensajes
 // que inicia el negocio, fuera de la ventana de 24h de sesión con el cliente)
-async function sendDocumentTemplate({ to, mediaId, filename = "documento.pdf", bodyParams = [] }) {
+async function sendDocumentTemplate({ to, mediaId, filename = "documento.pdf", bodyParams = [], templateName: plantilla }) {
   const phoneNumberId = process.env.WA_PHONE_NUMBER_ID;
   const token = process.env.WA_ACCESS_TOKEN;
-  const templateName = process.env.WA_TEMPLATE_NAME;
+  const templateName = plantilla || process.env.WA_TEMPLATE_NAME;
   const templateLang = process.env.WA_TEMPLATE_LANG || "es_MX";
 
   if (!phoneNumberId || !token) throw new Error("WA_CONFIG_MISSING");
@@ -119,6 +121,7 @@ async function sendDocumentTemplate({ to, mediaId, filename = "documento.pdf", b
 
 module.exports = {
   cleanPhone,
+  uploadMedia,
   uploadMediaFromUrl,
   sendDocumentById,
   sendDocumentTemplate,

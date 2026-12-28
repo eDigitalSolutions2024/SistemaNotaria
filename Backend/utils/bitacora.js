@@ -8,10 +8,12 @@ function obtenerIp(req) {
 }
 
 async function registrar(req, { accion, entidad = '', entidadId = null, detalle = '', clienteId = null, usuarioIdOverride, usuarioNombreOverride }) {
+  req.bitacoraAnotada = true; // para que la red de seguridad (bitacoraAuto) no la repita
   try {
+    const quien = req.user || req.usuarioBitacora;
     await Bitacora.create({
-      usuarioId: usuarioIdOverride ?? req.user?.id ?? null,
-      usuarioNombre: usuarioNombreOverride ?? req.user?.nombre ?? 'Desconocido',
+      usuarioId: usuarioIdOverride ?? quien?.id ?? null,
+      usuarioNombre: usuarioNombreOverride ?? quien?.nombre ?? 'Desconocido',
       ip: obtenerIp(req),
       accion,
       entidad,

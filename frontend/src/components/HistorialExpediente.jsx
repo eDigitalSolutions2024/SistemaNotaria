@@ -3,8 +3,12 @@
 // La lista de motivos debe coincidir con Backend/utils/historialExpediente.js.
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, MenuItem, Stack, Typography, Box } from '@mui/material';
+import { Typography, Box } from '@mui/material';
+import HistoryIcon from '@mui/icons-material/History';
+import Ventana from './ui/Ventana';
 import API_URL from '../api';
+import Selector from './ui/Selector';
+import CampoTexto from './ui/CampoTexto';
 
 export const MOTIVOS = [
   'Corrección de captura',
@@ -28,18 +32,16 @@ export const textoUltimoCambio = (u) =>
 export function MotivoCambio({ value, onChange }) {
   const otro = value.motivo_cambio === 'Otro';
   return (
-    <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap sx={{ my: 1.5 }}>
-      <TextField
-        select size="small" label="Motivo de la actualización *" value={value.motivo_cambio} sx={{ minWidth: 280 }}
-        onChange={(e) => onChange({ ...value, motivo_cambio: e.target.value })}
-      >
-        {MOTIVOS.map((m) => <MenuItem key={m} value={m}>{m}</MenuItem>)}
-      </TextField>
-      <TextField
-        size="small" label={otro ? 'Detalle *' : 'Detalle (opcional)'} value={value.detalle_cambio} sx={{ flex: '1 1 280px' }}
-        inputProps={{ maxLength: 500 }} onChange={(e) => onChange({ ...value, detalle_cambio: e.target.value })}
+    <div className="ui-motivo">
+      <Selector
+        label="Motivo de la actualización *" placeholder="Elija…" value={value.motivo_cambio} sx={{ width: '100%' }}
+        onChange={(v) => onChange({ ...value, motivo_cambio: v })} opciones={MOTIVOS.map((m) => ({ valor: m, texto: m }))}
       />
-    </Stack>
+      <CampoTexto
+        label={otro ? 'Detalle *' : 'Detalle (opcional)'} value={value.detalle_cambio}
+        inputProps={{ maxLength: 500, 'aria-label': 'Detalle del motivo' }} onChange={(v) => onChange({ ...value, detalle_cambio: v })}
+      />
+    </div>
   );
 }
 
@@ -61,14 +63,12 @@ export function HistorialExpediente({ persona, onClose }) {
   }, [id, url]);
 
   return (
-    <Dialog open={!!persona} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle>Historial generales · {persona?.nombre_completo}</DialogTitle>
-      <DialogContent dividers>
+    <Ventana abierta={!!persona} onCerrar={onClose} ancho="md" Icono={HistoryIcon} titulo="Historial generales" subtitulo={persona?.nombre_completo}>
         {error && <Typography color="error">{error}</Typography>}
         {!error && !lista && <Typography>Cargando…</Typography>}
         {lista && !lista.length && <Typography>Sin movimientos registrados (expediente anterior a este historial).</Typography>}
         {(lista || []).map((h) => (
-          <Box key={h._id} sx={{ border: '1px solid #e5e7eb', borderRadius: 1, p: 1.5, mb: 1.5 }}>
+          <Box key={h._id} sx={{ border: '1px solid #e2e8f0', borderRadius: '12px', p: 1.5, mb: 1.5 }}>
             <Typography variant="body2" sx={{ fontWeight: 700 }}>{h.motivo}{h.detalle ? ` — ${h.detalle}` : ''}</Typography>
             <Typography variant="caption" color="text.secondary">{fecha(h.createdAt)} · {h.usuarioNombre || '—'}</Typography>
             {(h.cambios || []).map((c) => (
@@ -78,8 +78,6 @@ export function HistorialExpediente({ persona, onClose }) {
             ))}
           </Box>
         ))}
-      </DialogContent>
-      <DialogActions><Button onClick={onClose}>Cerrar</Button></DialogActions>
-    </Dialog>
+    </Ventana>
   );
 }

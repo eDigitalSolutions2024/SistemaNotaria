@@ -16,31 +16,36 @@
 // Es arrastrable: se puede mover con el mouse a cualquier parte de la
 // pantalla, y su posición se recuerda (localStorage) para la próxima vez.
 import React, { useEffect, useRef, useState } from 'react';
-import { Fab, Tooltip, Menu, MenuItem, ListItemIcon, ListItemText, Divider } from '@mui/material';
+import { Box, Fab, Tooltip, Menu, MenuItem, ListItemIcon, ListItemText } from '@mui/material';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import CheckIcon from '@mui/icons-material/Check';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import GavelOutlinedIcon from '@mui/icons-material/GavelOutlined';
+import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined';
+import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import { useAuth } from '../auth/AuthContext';
 
 const VISTAS = [
-  { rol: 'ADMIN',       label: 'Administrador' },
-  { rol: 'RECEPCION',   label: 'Recepción' },
-  { rol: 'ABOGADO',     label: 'Abogado' },
-  { rol: 'ASISTENTE',   label: 'Asistente' },
-  { rol: 'PROTOCOLITO', label: 'Protocolito' },
+  { rol: 'ADMIN',       label: 'Administrador', Icono: AdminPanelSettingsOutlinedIcon },
+  { rol: 'RECEPCION',   label: 'Recepción', Icono: SupportAgentOutlinedIcon },
+  { rol: 'ABOGADO',     label: 'Abogado', Icono: GavelOutlinedIcon },
+  { rol: 'ASISTENTE',   label: 'Asistente', Icono: PersonOutlineIcon },
+  { rol: 'PROTOCOLITO', label: 'Protocolito', Icono: DescriptionOutlinedIcon },
 ];
 
-const LS_POS_KEY = 'vistaAdminSwitcherPos';
-// Debajo del topbar (--topbar-h: 60px) y a la altura del título de la
-// página, pegado al borde del contenido — no choca con el sidebar.
-const POS_DEFAULT = { top: 76, left: 270 };
-const BTN_SIZE = 56;
+const LS_POS_KEY = 'vistaAdminSwitcherPos2';
+// En el hueco izquierdo de la barra superior, para no tapar el contenido.
+const POS_DEFAULT = { top: 8, left: 298 };
+const BTN_SIZE = 44;
 const DRAG_THRESHOLD = 4; // px — menos que esto se considera un clic, no arrastre
 
 function clamp(pos) {
-  const maxLeft = Math.max(0, window.innerWidth - BTN_SIZE - 8);
+  const minLeft = (document.querySelector('.sidebar')?.offsetWidth || 0) + 8; // nunca encima del menú
+  const maxLeft = Math.max(minLeft, window.innerWidth - BTN_SIZE - 8);
   const maxTop = Math.max(0, window.innerHeight - BTN_SIZE - 8);
   return {
-    left: Math.min(Math.max(0, pos.left), maxLeft),
+    left: Math.min(Math.max(minLeft, pos.left), maxLeft),
     top: Math.min(Math.max(0, pos.top), maxTop),
   };
 }
@@ -50,26 +55,31 @@ function cargarPosGuardada() {
     const raw = JSON.parse(localStorage.getItem(LS_POS_KEY));
     if (raw && typeof raw.top === 'number' && typeof raw.left === 'number') return clamp(raw);
   } catch {}
-  return POS_DEFAULT;
+  return null; // sin mover: en su sitio de siempre
 }
 
-export default function VistaAdminSwitcher() {
+export default function VistaAdminSwitcher({ anchoMenu }) {
   const { esAdminReal, realRole, vistaSimulada, cambiarVistaSimulada } = useAuth() || {};
   const [anchorEl, setAnchorEl] = useState(null);
-  const [pos, setPos] = useState(cargarPosGuardada);
+  const [guardada, setPos] = useState(cargarPosGuardada);
   const [arrastrando, setArrastrando] = useState(false);
   const dragRef = useRef(null); // { startX, startY, startLeft, startTop, movido }
 
   useEffect(() => {
-    const onResize = () => setPos((p) => clamp(p));
+    const onResize = () => setPos((p) => p && clamp(p));
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  const pos = guardada
+    ? { ...guardada, left: Math.max(guardada.left, anchoMenu + 8) }
+    : { ...POS_DEFAULT, left: anchoMenu + 20 };
+
   if (!esAdminReal) return null;
 
-  const vistaActivaRol = vistaSimulada || realRole;
-  const simulando = !!vistaSimulada && vistaSimulada !== realRole;
+  const vistaActivaRol = String(vistaSimulada || realRole || '').toUpperCase();
+  const rolReal = String(realRole || '').toUpperCase();
+  const simulando = !!vistaSimulada && vistaActivaRol !== rolReal;
   const labelActiva = VISTAS.find((v) => v.rol === vistaActivaRol)?.label || vistaActivaRol;
 
   const cerrar = () => setAnchorEl(null);
@@ -114,6 +124,7 @@ export default function VistaAdminSwitcher() {
     if (d?.movido) {
       // Fue un arrastre: guarda la posición nueva y NO abre el menú.
       setPos((p) => {
+        if (!p) return p;
         const clamped = clamp(p);
         localStorage.setItem(LS_POS_KEY, JSON.stringify(clamped));
         return clamped;
@@ -133,7 +144,10 @@ export default function VistaAdminSwitcher() {
         <Fab
           onPointerDown={onPointerDown}
           size="medium"
+          aria-label="Cambiar vista"
           sx={{
+            width: BTN_SIZE, height: BTN_SIZE, minHeight: 0,
+            boxShadow: '0 6px 16px rgba(15, 23, 42, .28)',
             position: 'fixed',
             top: pos.top,
             left: pos.left,
@@ -145,24 +159,30 @@ export default function VistaAdminSwitcher() {
             '&:hover': { bgcolor: simulando ? '#d97706' : '#0f172a' },
           }}
         >
-          <SwapHorizIcon />
+          <SwapHorizIcon sx={{ fontSize: 22 }} />
         </Fab>
       </Tooltip>
 
-      <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={cerrar}>
-        <MenuItem disabled style={{ opacity: 1 }}>
-          <ListItemText
-            primary="Vista de administrador"
-            secondary={simulando ? `Viendo como ${labelActiva} · tu cuenta sigue siendo ADMIN` : 'Vista real — tu cuenta es ADMIN'}
-          />
-        </MenuItem>
-        <Divider />
-        {VISTAS.map((v) => (
-          <MenuItem key={v.rol} onClick={() => elegir(v.rol)} selected={v.rol === vistaActivaRol}>
-            <ListItemIcon>{v.rol === vistaActivaRol ? <CheckIcon fontSize="small" /> : null}</ListItemIcon>
-            <ListItemText primary={v.label} secondary={v.rol === realRole ? 'Vista real' : null} />
-          </MenuItem>
-        ))}
+      <Menu
+        anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={cerrar}
+        slotProps={{ paper: { sx: { mt: 1, width: 290, borderRadius: '16px', boxShadow: '0 18px 44px rgba(15, 23, 42, .2)' } }, list: { sx: { p: 1 } } }}
+      >
+        <Box component="li" sx={{ px: 1.5, pt: 0.5, pb: 1.25, mb: 0.75, borderBottom: '1px solid #f1f5f9', listStyle: 'none' }}>
+          <Box sx={{ fontWeight: 700, color: '#0f172a' }}>Ver el sistema como…</Box>
+          <Box sx={{ fontSize: 12.5, color: simulando ? '#b45309' : '#64748b' }}>
+            {simulando ? `Viendo como ${labelActiva}. Su cuenta sigue siendo ADMIN.` : 'Está en su vista real de administrador.'}
+          </Box>
+        </Box>
+        {VISTAS.map((v) => {
+          const activa = v.rol === vistaActivaRol;
+          return (
+            <MenuItem key={v.rol} onClick={() => elegir(v.rol)} selected={activa} sx={{ borderRadius: '10px', py: 0.9, mb: 0.25 }}>
+              <ListItemIcon sx={{ color: activa ? '#2563eb' : '#64748b' }}><v.Icono fontSize="small" /></ListItemIcon>
+              <ListItemText primary={v.label} secondary={v.rol === rolReal ? 'Vista real' : null} />
+              {activa && <CheckIcon sx={{ fontSize: 18, color: '#2563eb' }} />}
+            </MenuItem>
+          );
+        })}
       </Menu>
     </>
   );

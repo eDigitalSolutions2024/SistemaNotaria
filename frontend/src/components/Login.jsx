@@ -2,7 +2,13 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useAuth } from '../auth/AuthContext';
-import LoginBackground from './LoginBackground';
+import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
+import '../css/Login.css';
+import Olas from './ui/Olas';
+import { transicion } from './ui/Transicion';
 
 const logo = '/logo.png';
 const API  = process.env.REACT_APP_API_URL || 'http://localhost:8010';
@@ -31,7 +37,7 @@ export default function Login() {
       });
 
       if (!data?.token || !data?.user) throw new Error('Respuesta inválida del servidor');
-      login({ token: data.token, user: data.user });
+      transicion('entrada', data.user.nombre, () => login({ token: data.token, user: data.user }));
     } catch (err) {
       const t =
         err.response?.data?.mensaje ||
@@ -45,179 +51,48 @@ export default function Login() {
   };
 
   return (
-    <div style={styles.wrap}>
-      <LoginBackground />
-      <form onSubmit={onSubmit} style={styles.card}>
+    <div className="lg">
+      <div className="lg-caja">
+        <aside className="lg-marca">
+          <img src={logo} alt="Notaría 17" />
+          <h1>Notaría Pública No. 17</h1>
+          <p>Ciudad Juárez, Chihuahua</p>
+          <Olas />
+        </aside>
 
-        {/* Logo */}
-        <div style={styles.logoWrap}>
-          <img src={logo} alt="Notaría 17" style={styles.logo} />
-        </div>
+        <form onSubmit={onSubmit} className="lg-form">
+          <header>
+            <h2>Iniciar sesión</h2>
+            <p>Escriba sus datos para entrar al sistema.</p>
+          </header>
 
-        {/* Branding */}
-        <div style={styles.brandBlock}>
-          <div style={styles.brandTitle}>Notaría Pública No. 17</div>
-          <div style={styles.brandSub}>Ciudad Juárez, Chihuahua</div>
-        </div>
+          <label className="lg-campo">
+            <span>Usuario</span>
+            <div>
+              <PersonOutlineIcon />
+              <input autoFocus type="text" autoComplete="username" placeholder="Usuario (código / nombre / ID)" value={user} onChange={(e) => setUser(e.target.value)} disabled={loading} />
+            </div>
+          </label>
 
-        <hr style={styles.divider} />
+          <label className="lg-campo">
+            <span>Contraseña</span>
+            <div>
+              <LockOutlinedIcon />
+              <input type={showPwd ? 'text' : 'password'} autoComplete="current-password" placeholder="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)} disabled={loading} />
+              <button type="button" className="lg-ojo" tabIndex={-1} onClick={() => setShowPwd((s) => !s)} aria-label={showPwd ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                {showPwd ? <VisibilityOffOutlinedIcon /> : <VisibilityOutlinedIcon />}
+              </button>
+            </div>
+          </label>
 
-        <p style={styles.formLabel}>Iniciar sesión</p>
+          {msg && <div className={`lg-aviso ${msg.type}`} role="alert">{msg.text}</div>}
 
-        <input
-          autoFocus
-          type="text"
-          placeholder="Usuario (código / nombre / ID)"
-          value={user}
-          onChange={(e) => setUser(e.target.value)}
-          style={styles.input}
-          disabled={loading}
-        />
-
-        <div style={{ position: 'relative' }}>
-          <input
-            type={showPwd ? 'text' : 'password'}
-            placeholder="Contraseña"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={styles.input}
-            disabled={loading}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPwd((s) => !s)}
-            style={styles.eyeBtn}
-            tabIndex={-1}
-          >
-            {showPwd ? '🙈' : '👁️'}
+          <button type="submit" className="lg-entrar" disabled={loading}>
+            {loading && <i />}{loading ? 'Entrando…' : 'Entrar'}
           </button>
-        </div>
-
-        <button type="submit" style={styles.submit} disabled={loading}>
-          {loading ? 'Entrando…' : 'Entrar'}
-        </button>
-
-        {msg && (
-          <div
-            style={{
-              marginTop: 4,
-              padding: '9px 12px',
-              borderRadius: 8,
-              fontSize: 13,
-              background:
-                msg.type === 'error' ? '#ffe8e8' :
-                msg.type === 'warn'  ? '#fff7e0' : '#e8fff1',
-              border:
-                msg.type === 'error' ? '1px solid #e57373' :
-                msg.type === 'warn'  ? '1px solid #f2c200' : '1px solid #62c28e',
-              color:
-                msg.type === 'error' ? '#b4232c' :
-                msg.type === 'warn'  ? '#8a6d00' : '#1b5e20',
-            }}
-          >
-            {msg.text}
-          </div>
-        )}
-      </form>
+          <Olas claro />
+        </form>
+      </div>
     </div>
   );
 }
-
-const styles = {
-  wrap: {
-    position: 'relative',
-    overflow: 'hidden',
-    minHeight: '100vh',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: 'linear-gradient(145deg, #0f172a 0%, #1e3a5f 55%, #1e40af 100%)',
-    padding: 16,
-  },
-  card: {
-    position: 'relative',
-    zIndex: 1,
-    width: 420,
-    maxWidth: '92vw',
-    background: '#fff',
-    border: 'none',
-    borderRadius: 18,
-    padding: '32px 28px 28px',
-    boxShadow: '0 24px 56px rgba(0, 0, 0, 0.35)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 10,
-  },
-  logoWrap: {
-    display: 'flex',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  logo: {
-    height: 90,
-    width: 90,
-    objectFit: 'contain',
-  },
-  brandBlock: {
-    textAlign: 'center',
-  },
-  brandTitle: {
-    fontSize: 17,
-    fontWeight: 700,
-    color: '#1e293b',
-    letterSpacing: 0.3,
-  },
-  brandSub: {
-    fontSize: 12,
-    color: '#64748b',
-    marginTop: 2,
-  },
-  divider: {
-    border: 'none',
-    borderTop: '1px solid #e2e8f0',
-    margin: '2px 0',
-  },
-  formLabel: {
-    margin: '0 0 2px',
-    fontSize: 13,
-    fontWeight: 600,
-    color: '#475569',
-  },
-  input: {
-    width: '100%',
-    height: 42,
-    padding: '0 12px',
-    border: '1px solid #cbd5e1',
-    borderRadius: 8,
-    outline: 'none',
-    fontSize: 14,
-    color: '#1e293b',
-    boxSizing: 'border-box',
-    fontFamily: "'Segoe UI', sans-serif",
-  },
-  eyeBtn: {
-    position: 'absolute',
-    right: 8,
-    top: 8,
-    height: 26,
-    width: 32,
-    border: 'none',
-    background: 'transparent',
-    cursor: 'pointer',
-    fontSize: 17,
-  },
-  submit: {
-    marginTop: 4,
-    height: 44,
-    border: 'none',
-    borderRadius: 10,
-    background: '#2563eb',
-    color: '#fff',
-    fontWeight: 700,
-    fontSize: 15,
-    cursor: 'pointer',
-    letterSpacing: 0.3,
-    transition: 'background 0.2s',
-    fontFamily: "'Segoe UI', sans-serif",
-  },
-};

@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import DataTable from 'react-data-table-component';
+import BadgeIcon from '@mui/icons-material/Badge';
+import { DataGrid } from '@mui/x-data-grid';
+import Tarjeta from './ui/Tarjeta';
+import '../css/RegistrarCliente.css';
 import '../css/estilos.css';
 import API_URL from '../api';
 
@@ -16,26 +19,23 @@ const AbogadosTable = () => {
   }, []);
 
   const columnas = [
-    { name: 'ID', selector: row => row._id, sortable: true },
-    { name: 'Nombre', selector: row => row.nombre, sortable: true },
-    { name: 'Asignaciones', selector: row => row.asignaciones },
-    { name: 'Disponible', selector: row => row.disponible ? 'Sí' : 'No' },
-    { name: 'Orden', selector: row => row.orden },
-    { name: 'Ubicacion', selector: row => row.ubicacion }
+    { field: '_id', headerName: 'ID', width: 90 },
+    { field: 'nombre', headerName: 'Nombre', flex: 1, minWidth: 220 },
+    { field: 'asignaciones', headerName: 'Asignaciones', width: 140, type: 'number' },
+    { field: 'disponible', headerName: 'Disponible', width: 120, valueGetter: (_v, r) => (r.disponible ? 'Sí' : 'No') },
+    { field: 'orden', headerName: 'Orden', width: 100, type: 'number' },
+    { field: 'ubicacion', headerName: 'Ubicación', width: 160 },
   ];
 
   return (
-    <div className="tabla-abogados">
-      <h2>Abogados registrados</h2>
-      <DataTable
-        columns={columnas}
-        data={abogados}
-        dense
-        pagination={false}
-        highlightOnHover
-        striped
-      />
-    </div>
+    <Tarjeta titulo="Abogados registrados" Icono={BadgeIcon}>
+      <div className="rcl-tabla">
+        <DataGrid
+          autoHeight density="compact" rows={abogados} columns={columnas} getRowId={(r) => r._id} disableRowSelectionOnClick
+          pageSizeOptions={[10, 15]} initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
+        />
+      </div>
+    </Tarjeta>
   );
 };
 

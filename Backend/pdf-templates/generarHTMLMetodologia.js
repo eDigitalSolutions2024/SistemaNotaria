@@ -18,12 +18,17 @@ module.exports = function generarHTMLMetodologia(v, r) {
     · Actos sin actividad vulnerable identificada: ${r.totales.sinClasificar}${r.historiaCompleta ? '' : '<br>Metodología inicial: todavía no hay doce meses completos de operaciones.'}</p>
     <h3>2. Elementos, indicadores y medición</h3>
     <p>Cada indicador vale 1 (bajo), 2 (medio) o 3 (alto). El valor de cada elemento es el promedio de sus actos; el riesgo inherente es el promedio de los elementos según su peso. Hasta 1.66 es bajo, hasta 2.33 medio y arriba alto.</p>
+    <p style="white-space:pre-wrap">${esc(p.procedimiento)}</p>
     ${r.elementos.map((e) => `<h3>${esc(e.nombre)} · peso ${e.peso}% · valor ${e.valor ?? 'sin datos'} ${e.nivel}</h3>
-      <p>${esc(p.elementos.find((x) => x.id === e.id)?.relacion)}</p>
-      ${tabla(['Indicador', 'Valor', 'Actos'], e.indicadores.map((i) => [i.nombre, i.valor, i.actos]))}`).join('')}
+      <p><strong>Relación con el riesgo:</strong> ${esc(p.elementos.find((x) => x.id === e.id)?.relacion)}<br>
+      <strong>Por qué este peso y estos valores:</strong> ${esc(p.elementos.find((x) => x.id === e.id)?.justificacion)}</p>
+      ${tabla(['Indicador', 'Delito específico', 'Valor', 'Actos'], e.indicadores.map((i) => [i.nombre, i.delito ? `Art. ${i.delito}` : '', i.valor, i.actos]))}`).join('')}
     <h3>3. Mitigantes</h3>
-    ${tabla(['Mitigante', 'Reducción', 'Se aplica'], p.mitigantes.map((m) => [m.nombre, `${m.efecto} %`, m.aplicado ? 'Sí' : 'No']))}
+    ${tabla(['Mitigante', 'Reducción', 'Elementos sobre los que actúa', 'Cómo se aplica', 'Se aplica'], p.mitigantes.map((m) => [m.nombre, `${m.efecto} %`,
+      r.elementos.filter((e) => !m.elementos || m.elementos.includes(e.id)).map((e) => e.nombre).join(', '), m.evidencia || '', m.aplicado ? 'Sí' : 'No']))}
     <h3>4. Resultado</h3>
+    ${tabla(['Elemento', 'Riesgo inherente', 'Mitigación', 'Riesgo residual'], r.elementos.map((e) => [e.nombre, `${e.valor ?? '—'} ${e.nivel}`, `${e.mitigacion ?? 0} %`, `${e.residual ?? '—'} ${e.nivelResidual ?? ''}`]))}
+    <p><strong>Total</strong></p>
     ${tabla(['Riesgo inherente', 'Mitigación', 'Riesgo residual'], [[`${r.inherente ?? '—'} ${r.nivelInherente}`, `${r.mitigacion} %`, `${r.residual ?? '—'} ${r.nivelResidual}`]])}
     <h3>Observaciones</h3><p style="white-space:pre-wrap">${esc(v.observaciones) || '—'}</p>
     <p style="margin-top:60px;text-align:center">______________________________<br>Responsable de cumplimiento</p>

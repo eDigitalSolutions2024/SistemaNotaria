@@ -1,0 +1,75 @@
+/* Inicio de sesión a pantalla dividida: la marca a la izquierda, los datos a la derecha */
+.lg { min-height: 100vh; background: #fff; }
+.lg-caja { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+.lg-marca { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 28px; background: #0f172a; color: #fff; }
+.lg-marca img { width: 210px; height: 186px; object-fit: contain; margin-bottom: 24px; }
+.lg-marca h1 { margin: 0; font-size: 1.9rem; font-weight: 700; color: #fff; line-height: 1.3; }
+.lg-marca p { margin: 10px 0 0; font-size: 1rem; color: #94a3b8; }
+.lg-marca > * { animation: lg-entra .6s cubic-bezier(.2, .7, .3, 1) both; }
+.lg-marca h1 { animation-delay: .1s; }
+.lg-marca p { animation-delay: .18s; }
+.lg-form > * { width: 100%; max-width: 380px; margin-left: auto; margin-right: auto; animation: lg-entra .5s cubic-bezier(.2, .7, .3, 1) both; }
+.lg-form > :nth-child(1) { animation-delay: .12s; }
+.lg-form > :nth-child(2) { animation-delay: .18s; }
+.lg-form > :nth-child(3) { animation-delay: .24s; }
+.lg-form > :nth-child(n+4) { animation-delay: .3s; }
+.lg .lg-form { display: flex; flex-direction: column; justify-content: center; gap: 16px; margin: 0; padding: 44px 40px; max-width: none; border: 0; border-radius: 0; box-shadow: none; background: #fff; }
+.lg-form header h2 { margin: 0; padding: 0; border: 0; text-align: left; font-size: 1.5rem; font-weight: 700; color: #0f172a; }
+.lg-form header p { margin: 4px 0 4px; font-size: .9rem; color: #64748b; text-align: left; }
+.lg .lg-campo { display: block; margin: 0; }
+.lg-campo > span { display: block; margin-bottom: 5px; font-size: .8rem; font-weight: 600; color: #475569; }
+.lg-campo > div { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; transition: border-color .18s, box-shadow .18s; }
+.lg-campo > div:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
+.lg-campo > div > svg { flex: none; font-size: 21px; color: #94a3b8; transition: color .18s; }
+.lg-campo > div:focus-within > svg { color: #2563eb; }
+.lg .lg-campo input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; outline: none; box-shadow: none; background: transparent; font-size: .95rem; color: #0f172a; }
+.lg button.lg-ojo { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: #94a3b8; cursor: pointer; }
+.lg button.lg-ojo:hover { background: #f1f5f9; color: #2563eb; }
+.lg button.lg-ojo svg { font-size: 20px; }
+.lg button.lg-entrar { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 48px; margin: 6px 0 0; padding: 0; border: 0; border-radius: 12px; background: #2563eb; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; transition: background-color .18s, transform .1s, box-shadow .18s; }
+.lg button.lg-entrar:hover:not(:disabled) { background: #1d4ed8; box-shadow: 0 8px 20px rgba(37, 99, 235, .35); }
+.lg button.lg-entrar:active:not(:disabled) { transform: scale(.98); }
+.lg button.lg-entrar:disabled { opacity: .75; cursor: default; }
+.lg-entrar i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .4); border-top-color: #fff; animation: lg-gira .7s linear infinite; }
+.lg-aviso { padding: 10px 12px; border-radius: 10px; font-size: .86rem; animation: lg-entra .25s ease-out both; }
+.lg-aviso.error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+.lg-aviso.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+@keyframes lg-entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes lg-gira { to { transform: rotate(360deg); } }
+@media (max-width: 800px) { .lg-caja { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .lg-marca { padding: 28px 20px; } .lg-marca img { width: 110px; height: 96px; margin-bottom: 10px; } .lg-marca h1 { font-size: 1.35rem; } .lg .lg-form { justify-content: flex-start; padding: 28px 24px; } }
+@media (prefers-reduced-motion: reduce) { .lg-marca > *, .lg-form > *, .lg-aviso { animation: none; } }
+
+/* fondo liso, el mismo en la bienvenida y en el inicio de sesión */
+.fondo-n17 { background: #0f172a; }
+.bienvenida { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; text-align: center; color: #fff; transition: opacity .55s ease; }
+.bienvenida.saliendo { opacity: 0; }
+.bienvenida > div { display: flex; flex-direction: column; align-items: center; animation: lg-entra .6s ease both; }
+.bienvenida img { width: 140px; height: 124px; object-fit: contain; margin-bottom: 18px; }
+.bienvenida h1 { margin: 0; font-size: 1.5rem; font-weight: 700; color: #fff; }
+.bienvenida p { margin: 6px 0 0; font-size: .9rem; color: #94a3b8; }
+.bienvenida-barra { display: block; width: 180px; height: 3px; margin-top: 26px; border-radius: 999px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.bienvenida-barra i { display: block; height: 100%; background: #3b82f6; animation: bienvenida-llena linear both; }
+@keyframes bienvenida-llena { from { width: 0; } to { width: 100%; } }
+/* todo el formulario en una sola columna centrada */
+.lg .lg-form { align-items: center; }
+.lg .lg-form > * { width: 100%; max-width: 380px; box-sizing: border-box; }
+.lg .lg-form header { text-align: left; }
+/* las olas van detrás del logo y del nombre */
+.lg-marca { position: relative; overflow: hidden; }
+.lg-marca > img, .lg-marca > h1, .lg-marca > p { position: relative; z-index: 1; }
+.lg-marca > .olas { animation: none; }
+.bienvenida > div:not(.olas) { position: relative; z-index: 1; }
+.lg .lg-form { position: relative; overflow: hidden; }
+.lg .lg-form > :not(.olas) { position: relative; z-index: 1; }
+.lg .lg-form > .olas { max-width: none; animation: none; }
+/* al abrir el sistema: el logo aparece, luego el nombre, y la pantalla sube como telón */
+.bienvenida { transition: transform .55s cubic-bezier(.7, 0, .3, 1), opacity .55s ease; }
+.bienvenida.saliendo { transform: translateY(-100%); opacity: 1; }
+.bienvenida > div:not(.olas) { animation: none; }
+.bienvenida img { animation: bienvenida-logo .7s cubic-bezier(.2, 1.3, .4, 1) both; }
+.bienvenida h1 { animation: lg-entra .5s ease .3s both; }
+.bienvenida p { animation: lg-entra .5s ease .45s both; }
+@keyframes bienvenida-logo { from { opacity: 0; transform: scale(.5) rotate(-25deg); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bienvenida img, .bienvenida h1, .bienvenida p { animation: none; } .bienvenida { transition: opacity .3s ease; } .bienvenida.saliendo { transform: none; opacity: 0; } }
+/* Edge agrega su propio ojo y su tachita a las contraseñas: se ocultan, ya está el nuestro */
+.lg input::-ms-reveal, .lg input::-ms-clear { display: none; }

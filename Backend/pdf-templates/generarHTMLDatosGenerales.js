@@ -1,7 +1,7 @@
 // pdf-templates/generarHTMLDatosGenerales.js
 const fs = require('fs');
 const path = require('path');
-const { domicilioCompleto, esMoral } = require('../utils/expedienteIdentificacion');
+const { domicilioCompleto, esMoral, esFideicomiso } = require('../utils/expedienteIdentificacion');
 
 // Pequeño helper para escapar caracteres especiales en HTML
 function escapeHtml(text = '') {
@@ -83,11 +83,26 @@ function generarHTMLDatosGenerales(pdfData) {
     fila('Correo electrónico', p.correo_electronico),
     fila('CURP', p.curp),
     fila('RFC', p.rfc),
+    p.condicion_estancia ? fila('Condición de estancia en México', p.condicion_estancia === 'VISITANTE' ? 'Visitante' : 'Residente') : '',
     ...identificacion(p),
   ];
 
   const filasMoral = (p) => {
     const r = p.representante || {};
+    if (esFideicomiso(p)) {
+      return [
+        fila('Fiduciario', p.denominacion),
+        fila('Número o identificador del fideicomiso', p.fideicomiso_numero),
+        fila('RFC del fideicomiso', p.rfc),
+        fila('Teléfono', p.telefono_principal),
+        fila('Correo electrónico', p.correo_electronico),
+        fila('Delegado fiduciario o apoderado', [r.nombres, r.primer_apellido, r.segundo_apellido].filter(Boolean).join(' ')),
+        fila('Fecha de nacimiento', formatDate(r.fecha_nacimiento)),
+        fila('RFC', r.rfc),
+        fila('CURP', r.curp),
+        ...identificacion(r),
+      ];
+    }
     return [
       fila('Denominación o razón social', p.denominacion || p.nombre_completo),
       fila('Fecha de constitución', formatDate(p.fecha_constitucion)),
@@ -97,6 +112,7 @@ function generarHTMLDatosGenerales(pdfData) {
       fila('Teléfono', p.telefono_principal),
       fila('Correo electrónico', p.correo_electronico),
       fila('RFC', p.rfc),
+      p.num_identificacion_fiscal ? fila('Número de identificación fiscal extranjero', p.num_identificacion_fiscal) : '',
       fila('Representante o apoderado', [r.nombres, r.primer_apellido, r.segundo_apellido].filter(Boolean).join(' ')),
       fila('Fecha de nacimiento del representante', formatDate(r.fecha_nacimiento)),
       fila('RFC del representante', r.rfc),
@@ -158,7 +174,7 @@ function generarHTMLDatosGenerales(pdfData) {
   const personasHTML = personas
     .map((persona) => `
       <article class="persona-block">
-        <h4 class="persona-titulo">Persona ${persona.indice}${esMoral(persona) ? ' (moral)' : ''}${persona.rol ? ` — ${escapeHtml(persona.rol)}` : ''}</h4>
+        <h4 class="persona-titulo">Persona ${persona.indice}${esFideicomiso(persona) ? ' (fideicomiso)' : esMoral(persona) ? ' (moral)' : ''}${persona.rol ? ` — ${escapeHtml(persona.rol)}` : ''}</h4>
         <table class="info-table persona-table">
           <tbody>
             ${[

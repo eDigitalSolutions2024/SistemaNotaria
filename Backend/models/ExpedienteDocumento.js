@@ -43,4 +43,9 @@ const ExpedienteDocumentoSchema = new Schema(
 ExpedienteDocumentoSchema.index({ control: 1, tramiteTipo: 1, createdAt: -1 });
 ExpedienteDocumentoSchema.index({ clienteId: 1, createdAt: -1 });
 
+// se conservan 10 años: no se borran
+for (const op of ['deleteOne', 'deleteMany', 'findOneAndDelete']) {
+  ExpedienteDocumentoSchema.pre(op, function () { throw new Error('Los documentos del expediente no se pueden borrar.'); });
+}
+
 module.exports = model('ExpedienteDocumento', ExpedienteDocumentoSchema);

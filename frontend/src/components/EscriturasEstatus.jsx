@@ -3,7 +3,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import {
   Button,
-  TextField,
   Table,
   TableHead,
   TableRow,
@@ -15,7 +14,6 @@ import {
   DialogContent,
   DialogActions,
   IconButton,
-  Checkbox,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 
@@ -26,6 +24,18 @@ import PagoOperacion from './PagoOperacion';
 // reutilizado tal cual, sin cambios — solo cambia desde dónde se invoca.
 import ExpedientePLD from './pld/ExpedientePLD';
 import ExpedienteDigital from './ExpedienteDigital';
+import Selector from './ui/Selector';
+import Calendario from './ui/Calendario';
+import Boton from './ui/Boton';
+import Tarjeta from './ui/Tarjeta';
+import Cifra from './ui/Cifra';
+import Segmentos from './ui/Segmentos';
+import CampoTexto from './ui/CampoTexto';
+import BarraNivel from './ui/BarraNivel';
+import Ventana, { Datos } from './ui/Ventana';
+import Buscador from './ui/Buscador';
+import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
+import { avisar } from './ui/dialogos';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010';
 
@@ -204,6 +214,8 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
   // ✅ Documentación faltante
   const [faltanteList, setFaltanteList] = useState([]);
   const [faltanteInput, setFaltanteInput] = useState('');
+  // pestaña de la ventana: todas quedan montadas para no perder lo capturado
+  const [pestana, setPestana] = useState('docs');
 
   // ✅ Cambiar presupuesto (solo ADMIN, misma contraseña maestra que en
   // Presupuestos) — dos pasos: confirmar contraseña, luego elegir presupuesto.
@@ -514,7 +526,7 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
       await load();
     } catch (error) {
       console.error('Error al guardar estatus de escritura:', error);
-      alert('❌ No se pudo guardar. Intenta de nuevo.');
+      avisar('❌ No se pudo guardar. Intenta de nuevo.');
     } finally {
       setSaving(false);
     }
@@ -701,205 +713,121 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
   if (pldOpen) {
     return (
       <div style={{ padding: 16, maxWidth: 1300, margin: '0 auto' }}>
-        <ExpedientePLD row={row} onClose={() => setPldOpen(false)} />
+        <ExpedientePLD row={row} sinPresentacion onClose={() => setPldOpen(false)} />
       </div>
     );
   }
 
   return (
-    <div style={{ padding: 16, maxWidth: 1100, margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
-        <h2 style={{ margin: 0 }}>Estatus — Escritura #{row.numeroControl ?? '—'}</h2>
-
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Button variant="outlined" color="secondary" onClick={() => setPldOpen(true)}>
-            Cumplimiento PLD
-          </Button>
-          <Button variant="outlined" onClick={onClose}>Cerrar</Button>
-          <Button variant="contained" onClick={save} disabled={saving}>
-            {saving ? 'Guardando…' : 'Guardar'}
-          </Button>
-        </div>
-      </div>
-
-      {/* Datos generales */}
-      <div style={{ marginTop: 12, padding: 12, border: '1px solid #eee', borderRadius: 10 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-          <div><b>Fecha:</b> {row.fecha ? fmtDate(row.fecha) : '—'}</div>
-          <div><b>Abogado:</b> {row.abogado || '—'}</div>
+    <div className="esc-est">
+      <div className="esc-est-cab">
+        <div className="esc-est-titulo">
           <div>
-            <b>Cliente:</b> {row.cliente || '—'}
-            <div style={{ fontSize: 12, color: '#555', marginTop: 2 }}>
-              <b>Teléfono:</b> {clienteTelefono || '—'}
-            </div>
+            <h2>Escritura #{row.numeroControl ?? '—'}</h2>
+            <p>{row.cliente || '—'}</p>
+          </div>
+          <div className="esc-est-botones">
+            <Boton tipo="borde" grande onClick={() => setPldOpen(true)}>Cumplimiento PLD</Boton>
+            <Boton tipo="borde" grande onClick={onClose}>Cerrar</Boton>
+            <Boton tipo="primario" grande onClick={save} ocupado={saving}>Guardar</Boton>
           </div>
         </div>
-
-        <div style={{ marginTop: 10 }}>
-          <b>Documentación:</b> {totals.done}/{totals.total} · Pendientes: {totals.pending}
-        </div>
+        <Segmentos
+          label="Secciones del estatus"
+          value={pestana}
+          onChange={setPestana}
+          opciones={[
+            { valor: 'docs', texto: 'Documentación', conteo: totals.pending },
+            ...(row.numeroControl != null && veExpedienteDigital ? [{ valor: 'expediente', texto: 'Expediente digital' }] : []),
+            { valor: 'recibos', texto: 'Recibos' },
+            { valor: 'pago', texto: 'Pago y canal' },
+            { valor: 'notas', texto: 'Notas', conteo: (comentariosList || []).length },
+          ]}
+        />
       </div>
 
-      {/* Documentación */}
-      <div style={{ marginTop: 12, padding: 12, border: '1px solid #eee', borderRadius: 10 }}>
-        <h3 style={{ marginTop: 0 }}>Documentación</h3>
-        <div style={{ fontSize: 12, color: '#666', marginBottom: 6 }}>
-          Se marca sola con lo que hay en el expediente digital. Lo que no esté escaneado se puede marcar a mano.
-        </div>
+      <div hidden={pestana !== 'docs'}>
+        <Tarjeta>
+          <Datos filas={[
+            ['Fecha', row.fecha ? fmtDate(row.fecha) : '—'],
+            ['Abogado', row.abogado || '—'],
+            ['Cliente', row.cliente || '—'],
+            ['Teléfono', clienteTelefono || '—'],
+          ]} />
+        </Tarjeta>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-          {[DOCS_LEFT, DOCS_RIGHT].map((columna, i) => (
-            <div key={i}>
-              {columna.map(([k, label]) => {
-                const n = enExpediente(k);
-                return (
-                  <label key={k} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0' }}>
-                    <input
-                      type="checkbox"
-                      checked={n > 0 || !!documentos[k]}
-                      disabled={n > 0}
-                      onChange={() => toggleDoc(k)}
-                    />
-                    <span>{label}</span>
-                    {n > 0 && (
-                      <span style={{ fontSize: 12, color: '#2e7d32' }} title="Hay un documento vigente en el expediente digital">
-                        ✔ En expediente{n > 1 ? ` (${n})` : ''}
-                      </span>
-                    )}
-                  </label>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-
-        {/* Documentación faltante */}
-        <div style={{ marginTop: 14 }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-            <TextField
-              label="Documentación faltante (agrega uno por uno)"
-              multiline
-              minRows={2}
-              fullWidth
-              value={faltanteInput}
-              onChange={(e) => setFaltanteInput(e.target.value)}
-              placeholder="Ej: INE comprador, predial actualizado, agua, etc."
-            />
-            <Button
-              variant="contained"
-              onClick={addFaltante}
-              disabled={!String(faltanteInput || '').trim()}
-              style={{ height: 40, marginTop: 6 }}
-            >
-              Agregar
-            </Button>
+        <Tarjeta titulo="Documentación" accion={<span className="esc-nada">{totals.done} de {totals.total} · {totals.pending} pendientes</span>}>
+          <BarraNivel valor={(totals.done / (totals.total || 1)) * 3} nivel="bajo" />
+          <span className="esc-nada">Se marca sola con lo que hay en el expediente digital. Lo que no esté escaneado se puede marcar a mano.</span>
+          <div className="esc-docs">
+            {[...DOCS_LEFT, ...DOCS_RIGHT].map(([k, label]) => {
+              const n = enExpediente(k);
+              const marcado = n > 0 || !!documentos[k];
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  className={`esc-doc ${marcado ? 'listo' : ''}`}
+                  aria-pressed={marcado}
+                  disabled={n > 0}
+                  title={n > 0 ? 'Hay un documento vigente en el expediente digital' : ''}
+                  onClick={() => toggleDoc(k)}
+                >
+                  <i>{marcado ? '✓' : ''}</i>
+                  <span>{label}{n > 0 && <small>En expediente{n > 1 ? ` (${n})` : ''}</small>}</span>
+                </button>
+              );
+            })}
           </div>
+        </Tarjeta>
 
-          <div style={{ marginTop: 10 }}>
-            {(faltanteList || []).length === 0 ? (
-              <span style={{ fontSize: 12, color: '#666' }}>No hay documentación faltante registrada.</span>
-            ) : (
-              <ul style={{ margin: 0, paddingLeft: 18 }}>
-                {faltanteList.map((c) => (
-                  <li key={c.id} style={{ marginBottom: 8 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 14, fontWeight: 600 }}>{c.text}</div>
-                        <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>
-                          {fmtDateTime(c.createdAt) || '—'}
-                          {c.by ? ` · ${c.by}` : ''}
-                        </div>
-                      </div>
-                      <IconButton size="small" onClick={() => deleteFaltante(c.id)} title="Eliminar">
-                        <CloseIcon fontSize="small" />
-                      </IconButton>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+        <Tarjeta titulo="Documentación faltante">
+          <div className="esc-agregar">
+            <CampoTexto label="Documento que falta" value={faltanteInput} onChange={setFaltanteInput} renglones={2} placeholder="Ej. INE comprador, predial actualizado, agua" sx={{ flex: 1 }} />
+            <Boton tipo="primario" grande onClick={addFaltante} disabled={!String(faltanteInput || '').trim()}>Agregar</Boton>
           </div>
-        </div>
+          {(faltanteList || []).length === 0 ? (
+            <span className="esc-nada">No hay documentación faltante registrada.</span>
+          ) : (
+            <ul className="esc-lista">
+              {faltanteList.map((c) => (
+                <li key={c.id}>
+                  <div>
+                    <strong>{c.text}</strong>
+                    <small>{fmtDateTime(c.createdAt) || '—'}{c.by ? ` · ${c.by}` : ''}</small>
+                  </div>
+                  <IconButton size="small" onClick={() => deleteFaltante(c.id)} title="Eliminar"><CloseIcon fontSize="small" /></IconButton>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Tarjeta>
       </div>
 
-      {/* Expediente digital (escaneos + historial) */}
       {row.numeroControl != null && veExpedienteDigital && (
-        <ExpedienteDigital control={row.numeroControl} onCobertura={setCobertura} />
+        <div hidden={pestana !== 'expediente'}>
+          <ExpedienteDigital control={row.numeroControl} onCobertura={setCobertura} />
+        </div>
       )}
 
-      {/* Historial de recibos */}
-      <div style={{ marginTop: 12, padding: 12, border: '1px solid #eee', borderRadius: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <h3 style={{ margin: 0 }}>
-            Historial de recibos (Control {row?.numeroControl ?? '—'})
-          </h3>
-
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            {loadingRecibos ? <span style={{ fontSize: 12, color: '#666' }}>Cargando…</span> : null}
-
+      <div hidden={pestana !== 'recibos'}>
+        <div className="ui-cifras">
+          <Cifra tono="azul" nombre="Total escritura" valor={currency(resumenPagos.totalEscritura)}
+            detalle={`Honorarios ${currency(resumenPagos.honorarios)} · Impuestos ${currency(resumenPagos.impuestos)} · Extras ${currency(resumenPagos.extras)}`} />
+          <Cifra tono="bajo" nombre="Abonos / Pagado" valor={currency(resumenPagos.pagado)} detalle="Suma de recibos no cancelados" />
+          <Cifra tono="alto" nombre="Saldo / Debe" valor={currency(resumenPagos.saldo)} detalle="Total − Pagado" />
+        </div>
+        <Tarjeta titulo={`Historial de recibos (control ${row?.numeroControl ?? '—'})`}>
+          <div className="esc-botonera">
             {row?.presupuestoId && (
-              <Button
-                variant="outlined"
-                size="small"
-                color="secondary"
-                onClick={() => window.open(`${API}/presupuestos/${row.presupuestoId}/pdf`, '_blank')}
-              >
-                Ver presupuesto
-              </Button>
+              <Boton onClick={() => window.open(`${API}/presupuestos/${row.presupuestoId}/pdf`, '_blank')}>Ver presupuesto</Boton>
             )}
-
-            {isAdmin && (
-              <Button
-                variant="outlined"
-                size="small"
-                color="warning"
-                onClick={openCambiarPresupuesto}
-              >
-                Cambiar presupuesto
-              </Button>
-            )}
-
-            {canAttachRecibos ? (
-              <Button variant="outlined" size="small" onClick={openAttachModal}>
-                Adjuntar recibos
-              </Button>
-            ) : null}
-
-            <Button variant="outlined" size="small" onClick={() => loadRecibos(row?.numeroControl)}>
-              Refrescar
-            </Button>
+            {isAdmin && <Boton tipo="borde" onClick={openCambiarPresupuesto}>Cambiar presupuesto</Boton>}
+            {canAttachRecibos ? <Boton tipo="borde" onClick={openAttachModal}>Adjuntar recibos</Boton> : null}
+            <Boton tipo="borde" onClick={() => loadRecibos(row?.numeroControl)} ocupado={loadingRecibos}>Refrescar</Boton>
           </div>
-        </div>
-
-        {/* Resumen */}
-        <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-          <div style={{ padding: 10, border: '1px solid #eee', borderRadius: 10 }}>
-            <div style={{ fontSize: 12, color: '#666' }}>Total escritura</div>
-            <div style={{ fontSize: 18, fontWeight: 700 }}>{currency(resumenPagos.totalEscritura)}</div>
-            <div style={{ marginTop: 6, fontSize: 12, color: '#666' }}>
-              Honorarios: {currency(resumenPagos.honorarios)}<br />
-              Impuestos: {currency(resumenPagos.impuestos)}<br />
-              Extras: {currency(resumenPagos.extras)}
-            </div>
-          </div>
-
-          <div style={{ padding: 10, border: '1px solid #eee', borderRadius: 10 }}>
-            <div style={{ fontSize: 12, color: '#666' }}>Abonos / Pagado</div>
-            <div style={{ fontSize: 18, fontWeight: 700 }}>{currency(resumenPagos.pagado)}</div>
-            <div style={{ marginTop: 6, fontSize: 12, color: '#666' }}>(Suma de recibos no cancelados)</div>
-          </div>
-
-          <div style={{ padding: 10, border: '1px solid #eee', borderRadius: 10 }}>
-            <div style={{ fontSize: 12, color: '#666' }}>Saldo / Debe</div>
-            <div style={{ fontSize: 18, fontWeight: 700 }}>{currency(resumenPagos.saldo)}</div>
-            <div style={{ marginTop: 6, fontSize: 12, color: '#666' }}>Total − Pagado</div>
-          </div>
-        </div>
-
-        <div style={{ marginTop: 10 }}>
           {(!recibos || recibos.length === 0) ? (
-            <div style={{ color: '#666', fontSize: 14 }}>No hay recibos para esta escritura.</div>
+            <span className="esc-nada">No hay recibos para esta escritura.</span>
           ) : (
             <Table size="small">
               <TableHead>
@@ -943,9 +871,7 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
                       </TableCell>
 
                       <TableCell align="right" onClick={(e) => e.stopPropagation()}>
-                        <Button size="small" variant="outlined" onClick={() => verPdf(r)}>
-                          Ver PDF
-                        </Button>
+                        <Boton onClick={() => verPdf(r)}>Ver PDF</Boton>
                       </TableCell>
                     </TableRow>
                   );
@@ -953,364 +879,169 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
               </TableBody>
             </Table>
           )}
-        </div>
+        </Tarjeta>
       </div>
 
-      {/* Prevención de lavado: operación */}
-      <div style={{ marginTop: 12, padding: 12, border: '1px solid #eee', borderRadius: 10 }}>
-        <h3 style={{ marginTop: 0 }}>Pago de la operación y canal</h3>
-        <p style={{ marginTop: 0, fontSize: 13, color: '#555' }}>Cómo se pagó el acto (por ejemplo, el precio de la compraventa). Los pagos a la notaría se capturan en cada recibo.</p>
-        <PagoOperacion escrituraId={row._id} />
-        <label style={{ fontSize: 14 }}>
-          Canal de atención{' '}
-          <select value={row.canalAtencion || ''} onChange={(e) => setRow((p) => ({ ...p, canalAtencion: e.target.value }))}>
-            <option value="">Sin capturar</option>
-            <option value="PRESENCIAL">Presencial</option>
-            <option value="REPRESENTANTE">Por medio de representante o apoderado</option>
-            <option value="A_DISTANCIA">A distancia</option>
-          </select>
-        </label>
-      </div>
-
-      {/* Notas */}
-      <div style={{ marginTop: 12, padding: 12, border: '1px solid #eee', borderRadius: 10 }}>
-        <h3 style={{ marginTop: 0 }}>Notas</h3>
-
-        <div style={{ marginTop: 6, display: 'grid', gridTemplateColumns: '260px 1fr', gap: 10, alignItems: 'center' }}>
-          <TextField
-            label="Fecha envío NTD"
-            type="date"
-            size="small"
-            InputLabelProps={{ shrink: true }}
-            value={row.fechaEnvioNTD || ''}
-            onChange={(e) => setRow((p) => ({ ...p, fechaEnvioNTD: e.target.value }))}
+      <div hidden={pestana !== 'pago'}>
+        <Tarjeta titulo="Pago de la operación y canal">
+          <span className="esc-nada">Cómo se pagó el acto (por ejemplo, el precio de la compraventa). Los pagos a la notaría se capturan en cada recibo.</span>
+          <PagoOperacion escrituraId={row._id} />
+          <Selector
+            label="Canal de atención"
+            value={row.canalAtencion || ''}
+            opciones={[
+              { valor: '', texto: 'Sin capturar' },
+              { valor: 'PRESENCIAL', texto: 'Presencial' },
+              { valor: 'REPRESENTANTE', texto: 'Por medio de representante o apoderado' },
+              { valor: 'A_DISTANCIA', texto: 'A distancia' },
+            ]}
+            onChange={(v) => setRow((p) => ({ ...p, canalAtencion: v }))}
+            sx={{ width: 360, maxWidth: '100%' }}
           />
-          <div />
-        </div>
-
-        {/* Comentarios */}
-        <div style={{ marginTop: 10 }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-            <TextField
-              label="Comentario (agrega uno por uno)"
-              multiline
-              minRows={2}
-              fullWidth
-              value={comentarioInput}
-              onChange={(e) => setComentarioInput(e.target.value)}
-              placeholder="Escribe un comentario y presiona Agregar…"
-            />
-            <Button
-              variant="contained"
-              onClick={addComentario}
-              disabled={!String(comentarioInput || '').trim()}
-              style={{ height: 40, marginTop: 6 }}
-            >
-              Agregar
-            </Button>
-          </div>
-
-          <div style={{ marginTop: 10 }}>
-            {(comentariosList || []).length === 0 ? (
-              <span style={{ fontSize: 12, color: '#666' }}>Aún no hay comentarios.</span>
-            ) : (
-              <ul style={{ margin: 0, paddingLeft: 18 }}>
-                {comentariosList.map((c) => (
-                  <li key={c.id} style={{ marginBottom: 8 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 14, fontWeight: 600 }}>{c.text}</div>
-                        <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>
-                          {fmtDateTime(c.createdAt) || '—'}
-                          {c.by ? ` · ${c.by}` : ''}
-                        </div>
-                      </div>
-
-                      <IconButton size="small" onClick={() => deleteComentario(c.id)} title="Eliminar">
-                        <CloseIcon fontSize="small" />
-                      </IconButton>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
+        </Tarjeta>
       </div>
 
-      {/* Acciones */}
-      <div style={{ marginTop: 14, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        <Button variant="outlined" onClick={onClose}>Cerrar</Button>
-        <Button variant="contained" onClick={save} disabled={saving}>
-          {saving ? 'Guardando…' : 'Guardar'}
-        </Button>
+      <div hidden={pestana !== 'notas'}>
+        <Tarjeta titulo="Notas">
+          <Calendario
+            nombre="Fecha envío NTD"
+            label="Fecha envío NTD"
+            escribir
+            value={row.fechaEnvioNTD || ''}
+            onChange={(v) => setRow((p) => ({ ...p, fechaEnvioNTD: v }))}
+            sx={{ width: 260 }}
+          />
+          <div className="esc-agregar">
+            <CampoTexto label="Comentario" value={comentarioInput} onChange={setComentarioInput} renglones={2} placeholder="Escribe un comentario y presiona Agregar" sx={{ flex: 1 }} />
+            <Boton tipo="primario" grande onClick={addComentario} disabled={!String(comentarioInput || '').trim()}>Agregar</Boton>
+          </div>
+          {(comentariosList || []).length === 0 ? (
+            <span className="esc-nada">Aún no hay comentarios.</span>
+          ) : (
+            <ul className="esc-lista">
+              {comentariosList.map((c) => (
+                <li key={c.id}>
+                  <div>
+                    <strong>{c.text}</strong>
+                    <small>{fmtDateTime(c.createdAt) || '—'}{c.by ? ` · ${c.by}` : ''}</small>
+                  </div>
+                  <IconButton size="small" onClick={() => deleteComentario(c.id)} title="Eliminar"><CloseIcon fontSize="small" /></IconButton>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Tarjeta>
       </div>
 
       {/* Modal: Adjuntar recibos */}
-      <Dialog open={openAttach} onClose={closeAttachModal} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-          <span>Adjuntar recibos al trámite (Control {row?.numeroControl ?? '—'})</span>
-          <IconButton onClick={closeAttachModal}><CloseIcon /></IconButton>
-        </DialogTitle>
-
-        <DialogContent dividers>
-          {!canAttachRecibos ? (
-            <div style={{ color: '#b00020' }}>No tienes permisos para adjuntar recibos.</div>
-          ) : (
-            <>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <TextField
-                  label="Buscar (folio, cliente, concepto, abogado, control, fecha)"
-                  placeholder="Ej: E22A o 14 o Juan o 2025-12-23"
-                  size="small"
-                  fullWidth
-                  value={attachQuery}
-                  onChange={(e) => setAttachQuery(e.target.value)}
-                />
-                <Button
-                  variant="outlined"
-                  onClick={() => {
-                    setListPage(1);
-                    setListHasMore(true);
-                    setSelectedIds([]);
-                    fetchRecibosList({ reset: true });
-                  }}
-                  disabled={listLoading}
-                >
-                  {listLoading ? 'Cargando…' : 'Buscar'}
-                </Button>
+      <Ventana
+        abierta={openAttach}
+        onCerrar={closeAttachModal}
+        ancho="md"
+        Icono={ReceiptLongOutlinedIcon}
+        titulo="Adjuntar recibos"
+        subtitulo={`Trámite con control ${row?.numeroControl ?? '—'}`}
+        acciones={(
+          <>
+            <span className="esc-adj-cuenta">
+              {selectedIds.length
+                ? <><b>{selectedIds.length}</b> seleccionado{selectedIds.length === 1 ? '' : 's'} · {currency(listItems.filter((r) => selectedIds.includes(String(r?._id))).reduce((s, r) => s + totalOf(r), 0))}</>
+                : 'Ningún recibo seleccionado'}
+            </span>
+            <Boton tipo="primario" grande onClick={attachSelected} disabled={!canAttachRecibos || !selectedIds.length} ocupado={attaching}>
+              Adjuntar{selectedIds.length ? ` (${selectedIds.length})` : ''}
+            </Boton>
+          </>
+        )}
+      >
+        {!canAttachRecibos ? (
+          <span className="esc-nada">No tienes permisos para adjuntar recibos.</span>
+        ) : (
+          <div className="esc-adj">
+            <Buscador value={attachQuery} onChange={setAttachQuery} placeholder="Ej. E22A, 14, Juan o 2026-12-23" />
+            <div className="esc-adj-barra">
+              <span className="esc-nada">{listLoading ? 'Buscando…' : `${listItems.length} recibo${listItems.length === 1 ? '' : 's'} a la vista`}</span>
+              <div className="esc-botonera">
+                <Boton tipo="borde" onClick={selectAllVisible} disabled={!listItems.length}>Seleccionar visibles</Boton>
+                <Boton tipo="borde" onClick={clearSelection} disabled={!selectedIds.length}>Limpiar</Boton>
               </div>
-
-              <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                <div style={{ fontSize: 12, color: '#666' }}>
-                  Seleccionados: <b>{selectedIds.length}</b>
-                </div>
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <Button size="small" variant="outlined" onClick={selectAllVisible} disabled={!listItems.length}>
-                    Seleccionar visibles
-                  </Button>
-                  <Button size="small" variant="outlined" onClick={clearSelection} disabled={!selectedIds.length}>
-                    Limpiar
-                  </Button>
-                </div>
-              </div>
-
-              {listError ? (
-                <div style={{ marginTop: 10, color: '#b00020', fontSize: 13 }}>{listError}</div>
-              ) : null}
-
-              <div style={{ marginTop: 10 }}>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell width={48}></TableCell>
-                      <TableCell><b>Folio</b></TableCell>
-                      <TableCell><b>Cliente</b></TableCell>
-                      <TableCell><b>Fecha</b></TableCell>
-                      <TableCell><b>Concepto</b></TableCell>
-                      <TableCell align="right"><b>Total</b></TableCell>
-                      <TableCell><b>Ligado</b></TableCell>
-                    </TableRow>
-                  </TableHead>
-
-                  <TableBody>
-                    {(!listItems || listItems.length === 0) && listLoading ? (
-                      <TableRow>
-                        <TableCell colSpan={7} style={{ color: '#666' }}>Cargando lista…</TableCell>
-                      </TableRow>
-                    ) : (!listItems || listItems.length === 0) ? (
-                      <TableRow>
-                        <TableCell colSpan={7} style={{ color: '#666' }}>No hay recibos para mostrar.</TableCell>
-                      </TableRow>
-                    ) : (
-                      listItems.map((r, idx) => {
-                        const id = String(r?._id || `lr-${idx}`);
-                        const control = Number(row?.numeroControl);
-
-                        const isSameControlDirect = Number(r?.control) === control;
-                        const alreadyLinked = linkedIdSet.has(String(r?._id)) || isSameControlDirect;
-
-                        const checked = selectedIds.includes(String(r?._id));
-                        const folio = folioOf(r);
-
-                        return (
-                          <TableRow
-                            key={id}
-                            hover
-                            style={{
-                              opacity: alreadyLinked ? 0.55 : 1,
-                              cursor: alreadyLinked ? 'not-allowed' : 'pointer'
-                            }}
-                            onClick={() => {
-                              if (alreadyLinked || !r?._id) return;
-                              toggleSelect(r._id);
-                            }}
-                          >
-                            <TableCell>
-                              <Checkbox
-                                checked={checked}
-                                disabled={alreadyLinked || !r?._id}
-                                onChange={() => {
-                                  if (alreadyLinked || !r?._id) return;
-                                  toggleSelect(r._id);
-                                }}
-                              />
-                            </TableCell>
-
-                            <TableCell>{folio}</TableCell>
-                            <TableCell>{clienteOf(r) || '—'}</TableCell>
-                            <TableCell>{fmtDate(r?.fecha) || '—'}</TableCell>
-                            <TableCell>{conceptoOf(r)}</TableCell>
-                            <TableCell align="right">{currency(totalOf(r))}</TableCell>
-
-                            <TableCell>
-                              {alreadyLinked ? (
-                                <Chip size="small" label="Ya ligado" variant="outlined" />
-                              ) : (
-                                <Chip size="small" label="Disponible" />
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-
-                <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center' }}>
-                  {listHasMore ? (
-                    <Button variant="outlined" onClick={() => fetchRecibosList({ reset: false })} disabled={listLoading}>
-                      {listLoading ? 'Cargando…' : 'Cargar más'}
-                    </Button>
-                  ) : (
-                    <span style={{ fontSize: 12, color: '#666' }}>No hay más recibos.</span>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-        </DialogContent>
-
-        <DialogActions>
-          <Button onClick={closeAttachModal} disabled={attaching}>Cancelar</Button>
-          <Button
-            variant="contained"
-            onClick={attachSelected}
-            disabled={!canAttachRecibos || attaching || !selectedIds.length}
-          >
-            {attaching ? 'Adjuntando…' : `Adjuntar (${selectedIds.length})`}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Modal: Cambiar presupuesto (solo ADMIN) */}
-      <Dialog open={cpOpen} onClose={closeCambiarPresupuesto} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-          <span>Cambiar presupuesto</span>
-          <IconButton onClick={closeCambiarPresupuesto}><CloseIcon /></IconButton>
-        </DialogTitle>
-
-        <DialogContent dividers>
-          {cpStep === 'password' ? (
-            <div>
-              <p style={{ marginTop: 0 }}>
-                Confirma la contraseña para cambiar el presupuesto de la escritura #{row?.numeroControl}.
-              </p>
-              <TextField
-                type="password"
-                label="Contraseña"
-                fullWidth
-                autoFocus
-                value={cpPassword}
-                onChange={(e) => setCpPassword(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') confirmarPasswordCp(); }}
-                error={!!cpPasswordError}
-                helperText={cpPasswordError || ' '}
-              />
             </div>
-          ) : (
-            <div>
-              <p style={{ marginTop: 0 }}>
-                Presupuesto actual: <b>{row?.presupuestoId ? `#${String(row.presupuestoId).slice(-6).toUpperCase()}` : 'ninguno'}</b>
-              </p>
+            {listError ? <div className="esc-aviso" role="alert">{listError}</div> : null}
 
-              <TextField
-                label="Buscar por cliente, tipo de trámite o ID"
-                fullWidth
-                size="small"
-                value={cpQuery}
-                onChange={(e) => setCpQuery(e.target.value)}
-                sx={{ mb: 2 }}
-              />
-
-              {cpLoadingList ? (
-                <span style={{ fontSize: 13, color: '#666' }}>Cargando presupuestos…</span>
-              ) : cpListError ? (
-                <span style={{ fontSize: 13, color: '#c62828' }}>{cpListError}</span>
-              ) : (
-                <div style={{ maxHeight: 260, overflowY: 'auto', border: '1px solid #eee', borderRadius: 8 }}>
-                  {cpPresupuestosFiltrados.length === 0 ? (
-                    <div style={{ padding: 12, fontSize: 13, color: '#666' }}>Sin resultados.</div>
-                  ) : (
-                    cpPresupuestosFiltrados.map((p) => (
-                      <div
-                        key={p._id}
-                        onClick={() => setCpSelectedId(p._id)}
-                        style={{
-                          padding: '8px 12px',
-                          cursor: 'pointer',
-                          borderBottom: '1px solid #f0f0f0',
-                          background: cpSelectedId === p._id ? '#e3f2fd' : 'transparent',
-                        }}
-                      >
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>
-                          #{String(p._id).slice(-6).toUpperCase()} — {p.clienteNombre || 'Sin cliente'}
-                        </div>
-                        <div style={{ fontSize: 12, color: '#666' }}>
-                          {p.tipoTramite || '—'} · {currency(p.totalPresupuesto)}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-
-              <TextField
-                label="Motivo del cambio"
-                fullWidth
-                multiline
-                rows={2}
-                sx={{ mt: 2 }}
-                value={cpMotivo}
-                onChange={(e) => setCpMotivo(e.target.value)}
-                placeholder="Ej. Se ligó el presupuesto equivocado al crear la escritura."
-              />
-
-              {cpError && (
-                <div style={{ marginTop: 10, fontSize: 13, color: '#c62828' }}>{cpError}</div>
-              )}
+            <div className="esc-adj-lista">
+              {!listItems.length ? (
+                <span className="esc-nada">{listLoading ? 'Cargando lista…' : 'No hay recibos para mostrar.'}</span>
+              ) : listItems.map((r, idx) => {
+                const ligado = linkedIdSet.has(String(r?._id)) || Number(r?.control) === Number(row?.numeroControl);
+                const marcado = selectedIds.includes(String(r?._id));
+                const fecha = fmtDate(r?.fecha);
+                return (
+                  <button
+                    key={String(r?._id || `lr-${idx}`)}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={marcado}
+                    className={`esc-rec ${marcado ? 'marcado' : ''}`}
+                    disabled={ligado || !r?._id}
+                    onClick={() => toggleSelect(r._id)}
+                  >
+                    <i>{marcado || ligado ? '✓' : ''}</i>
+                    <span className="esc-rec-folio"><strong>{folioOf(r)}</strong><small>{fecha ? fecha.split('-').reverse().join('/') : '—'}</small></span>
+                    <span className="esc-rec-texto" title={conceptoOf(r)}><strong>{clienteOf(r) || '—'}</strong><small>{conceptoOf(r)}</small></span>
+                    <span className="esc-rec-total"><strong>{currency(totalOf(r))}</strong>{ligado && <small>Ya ligado</small>}</span>
+                  </button>
+                );
+              })}
+              {listItems.length > 0 && (listHasMore
+                ? <div className="esc-adj-mas"><Boton tipo="borde" onClick={() => fetchRecibosList({ reset: false })} ocupado={listLoading}>Cargar más</Boton></div>
+                : <span className="esc-nada esc-adj-mas">No hay más recibos.</span>)}
             </div>
-          )}
-        </DialogContent>
+          </div>
+        )}
+      </Ventana>
 
-        <DialogActions>
-          <Button onClick={closeCambiarPresupuesto} disabled={cpSaving}>Cancelar</Button>
-          {cpStep === 'password' ? (
-            <Button variant="contained" onClick={confirmarPasswordCp} disabled={!cpPassword}>
-              Confirmar
-            </Button>
-          ) : (
-            <Button
-              variant="contained"
-              onClick={confirmarCambioPresupuesto}
-              disabled={cpSaving || !cpSelectedId || !cpMotivo.trim()}
-            >
-              {cpSaving ? 'Guardando…' : 'Cambiar presupuesto'}
-            </Button>
-          )}
-        </DialogActions>
-      </Dialog>
+      {/* Cambiar presupuesto (solo ADMIN) */}
+      <Ventana
+        abierta={cpOpen} onCerrar={closeCambiarPresupuesto} ancho={cpStep === 'password' ? 'xs' : 'sm'}
+        titulo="Cambiar presupuesto"
+        subtitulo={cpStep === 'password'
+          ? `Confirma la contraseña para cambiar el presupuesto de la escritura #${row?.numeroControl}.`
+          : `Presupuesto actual: ${row?.presupuestoId ? `#${String(row.presupuestoId).slice(-6).toUpperCase()}` : 'ninguno'}`}
+        acciones={cpStep === 'password'
+          ? <Boton tipo="primario" onClick={confirmarPasswordCp} disabled={!cpPassword}>Confirmar</Boton>
+          : <Boton tipo="primario" onClick={confirmarCambioPresupuesto} disabled={!cpSelectedId || !cpMotivo.trim()} ocupado={cpSaving}>{cpSaving ? 'Guardando…' : 'Cambiar presupuesto'}</Boton>}
+      >
+        {cpStep === 'password' ? (
+          <CampoTexto
+            type="password" label="Contraseña" autoFocus value={cpPassword} onChange={setCpPassword}
+            onKeyDown={(e) => { if (e.key === 'Enter') confirmarPasswordCp(); }}
+            error={!!cpPasswordError} helperText={cpPasswordError || ' '}
+          />
+        ) : (
+          <div className="esc-adj">
+            <Buscador value={cpQuery} onChange={setCpQuery} placeholder="Buscar por cliente, tipo de trámite o ID" />
+            {cpListError && <div className="esc-aviso" role="alert">{cpListError}</div>}
+            <div className="esc-adj-lista esc-cp-lista">
+              {cpLoadingList ? <span className="esc-nada">Cargando presupuestos…</span>
+                : !cpPresupuestosFiltrados.length ? <span className="esc-nada">Sin resultados.</span>
+                : cpPresupuestosFiltrados.map((p) => (
+                  <button
+                    key={p._id} type="button" role="radio" aria-checked={cpSelectedId === p._id}
+                    className={`esc-rec ${cpSelectedId === p._id ? 'marcado' : ''}`}
+                    onClick={() => setCpSelectedId(p._id)}
+                  >
+                    <i>{cpSelectedId === p._id ? '✓' : ''}</i>
+                    <span className="esc-rec-folio"><strong>#{String(p._id).slice(-6).toUpperCase()}</strong></span>
+                    <span className="esc-rec-texto"><strong>{p.clienteNombre || 'Sin cliente'}</strong><small>{p.tipoTramite || '—'}</small></span>
+                    <span className="esc-rec-total"><strong>{currency(p.totalPresupuesto)}</strong></span>
+                  </button>
+                ))}
+            </div>
+            <CampoTexto label="Motivo del cambio" renglones={2} value={cpMotivo} onChange={setCpMotivo} placeholder="Ej. Se ligó el presupuesto equivocado al crear la escritura." />
+            {cpError && <div className="esc-aviso" role="alert">{cpError}</div>}
+          </div>
+        )}
+      </Ventana>
 
       {/* Modal: Ver PDF */}
       <Dialog open={openPdf} onClose={() => setOpenPdf(false)} maxWidth="lg" fullWidth>

@@ -1,53 +1,62 @@
 // Backend/utils/modeloRiesgo.js
 // Fracc. IV (arts. 23 Bis a 23 Bis 4): grado de riesgo de cada Cliente.
-// Funciones puras. Cada factor vale 1 (bajo), 2 (medio) o 3 (alto); el puntaje
-// es el promedio ponderado, mitad características de la persona y mitad de sus
-// operaciones, con grados mínimos para ciertos casos.
+// Funciones puras. Modelo de la notaría: suma ponderada de seis factores, cada
+// uno de 1 (bajo) a 3 (alto). Las alertas críticas dejan al cliente en alto y
+// sin la información indispensable no se concluye que es bajo.
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const txt = (v) => String(v ?? '').trim();
+const { PAISES_RIESGO, paisesDeRiesgo } = require('./paisesRiesgo');
 
 const GRADOS = ['BAJO', 'MEDIO', 'ALTO'];
 const MESES_REEVALUACION = { BAJO: 6, MEDIO: 4, ALTO: 3, '': 6 };
 
 const FACTORES = {
-  tipo: ['Persona', 'Tipo de persona'],
-  edad: ['Persona', 'Edad o antigüedad'],
-  actividad: ['Persona', 'Actividad u ocupación'],
-  nacionalidad: ['Persona', 'Nacionalidad'],
-  residencia: ['Persona', 'Lugar de residencia'],
-  pep: ['Persona', 'Persona políticamente expuesta'],
-  representante: ['Persona', 'Actúa por medio de representante'],
-  ingresos: ['Persona', 'Fuente de los recursos'],
-  proposito: ['Persona', 'Propósito de la relación'],
-  actos: ['Operaciones', 'Tipo de actos'],
-  numero: ['Operaciones', 'Número de actos en 12 meses'],
-  monto: ['Operaciones', 'Monto en 12 meses'],
-  pago: ['Operaciones', 'Forma de pago'],
-  perfil: ['Operaciones', 'Apego a su perfil declarado'],
-  listas: ['Operaciones', 'Consultas en listas'],
+  acto: ['Operación', 'Tipo de acto u operación'],
+  perfil: ['Compareciente', 'Perfil del compareciente'],
+  historial: ['Compareciente', 'Historial con la notaría'],
+  monto: ['Operación', 'Monto y forma de pago'],
+  area: ['Compareciente', 'Área geográfica'],
+  pep: ['Alertas', 'PEP, listas y alertas'],
 };
+
+// Ponderación en por ciento; suma 100.
+const PESOS = { acto: 25, perfil: 20, historial: 20, monto: 15, area: 10, pep: 10 };
+// Se comparan como texto contenido en la ocupación o el giro capturado.
+const ACTIVIDADES_RIESGO = ['casa de cambio', 'cambista', 'prestamista', 'casa de empeño', 'joyer', 'metales preciosos', 'vehiculos', 'lote de autos',
+  'inmobiliaria', 'bienes raices', 'casino', 'apuestas', 'sorteos', 'blindaje', 'obras de arte', 'antigüedades', 'donataria', 'activos virtuales', 'criptomoneda'];
 
 const configInicial = () => ({
   version: 0,
-  paises: [],
-  actividades: [],
-  pesos: Object.fromEntries(Object.keys(FACTORES).map((k) => [k, 1])),
-  corteBajo: 1.5,
-  corteMedio: 2,
+  paises: [...PAISES_RIESGO],
+  actividades: [...ACTIVIDADES_RIESGO],
+  pesos: { ...PESOS },
+  corteBajo: 1.66,
+  corteMedio: 2.33,
 });
 
 function leerConfig(e = {}) {
   const base = configInicial();
   const lista = (v) => [...new Set((Array.isArray(v) ? v : []).map(txt).filter(Boolean))].slice(0, 300);
-  const pesos = { ...base.pesos };
-  for (const k of Object.keys(pesos)) {
-    if (e.pesos?.[k] !== undefined) pesos[k] = Number(e.pesos[k]);
-    if (![0, 1, 2, 3].includes(pesos[k])) return { error: `El peso de "${FACTORES[k][1]}" debe ser 0, 1, 2 o 3.` };
+  const pesos = {};
+  for (const k of Object.keys(PESOS)) {
+    pesos[k] = Number(e.pesos?.[k] ?? PESOS[k]);
+    if (!(pesos[k] >= 0 && pesos[k] <= 100)) return { error: `La ponderación de "${FACTORES[k][1]}" debe estar entre 0 y 100.` };
   }
+  const suma = Object.values(pesos).reduce((s, v) => s + v, 0);
+  if (Math.round(suma * 100) !== 10000) return { error: `Las ponderaciones deben sumar 100 (suman ${suma}).` };
   const corteBajo = Number(e.corteBajo ?? base.corteBajo);
   const corteMedio = Number(e.corteMedio ?? base.corteMedio);
   if (!(corteBajo >= 1 && corteMedio > corteBajo && corteMedio < 3)) return { error: 'Los cortes deben cumplir 1 ≤ bajo < medio < 3.' };
   return { config: { paises: lista(e.paises), actividades: lista(e.actividades), pesos, corteBajo, corteMedio } };
+}
+
+// "25,000", "$25 mil", "1.2 millones anuales" → pesos al mes; null si no se entiende
+function ingresoMensual(texto) {
+  const t = String(texto || '').toLowerCase().replace(/[$,]/g, '');
+  const m = t.match(/(\d+(?:\.\d+)?)\s*(mill[oó]n(?:es)?|mil)?/);
+  if (!m) return null;
+  const n = Number(m[1]) * (!m[2] ? 1 : m[2] === 'mil' ? 1000 : 1000000);
+  return n > 0 ? (/anual|al año/.test(t) ? n / 12 : n) : null;
 }
 
 // persona: { registros (datos generales), actos, perfil, perfilActos, origen }
@@ -58,7 +67,7 @@ function evaluar(persona, { config = configInicial(), metodologia, umbralInmuebl
   const enLista = (v, lista) => !!norm(v) && lista.some((x) => norm(x) === norm(v));
   const esMexico = (v) => ['mexico', 'mexicana'].includes(norm(v));
 
-  const moral = dato('tipo_persona') === 'MORAL';
+  const moral = ['MORAL', 'FIDEICOMISO'].includes(dato('tipo_persona'));
   const nacionalidad = dato('pais_nacionalidad');
   const paisResidencia = dato('pais_domicilio');
   const estado = dato('entidad_federativa');
@@ -84,43 +93,53 @@ function evaluar(persona, { config = configInicial(), metodologia, umbralInmuebl
   const fueraDePerfil = [...porMes.values()].some((m) => (persona.perfil > 0 && m.monto > persona.perfil) || (persona.perfilActos > 0 && m.n > persona.perfilActos));
 
   const factores = [];
-  const f = (id, valor, detalle) => factores.push({ id, grupo: FACTORES[id][0], nombre: FACTORES[id][1], valor, detalle });
-  if (registros.length) {
-    f('tipo', moral ? 2 : 1, moral ? 'Persona moral' : 'Persona física');
-    if (anios == null) f('edad', 2, 'Sin fecha capturada');
-    else if (moral) f('edad', anios < 2 ? 3 : 1, `${Math.floor(anios)} año(s) de constituida`);
-    else f('edad', anios < 25 || anios > 70 ? 2 : 1, `${Math.floor(anios)} años`);
-    f('actividad', !ocupacion ? 2 : config.actividades.some((x) => norm(ocupacion).includes(norm(x))) ? 3 : 1, ocupacion || 'Sin capturar');
-    f('nacionalidad', enLista(nacionalidad, config.paises) ? 3 : !nacionalidad ? 2 : esMexico(nacionalidad) ? 1 : 2, nacionalidad || 'Sin capturar');
-    f('residencia', enLista(paisResidencia, config.paises) ? 3 : noResidente ? 2 : !estado ? 2 : norm(estado) === 'chihuahua' ? 1 : 2,
-      noResidente ? paisResidencia : estado || 'Sin capturar');
-    f('pep', alguno('pep_extranjera') || alguno('pep_mexicana') ? 3 : 1,
-      alguno('pep_extranjera') ? 'PEP extranjera' : alguno('pep_mexicana') ? `PEP mexicana: ${dato('pep_cargo') || 'sin cargo capturado'}` : 'No');
-    f('representante', alguno('actua_como_apoderado') ? 2 : 1, alguno('actua_como_apoderado') ? 'Sí' : 'No');
-    f('ingresos', persona.origen ? 1 : 2, persona.origen || 'Sin capturar');
-    f('proposito', dato('proposito_relacion') ? 1 : 2, dato('proposito_relacion') || 'Sin capturar');
-  }
+  const f = (id, valor, detalle) => factores.push({ id, grupo: FACTORES[id][0], nombre: FACTORES[id][1], peso: Number(config.pesos?.[id] ?? PESOS[id]), valor, detalle });
+  const hit = consultas.some((c) => c.resultado === 'COINCIDENCIA');
+  const enZonaRiesgo = enLista(nacionalidad, config.paises) || enLista(paisResidencia, config.paises);
+
   if (actos.length) {
     const tipos = actos.map((a) => valorDe('actos', a.inciso)).filter(Boolean);
-    f('actos', tipos.length ? Math.max(...tipos) : 1, [...new Set(actos.map((a) => a.actividad || 'Acto no vulnerable'))].join(', '));
-    f('numero', actos.length > 5 ? 3 : actos.length > 2 ? 2 : 1, `${actos.length} acto(s)`);
-    f('monto', umbralInmuebles && monto >= 3 * umbralInmuebles ? 3 : umbralInmuebles && monto >= umbralInmuebles ? 2 : 1, `$${monto.toLocaleString('es-MX')}`);
-    const valores = formas.map((x) => valorDe('pagos', x)).filter(Boolean);
-    f('pago', valores.length ? Math.max(...valores) : 2, formas.length ? [...new Set(formas)].join(', ').toLowerCase() : 'Sin capturar');
-    f('perfil', fueraDePerfil ? 3 : 1, fueraDePerfil ? 'Rebasó lo declarado' : 'Dentro de lo declarado o sin declarar');
+    f('acto', tipos.length ? Math.max(...tipos) : 1, [...new Set(actos.map((a) => a.actividad || 'Acto no vulnerable'))].join(', '));
   }
-  if (consultas.length) {
-    const hit = consultas.some((c) => c.resultado === 'COINCIDENCIA');
-    f('listas', hit ? 3 : 1, hit ? 'Con coincidencia' : 'Sin coincidencia');
+  if (registros.length) {
+    const actividadRiesgo = !!ocupacion && config.actividades.some((x) => norm(ocupacion).includes(norm(x)));
+    const motivos = [
+      moral && 'persona moral o fideicomiso',
+      moral && anios != null && anios < 2 && 'menos de 2 años de constituida',
+      alguno('actua_como_apoderado') && 'actúa por representante',
+      !ocupacion && 'sin actividad capturada',
+      !persona.origen && 'sin origen de recursos',
+    ].filter(Boolean);
+    f('perfil', actividadRiesgo ? 3 : motivos.length ? 2 : 1,
+      actividadRiesgo ? `Actividad de riesgo: ${ocupacion}` : motivos.join(', ') || ocupacion);
+    f('historial', actos.length > 5 || fueraDePerfil ? 3 : actos.length > 2 ? 2 : 1,
+      `${actos.length} acto(s) en 12 meses${fueraDePerfil ? ', rebasó lo declarado' : ''}`);
+  }
+  // monto: el mayor entre lo operado en 12 meses y lo declarado al mes
+  const declarado = Number(persona.perfil) || 0;
+  if (actos.length || declarado) {
+    const base = Math.max(monto, declarado);
+    const efectivo = formas.some((x) => ['EFECTIVO', 'METALES'].includes(x));
+    const desdeUmbral = !!umbralInmuebles && base >= umbralInmuebles;
+    const muyAlto = !!umbralInmuebles && base >= 3 * umbralInmuebles;
+    f('monto', muyAlto || (efectivo && desdeUmbral) ? 3 : efectivo || desdeUmbral || (actos.length && !formas.length) ? 2 : 1,
+      `operado $${monto.toLocaleString('es-MX')}${declarado ? `, declarado $${declarado.toLocaleString('es-MX')} al mes` : ''}, pago: ${formas.length ? [...new Set(formas)].join(', ').toLowerCase() : 'sin capturar'}`);
+  }
+  // criterio propuesto: operar en 12 meses más que su ingreso anual no corresponde
+  const ingreso = alguno('pep_mexicana') ? ingresoMensual(dato('pep_ingresos')) : null;
+  const pepExcede = ingreso && monto > ingreso * 12 ? { operado: monto, anual: Math.round(ingreso * 12) } : null;
+
+  if (registros.length) {
+    const foraneo = noResidente || (!!nacionalidad && !esMexico(nacionalidad)) || norm(estado) !== 'chihuahua';
+    f('area', enZonaRiesgo ? 3 : foraneo ? 2 : 1, noResidente ? paisResidencia : estado || 'Sin capturar');
+    f('pep', alguno('pep_extranjera') || hit || pepExcede ? 3 : alguno('pep_mexicana') ? 2 : 1,
+      [alguno('pep_extranjera') && 'PEP extranjera', alguno('pep_mexicana') && 'PEP mexicana', hit && 'coincidencia en lista', pepExcede && 'opera más que su ingreso anual'].filter(Boolean).join(', ') || 'Sin alertas');
   }
 
-  const promedio = (grupo) => {
-    const g = factores.filter((x) => x.grupo === grupo && config.pesos[x.id] > 0);
-    const p = g.reduce((s, x) => s + config.pesos[x.id], 0);
-    return p ? g.reduce((s, x) => s + x.valor * config.pesos[x.id], 0) / p : null;
-  };
-  const partes = [promedio('Persona'), promedio('Operaciones')].filter((v) => v != null);
-  const puntaje = partes.length ? Math.round((partes.reduce((s, v) => s + v, 0) / partes.length) * 100) / 100 : null;
+  // suma ponderada; lo que aún no existe (por ejemplo, sin operación) no cuenta
+  const peso = (id) => Number(config.pesos?.[id] ?? PESOS[id]);
+  const total = factores.reduce((s, x) => s + peso(x.id), 0);
+  const puntaje = total ? Math.round((factores.reduce((s, x) => s + x.valor * peso(x.id), 0) / total) * 100) / 100 : null;
   let calculado = puntaje == null ? '' : puntaje <= config.corteBajo ? 'BAJO' : puntaje <= config.corteMedio ? 'MEDIO' : 'ALTO';
   const minimos = [];
   const minimo = (grado, motivo) => {
@@ -131,18 +150,17 @@ function evaluar(persona, { config = configInicial(), metodologia, umbralInmuebl
   // Riesgo alto por Reglas (art. 23 Bis 4): no se puede bajar.
   let obligatorio = '';
   if (alguno('pep_extranjera')) obligatorio = 'Persona políticamente expuesta extranjera';
-  else if (noResidente && (enLista(paisResidencia, config.paises) || enLista(nacionalidad, config.paises))) obligatorio = 'No residente vinculado con un país o jurisdicción de riesgo';
+  else if (noResidente && enZonaRiesgo) obligatorio = 'No residente vinculado con un país o jurisdicción de riesgo';
   if (obligatorio) minimo('ALTO', obligatorio);
-  // Criterios propuestos de la notaría.
-  if (consultas.some((c) => c.resultado === 'COINCIDENCIA')) minimo('ALTO', 'Coincidencia en una lista');
-  if (alguno('pep_mexicana')) minimo('MEDIO', 'Persona políticamente expuesta mexicana');
-  if (formas.some((x) => ['EFECTIVO', 'METALES'].includes(x))) minimo('MEDIO', 'Pago en efectivo o metales preciosos');
+  if (hit) minimo('ALTO', 'Alerta crítica: coincidencia confirmada en lista');
 
   const faltan = !registros.length ? ['Datos generales'] : [
     !nacionalidad && 'Nacionalidad',
     !estado && !noResidente && 'Domicilio',
     !ocupacion && 'Actividad u ocupación',
     !persona.origen && 'Origen de los recursos',
+    alguno('pep_mexicana') && !dato('pep_cargo') && 'Cargo de la persona políticamente expuesta',
+    alguno('pep_mexicana') && !ingreso && 'Ingresos mensuales de la persona políticamente expuesta',
   ].filter(Boolean);
 
   // El ajuste manual del expediente: subir siempre vale; bajar exige justificación.
@@ -157,7 +175,16 @@ function evaluar(persona, { config = configInicial(), metodologia, umbralInmuebl
     ajusteManual = manual;
   } else if (manual === 'ALTO') grado = 'ALTO';
 
-  return { grado, calculado, puntaje, completo, faltan, obligatorio: !!obligatorio, minimos, ajusteManual, justificacion, factores };
+  // Fracc. V: razones para dar seguimiento a cada acto que celebre
+  const enPaises = paisesDeRiesgo(registros, config.paises);
+  const seguimiento = [
+    grado === 'ALTO' && 'grado de riesgo alto',
+    alguno('pep_extranjera') ? 'persona políticamente expuesta extranjera' : alguno('pep_mexicana') && 'persona políticamente expuesta mexicana',
+    hit && 'coincidencia confirmada en lista',
+    enPaises.length && `vínculo con país de riesgo (${enPaises.join(', ')})`,
+  ].filter(Boolean);
+
+  return { seguimiento, pepExcede, grado, calculado, puntaje, completo, faltan, obligatorio: !!obligatorio, minimos, ajusteManual, justificacion, factores };
 }
 
-module.exports = { GRADOS, FACTORES, MESES_REEVALUACION, configInicial, leerConfig, evaluar };
+module.exports = { ingresoMensual, GRADOS, FACTORES, MESES_REEVALUACION, configInicial, leerConfig, evaluar };

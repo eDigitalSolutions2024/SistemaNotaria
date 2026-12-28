@@ -14,6 +14,8 @@ const auth = require("../middleware/auth");
 const Abogado = require("../models/Abogado");
 const OutlookEvento = require("../models/OutlookEvento");
 const OutlookSync = require("../models/OutlookSync");
+const ReservaSala = require("../models/ReservaSala");
+const reservas = require("../utils/reservasSalas");
 const { getAuthUrl } = require("../utils/microsoftAuth");
 const { registrar } = require("../utils/bitacora");
 const { graphLimited } = require("../utils/graphGate");
@@ -295,6 +297,7 @@ router.get("/events", auth, async (req, res) => {
  * Crea una cita en Outlook y la refleja de inmediato en la copia local.
  */
 router.post("/events", auth, async (req, res) => {
+  let apartado = null; // sala apartada para esta cita; se suelta si la cita no se crea
   try {
     const b = req.body || {};
     const subject = String(b.subject || "").trim();
@@ -373,6 +376,18 @@ router.post("/events", auth, async (req, res) => {
         ? `${GRAPH}/me/events`
         : `${GRAPH}/me/calendars/${encodeURIComponent(target?.graphId || calId)}/events`;
 
+    // La sala se aparta antes de crear la cita: si no está libre, no se crea nada
+    if (b.salaId && !b.isAllDay) {
+      const abogado = (await reservas.abogadoDeCita(b.atiendeId, target?.name))
+        || (String(req.user?.role).toLowerCase() === "abogado" ? await reservas.abogadoDeCita(req.user.id) : null);
+      apartado = await reservas.apartar({
+        salaId: b.salaId, inicio: new Date(start), fin: new Date(end),
+        abogadoId: abogado?._id ?? null, abogadoNombre: abogado?.nombre || "",
+        cliente: subject.slice(0, 120), creadoPor: Number(req.user?.id) || null,
+      });
+      if (!payload.location) payload.location = { displayName: apartado.salaNombre };
+    }
+
     const graphResp = await graphLimited(() =>
       axios.post(url, payload, {
         headers: {
@@ -382,6 +397,13 @@ router.post("/events", auth, async (req, res) => {
       })
     );
 
+    if (apartado) {
+      apartado.eventoId = graphResp.data?.id || "";
+      await apartado.save().catch((e) => console.error("Apartado sin cita ligada:", e.message));
+      apartado = null;
+      req.app.get("io")?.emit("Sala Actualizada");
+    }
+
     // La cita nueva debe verse de inmediato: se trae el cambio de ese calendario
     await svc.syncCalendar(calId).catch((e) =>
       console.error("SYNC tras crear falló:", e.response?.data?.error?.code || e.message)
@@ -389,6 +411,8 @@ router.post("/events", auth, async (req, res) => {
 
     res.status(201).json({ id: graphResp.data?.id, ok: true });
   } catch (err) {
+    if (apartado) await ReservaSala.deleteOne({ _id: apartado._id }).catch(() => {});
+    if (err.status === 409 || (err.status && !err.response)) return res.status(err.status).json({ mensaje: err.message });
     const status = err.response?.status || 500;
     const data = err.response?.data || null;
     console.error("CALENDAR POST ERROR:", status, data || err.message);
@@ -449,6 +473,8 @@ router.delete("/events", auth, async (req, res) => {
     }
 
     await OutlookEvento.deleteOne({ calendarId: calId, eventId });
+    // la sala que tenía apartada queda libre
+    await ReservaSala.updateMany({ eventoId: eventId }, { cancelada: true });
 
     await registrar(req, {
       accion: "CITA_ELIMINADA",

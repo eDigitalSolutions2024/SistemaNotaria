@@ -1540,7 +1540,7 @@ router.post('/:id/entregar', auth, bloquearSiDeshabilitado, async (req, res) => 
       await Cliente.updateOne(
         { nombre: updated.cliente },
         { $set: { numero_telefono: telefono } }
-      ).catch(() => {}); // no interrumpir si falla
+      ).collation({ locale: 'es', strength: 2 }).catch(() => {}); // no interrumpir si falla
     }
 
     await registrar(req, {

@@ -2,16 +2,19 @@
 // Pestaña "Completar datos" del expediente: el abogado termina por pasos lo que
 // recepción no captura.
 import React, { useCallback, useEffect, useState } from 'react';
+import { Flotante } from './ui/flotantes';
 import axios from 'axios';
 import { Alert, Button } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 
 import API_URL from '../api';
+import Boton from './ui/Boton';
 import PersonaForm, { personaDesdeRegistro, datosComplemento } from './PersonaForm';
 import SolicitanteInstrumento from './SolicitanteInstrumento';
 import BeneficiariosActo from './BeneficiariosActo';
 import { MotivoCambio, MOTIVO_VACIO, motivoCompleto } from './HistorialExpediente';
 import '../css/RegistrarGenerales.css';
+import { confirmar } from './ui/dialogos';
 
 const PERFIL = ['monto_mensual_estimado', 'actos_mensuales_estimados', 'origen_recursos', 'destino_recursos', 'proposito_relacion'];
 const esPreguntaBC = (f) => f.startsWith('¿Conoce');
@@ -46,7 +49,7 @@ const hayFotos = (persona) => !!persona?.beneficiarios_controladores?.some((b) =
 // mismo criterio con el que el servidor descarta beneficiarios vacíos
 const conDatos = (b) => Object.entries(b).some(([k, v]) => k !== '_id' && k !== 'fotos' && String(v ?? '').trim());
 
-export default function ComplementoAbogado({ clienteId, personaInicial, solicitante, onGuardado }) {
+export default function ComplementoAbogado({ clienteId, personaInicial, solicitante, onGuardado, onRegistrar }) {
   const [personas, setPersonas] = useState(null);
   const [edicion, setEdicion] = useState(null); // { id, persona, cambiada }
   const [paso, setPaso] = useState('identificacion');
@@ -78,9 +81,9 @@ export default function ComplementoAbogado({ clienteId, personaInicial, solicita
     cargar().then((lista) => { if (lista.length) abrir(lista[0]); });
   }, [cargar, abrir]);
 
-  const elegirPersona = useCallback((r) => {
+  const elegirPersona = useCallback(async (r) => {
     if (edicion?.id === r._id) return;
-    if ((edicion?.cambiada || hayFotos(edicion?.persona)) && !window.confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
+    if ((edicion?.cambiada || hayFotos(edicion?.persona)) && !await confirmar('Hay cambios sin guardar. ¿Descartarlos?')) return;
     setExito('');
     abrir(r);
   }, [edicion, abrir]);
@@ -88,14 +91,19 @@ export default function ComplementoAbogado({ clienteId, personaInicial, solicita
   // se llegó desde el botón "Completar datos" de una persona en el resumen
   useEffect(() => {
     const r = personas?.find((x) => x._id === personaInicial?.id);
-    if (r) { elegirPersona(r); setPaso('identificacion'); }
+    if (r) { elegirPersona(r); setPaso(personaInicial.paso || 'identificacion'); }
     // solo cuando se vuelve a pedir una persona
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [personaInicial]);
 
   if (personas === null) return <div className="exp-card">Cargando…</div>;
   if (!personas.length) {
-    return <div className="exp-card">{error || 'Primero registre sus datos generales en "Registrar" → Datos generales.'}</div>;
+    return (
+      <div className="exp-card exp-sin-datos">
+        <span>{error || 'Primero registre sus datos generales.'}</span>
+        {!error && onRegistrar && <Boton tipo="primario" grande onClick={onRegistrar}>Registrar sus datos generales</Boton>}
+      </div>
+    );
   }
 
   const actual = personas.find((r) => r._id === edicion?.id) || personas[0];
@@ -208,7 +216,7 @@ export default function ComplementoAbogado({ clienteId, personaInicial, solicita
           <span className="exp-tenue">{info.ayuda}</span>
         </div>
 
-        {exito && <Alert severity="success" sx={{ mb: 1 }}>{exito}</Alert>}
+        <Flotante mensaje={exito} />
 
         {dePersona && edicion && (
           <div className="registrar-generales-container exp-form">

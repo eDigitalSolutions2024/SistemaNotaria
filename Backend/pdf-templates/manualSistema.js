@@ -11,9 +11,8 @@
 // código compartido. Si algún día se vuelve a tocar manualPLD.js conviene
 // extraer esto a un helper común — hoy no.
 //
-// El capítulo de PLD aquí es un RESUMEN a propósito — el manual completo y
-// detallado de ese módulo (21 secciones) ya existe aparte y se descarga
-// desde el propio módulo PLD ("Manual (PDF)"), así que no se duplica.
+// El módulo de Expedientes PLD está oculto en el menú (MOSTRAR_EXPEDIENTES_PLD),
+// por eso no tiene capítulo; su manual aparte es manualPLD.js.
 const fs = require('fs');
 const path = require('path');
 
@@ -151,7 +150,8 @@ function generarHTMLManualSistema() {
     font-size: 9pt; color: #2563eb; text-transform: uppercase; letter-spacing: 0.1em;
     font-weight: 700; margin: 7mm 0 2mm;
   }
-  .toc ol { list-style: none; counter-reset: toc; margin: 0; padding: 0; }
+  .toc { counter-reset: toc; }
+  .toc ol { list-style: none; margin: 0; padding: 0; }
   .toc li {
     counter-increment: toc; padding: 2mm 0; font-size: 10.5pt;
     border-bottom: 1px dotted #e2e8f0; display: flex; gap: 2mm;
@@ -281,12 +281,10 @@ function generarHTMLManualSistema() {
     qué reglas (candados, permisos, validaciones) hay que conocer.
   </p>
   <div class="portada-alcance">
-    <strong>Alcance de este manual:</strong> todos los módulos del sistema. El módulo de Expedientes PLD
-    tiene además su propio manual, mucho más detallado, descargable desde ese mismo módulo con el botón
-    "Manual (PDF)" — aquí solo se explica un resumen de su funcionamiento.
+    <strong>Alcance de este manual:</strong> los módulos en uso del sistema, con sus reglas y candados.
   </div>
   <div class="portada-meta">
-    <div>Versión 1.0</div>
+    <div>Versión 2.0</div>
     <div>Generado el ${fechaGenerado}</div>
     <div>Ciudad Juárez, Chihuahua</div>
   </div>
@@ -295,348 +293,365 @@ function generarHTMLManualSistema() {
 <!-- ===================== ÍNDICE ===================== -->
 <div class="toc">
   <h2 class="toc-titulo">Contenido</h2>
-  <p class="toc-sub">14 secciones organizadas en 5 partes.</p>
+  <p class="toc-sub">18 secciones organizadas en 6 partes.</p>
 
   <div class="toc-parte">Parte 1 — Empecemos</div>
-  <ol>
+  <ol start="1">
     <li>Bienvenida y cómo usar este manual</li>
   </ol>
 
   <div class="toc-parte">Parte 2 — Recepción y captura</div>
   <ol start="2">
     <li>Registrar Cliente</li>
+    <li>Citas y salas</li>
     <li>Registrar y consultar Generales</li>
     <li>Registrar Abogado</li>
   </ol>
 
   <div class="toc-parte">Parte 3 — Expedientes y trámites</div>
-  <ol start="5">
+  <ol start="6">
     <li>Protocolito</li>
     <li>Escrituras</li>
     <li>Validación de Poderes con Inteligencia Artificial</li>
-    <li>Expedientes PLD (resumen)</li>
+    <li>Expedientes digitales</li>
     <li>Custodia de documentos</li>
   </ol>
 
   <div class="toc-parte">Parte 4 — Cobros y gestión</div>
-  <ol start="10">
+  <ol start="11">
     <li>Presupuesto</li>
     <li>Recibos</li>
     <li>Gestiones especiales</li>
   </ol>
 
-  <div class="toc-parte">Parte 5 — Organización, administración y referencia</div>
-  <ol start="13">
+  <div class="toc-parte">Parte 5 — Cumplimiento</div>
+  <ol start="14">
+    <li>Consolidado y alertas</li>
+    <li>Metodología de riesgos</li>
+  </ol>
+
+  <div class="toc-parte">Parte 6 — Organización, administración y referencia</div>
+  <ol start="16">
     <li>Calendario y Anuncios</li>
+    <li>Panel de administrador y bitácora</li>
     <li>Glosario</li>
   </ol>
 </div>
 
-<!-- ===================== 1. BIENVENIDA ===================== -->
 <section class="capitulo" id="bienvenida">
   <div class="chapter-eyebrow">Parte 1 · Empecemos</div>
   <h1 class="chapter-title">1. Bienvenida y cómo usar este manual</h1>
   <div class="chapter-rule"></div>
-  <p class="chapter-intro">
-    Este manual explica, módulo por módulo, qué hace cada pantalla del sistema y cómo se usa en el
-    trabajo diario de la notaría. Está pensado para consultarse por secciones — no hace falta leerlo
-    completo de corrido: busca el módulo que necesitas en el índice y ve directo a esa página.
-  </p>
-  <p>
-    Dentro del sistema, el botón flotante con el ícono de ayuda (visible en cualquier pantalla, en la
-    esquina) abre una vista previa de este mismo manual con un menú de secciones — te lleva directo a
-    la parte que necesitas sin tener que buscar en el PDF completo. Desde ahí también puedes descargar
-    este documento.
-  </p>
-  ${callout('nota', `<p>Las capturas de pantalla de este manual se van agregando conforme se actualiza el sistema.
-  Si una sección todavía no tiene una captura, verás un recuadro de "Captura pendiente" en su lugar —
-  el texto de esa sección sigue siendo válido y completo de todas formas.</p>`)}
-  ${callout('consejo', `<p>Si una pantalla de pronto "rechaza" una acción que antes sí dejaba hacer, lo primero
-  que conviene revisar es si tu sesión sigue abierta — después de un rato sin usarla, el sistema la
-  cierra y pide iniciar sesión de nuevo antes de dejarte continuar.</p>`)}
+  <p class="chapter-intro">Este manual explica, módulo por módulo, qué hace cada pantalla y cómo se usa en el trabajo diario de la notaría. No hace falta leerlo de corrido: busque en el índice lo que necesita.</p>
+  <p>El botón azul con un libro, visible en cualquier pantalla (se puede arrastrar para moverlo), abre este mismo manual con su menú de secciones. También está en el menú lateral, como «Manual de usuario», y desde ahí se descarga en PDF.</p>
+  <h2 class="section-title">Lo que es igual en todas las pantallas</h2>
+  <ul>
+    <li>El <strong>menú lateral</strong> se puede encoger con la flecha de su borde. Cada persona ve solo los módulos que le corresponden.</li>
+    <li>Las tablas traen <strong>buscador arriba</strong> y muestran 10 o 15 renglones por página, según elija.</li>
+    <li>Las capturas y ediciones se hacen en <strong>ventanas</strong> sobre la pantalla; se cierran con la X o con «Cerrar».</li>
+    <li>La barra de arriba avisa lo pendiente (por ejemplo, coincidencias en listas sin revisar).</li>
+  </ul>
+  <h2 class="section-title">Quién ve qué</h2>
+  <table class="tabla">
+    <thead><tr><th>Módulo</th><th>Quién lo ve</th></tr></thead>
+    <tbody>
+      <tr><td style="width:30%"><strong>Recibos</strong></td><td>Administrador y Recepción.</td></tr>
+      <tr><td style="width:30%"><strong>Expedientes digitales</strong></td><td>Administrador, Abogados y Asistentes.</td></tr>
+      <tr><td style="width:30%"><strong>Anuncios y Panel de administrador</strong></td><td>Solo Administrador.</td></tr>
+      <tr><td style="width:30%"><strong>Registrar Generales</strong></td><td>El usuario de Protocolito entra directo a esta pantalla.</td></tr>
+    </tbody>
+  </table>
+  ${callout('consejo', `<p>Si una pantalla rechaza de pronto algo que antes dejaba hacer, revise primero que su sesión siga abierta: tras una hora sin uso, el sistema la cierra y pide entrar de nuevo.</p>`)}
 </section>
 
-<!-- ===================== 2. REGISTRAR CLIENTE ===================== -->
 <section class="capitulo" id="registrar-cliente">
   <div class="chapter-eyebrow">Parte 2 · Recepción y captura</div>
   <h1 class="chapter-title">2. Registrar Cliente</h1>
   <div class="chapter-rule"></div>
-  <p>
-    Es la pantalla principal de recepción, la que normalmente se ve primero al entrar al sistema.
-    En una sola vista reúne: el formulario para dar de alta un cliente nuevo, la tabla de abogados con
-    su disponibilidad y la sala donde está asignado cada uno, la tabla de clientes ya registrados y la
-    tabla de salas disponibles.
-  </p>
-  <p>
-    Se actualiza sola, en tiempo real: si otro usuario registra un cliente o mueve a un abogado de
-    sala en ese momento, lo ves aparecer sin tener que recargar la página.
-  </p>
-  ${figura('01-registrar-cliente.png', 1, 'Pantalla de Registrar Cliente, con las tablas de abogados, clientes y salas.')}
+  <p>Es la pantalla principal de recepción: el alta de quien llega, las salas y la lista de clientes registrados. Se actualiza sola.</p>
+  ${figura('v2-registrar-cliente.png', 1, 'Registrar Cliente: alta a la izquierda, salas a la derecha y clientes abajo.')}
+  <h2 class="section-title">Dar de alta a quien llega</h2>
+  ${pasos([
+    { titulo: 'Nombre completo.', detalle: 'Nombre(s), apellido paterno y apellido materno, cada uno en su campo y como aparecen en su identificación.' },
+    { titulo: 'Teléfono.', detalle: 'Diez dígitos como mínimo.' },
+    { titulo: '¿A qué viene?', detalle: 'Asesoría, Trámite, Presupuesto o Agendar cita.' },
+    { titulo: '¿Viene con cita?', detalle: 'Actívelo y elija cuál es su cita de hoy. Si no está en el calendario, marque esa opción.' },
+    { titulo: 'Abogado.', detalle: 'Quién lo atiende.' },
+    { titulo: 'Sala.', detalle: 'Elija una de las libres en ese momento, o «Sin sala por ahora».' },
+    { titulo: 'Registrar cliente.', detalle: 'Si el abogado está libre, pasa a la sala; si está ocupado, el cliente queda en espera y la sala se le da al desocuparse.' },
+  ])}
+  <h2 class="section-title">Reglas del nombre</h2>
+  <ul>
+    <li>Se admiten las abreviaturas «MA.» (María) y «J.» (José) antes del apellido.</li>
+    <li>No se aceptan apellidos abreviados (Hdz, Mtz), nombres de relleno («prueba», «cliente») ni títulos («Lic.»).</li>
+    <li>Si de verdad no tiene apellido materno, active «No tiene apellido materno»: el sistema pide confirmar que ya revisó su identificación.</li>
+  </ul>
+  ${callout('importante', `<p>El sistema no puede saber si un nombre está bien escrito. Cotéjelo siempre contra la identificación.</p>`)}
+  <h2 class="section-title">Agendar cita</h2>
+  <p>Con «Agendar cita» no se registra una llegada: se abre la ventana de Nuevo evento con el nombre y el teléfono ya puestos. En la tabla de clientes, la acción «Registro cita» hace lo mismo para alguien ya registrado.</p>
+  <h2 class="section-title">Terminar la atención</h2>
+  <p>En la tabla de clientes, elija la acción, escriba el motivo y pulse <strong>Liberar</strong>. Se desocupan el abogado y su sala, y si alguien esperaba a ese abogado, se le asigna.</p>
 </section>
 
-<!-- ===================== 3. GENERALES ===================== -->
+<section class="capitulo" id="salas">
+  <div class="chapter-eyebrow">Parte 2 · Recepción y captura</div>
+  <h1 class="chapter-title">3. Citas y salas</h1>
+  <div class="chapter-rule"></div>
+  <p>Las salas (incluida la Oficina del Notario) se apartan junto con la cita, para dar prioridad a quien agendó.</p>
+  <h2 class="section-title">Apartar al agendar</h2>
+  <p>En <strong>Nuevo evento</strong> elija fecha y horario (30 minutos de inicio; se puede cambiar) y después la <strong>Sala</strong>: solo aparecen las libres en ese horario. Debajo dice cuáles están ocupadas y por quién. Hay que elegir una o «Sin sala».</p>
+  ${figura('v2-nuevo-evento.png', 2, 'Nuevo evento, con el campo Sala.')}
+  <h2 class="section-title">En una cita ya creada</h2>
+  <p>Ábrala en el Calendario: en «Sala apartada» se puede poner, cambiar o quitar. Sirve también para las citas creadas directamente en Outlook.</p>
+  <h2 class="section-title">Cómo se ve una sala</h2>
+  <table class="tabla">
+    <thead><tr><th>Estado</th><th>Qué significa</th></tr></thead>
+    <tbody>
+      <tr><td style="width:30%"><strong>Disponible</strong></td><td>Se puede usar. Si dice «Cita 05:00 p.m.», está apartada más tarde.</td></tr>
+      <tr><td style="width:30%"><strong>Apartada</strong></td><td>La cita es ahora o empieza en los próximos 30 minutos. Solo entra su abogado.</td></tr>
+      <tr><td style="width:30%"><strong>Ocupada</strong></td><td>Hay alguien dentro.</td></tr>
+    </tbody>
+  </table>
+  <h2 class="section-title">Reglas</h2>
+  <ul>
+    <li>Una sala no se aparta dos veces en el mismo horario.</li>
+    <li>Un abogado ocupa una sola sala a la vez.</li>
+    <li>Sin cita no se puede usar una sala apartada en los próximos 30 minutos.</li>
+    <li>Las salas <strong>no se liberan por la hora</strong>: hay que dar «Liberar» al terminar.</li>
+    <li>Si se borra la cita, aquí o en Outlook, su sala queda libre. Si en Outlook se cambia la hora, el apartado se mueve. Lo hecho en Outlook tarda unos minutos en reflejarse.</li>
+  </ul>
+  <h2 class="section-title">Agenda del día</h2>
+  <p>El botón <strong>Agenda del día</strong>, en el panel de Salas, muestra sala por sala lo apartado y los huecos libres; desde ahí se puede quitar un apartado. Si dos quedaron encimados, se marcan en rojo.</p>
+  ${figura('v2-agenda-salas.png', 3, 'Agenda de salas de un día.')}
+</section>
+
 <section class="capitulo" id="generales">
   <div class="chapter-eyebrow">Parte 2 · Recepción y captura</div>
-  <h1 class="chapter-title">3. Registrar y consultar Generales</h1>
+  <h1 class="chapter-title">4. Registrar y consultar Generales</h1>
   <div class="chapter-rule"></div>
-  <p>
-    "Generales" son los datos personales de cada compareciente de un trámite: nombre completo, CURP,
-    RFC, domicilio, lugar de nacimiento, estado civil, nacionalidad e identificación. Se capturan una o
-    varias personas a la vez, ligadas a un cliente.
-  </p>
-  ${callout('consejo', `<p>Vale la pena capturar estos datos con cuidado — son los mismos que después usa la
-  <strong>validación con Inteligencia Artificial</strong> de los Poderes (capítulo 7) para comparar
-  contra el documento Word, campo por campo.</p>`)}
-  <p>
-    "Consultar Generales" es el buscador para encontrar o corregir información ya capturada, sin tener
-    que volver a teclearla desde cero.
-  </p>
-  ${figura('02-registrar-generales.png', 2, 'Formulario de Registrar Generales.')}
-  ${figura('03-consultar-generales.png', 3, 'Consultar Generales, con el resultado de una búsqueda (datos del cliente cubiertos por privacidad).')}
+  <p>«Generales» son los datos personales de cada persona que interviene en un trámite: nombre, CURP, RFC, domicilio, lugar de nacimiento, estado civil, nacionalidad, ocupación e identificación. Se capturan una o varias personas, ligadas a un cliente.</p>
+  <p>Al elegir al cliente, el nombre y los apellidos capturados en recepción <strong>se llenan solos</strong>. El botón «¿Necesita ayuda?» guía paso a paso.</p>
+  ${figura('v2-generales.png', 4, 'Registrar Generales.')}
+  <p><strong>Consultar Generales</strong> sirve para buscar un cliente y ver o corregir lo ya capturado.</p>
+  ${figura('v2-consultar-generales.png', 5, 'Consultar Generales.')}
+  ${callout('consejo', `<p>Capture con cuidado: son los datos que usa la revisión con Inteligencia Artificial de los Poderes (capítulo 8) y el expediente del cliente.</p>`)}
 </section>
 
-<!-- ===================== 4. REGISTRAR ABOGADO ===================== -->
 <section class="capitulo" id="registrar-abogado">
   <div class="chapter-eyebrow">Parte 2 · Recepción y captura</div>
-  <h1 class="chapter-title">4. Registrar Abogado</h1>
+  <h1 class="chapter-title">5. Registrar Abogado</h1>
   <div class="chapter-rule"></div>
-  <p>
-    Dar de alta a un abogado nuevo es una función exclusiva de administración y no se gestiona desde este
-    manual.
-  </p>
-  ${callout('nota', `<p>Si necesitas dar de alta a un abogado nuevo, contacta directamente al área de
-  sistemas — ellos lo registran para que aparezca en las tablas de asignación.</p>`)}
+  <p>Alta de abogados y personal, con su turno, rol y contraseña. La tabla muestra quién está disponible y en qué sala se encuentra, y se puede filtrar por Abogados, Asistentes u Otros.</p>
+  ${figura('v2-abogados.png', 6, 'Gestión de Abogados.')}
+  ${callout('nota', `<p>Registrar personas y cambiar contraseñas es tarea de administración.</p>`)}
 </section>
 
-<!-- ===================== 5. PROTOCOLITO ===================== -->
 <section class="capitulo" id="protocolito">
   <div class="chapter-eyebrow">Parte 3 · Expedientes y trámites</div>
-  <h1 class="chapter-title">5. Protocolito</h1>
+  <h1 class="chapter-title">6. Protocolito</h1>
   <div class="chapter-rule"></div>
-  <p>
-    Control de expedientes de trámites de protocolo — poderes, ratificaciones, compraventas, actas y en
-    general todo lo que no es una Escritura numerada aparte. Cada trámite recibe un número consecutivo
-    propio y un volumen que el sistema calcula solo.
-  </p>
+  <p>Control de los trámites de protocolo: poderes, ratificaciones, compraventas, actas y en general lo que no es una Escritura numerada. Cada trámite recibe un número consecutivo y el volumen se calcula solo.</p>
+  ${figura('v2-protocolito.png', 7, 'Protocolito. Los nombres de clientes aparecen difuminados.')}
   <h2 class="section-title">Cómo se usa</h2>
   ${pasos([
-    { titulo: 'Tomar número.', detalle: 'Da de alta el trámite nuevo con sus datos básicos.' },
-    { titulo: 'Elegir plantilla.', detalle: 'Poder Irrevocable, Poder Revocable, PPC Amplio, Ratificación Vehicular, Compraventa Simple, etc.' },
-    { titulo: 'Generar el documento.', detalle: 'El sistema rellena la plantilla Word automáticamente con los datos ya capturados, y puede generar también el PDF.' },
-    { titulo: 'Cobrar.', detalle: 'Un botón lleva directo a generar el recibo de ese mismo trámite (capítulo 11).' },
+    { titulo: 'Agregar trámite.', detalle: 'Da de alta el trámite con sus datos básicos y toma su número.' },
+    { titulo: 'Abrir el trámite.', detalle: 'Al hacer clic en el renglón se abre un panel a la derecha con sus acciones y observaciones.' },
+    { titulo: 'Generar el documento.', detalle: 'Con «Descargar», el sistema llena la plantilla con los datos capturados.' },
+    { titulo: 'Cobrar y entregar.', detalle: 'Desde el mismo panel: recibo o justificante, y «Entregar».' },
   ])}
-  ${callout('advertencia', `<p><strong>Candado:</strong> no se pueden tener más de 2 trámites de Protocolito sin
-  recibo o justificante por abogado — evita acumular trabajo sin cobrar. Con acceso de administrador
-  también se puede activar un candado de "solo lectura" que congela temporalmente la toma de números
-  nuevos.</p>`)}
-  <p>También se puede importar y exportar la tabla completa desde/hacia Excel.</p>
-  ${figura('05-protocolito-tabla.png', 5, 'Tabla de Protocolito (nombres de clientes cubiertos por privacidad).')}
-  ${figura('06-protocolito-nuevo.png', 6, 'Selección de cliente al dar de alta un nuevo trámite (nombres de clientes cubiertos por privacidad).')}
+  ${callout('advertencia', `<p><strong>Candado:</strong> no se pueden tener más de 2 trámites de Protocolito sin recibo o justificante por abogado.</p>`)}
+  <p>El encabezado muestra el volumen actual y cuánto falta para cambiar. Con acceso de administrador se pueden configurar las alertas de volumen o deshabilitar el módulo. La tabla se puede importar y exportar en Excel.</p>
 </section>
 
-<!-- ===================== 6. ESCRITURAS ===================== -->
 <section class="capitulo" id="escrituras">
   <div class="chapter-eyebrow">Parte 3 · Expedientes y trámites</div>
-  <h1 class="chapter-title">6. Escrituras</h1>
+  <h1 class="chapter-title">7. Escrituras</h1>
   <div class="chapter-rule"></div>
-  <p>
-    El módulo más grande del sistema: control de expedientes de escrituras numeradas. Normalmente cada
-    abogado ve solo sus propias escrituras; en algunos casos se habilita ver todas sin poder entregarlas.
-    Si esperas ver una escritura y no te aparece, probablemente no es tuya.
-  </p>
-  <h2 class="section-title">Tomar un número nuevo</h2>
-  ${callout('advertencia', `<p><strong>Candado:</strong> no se pueden tener más de 5 Escrituras sin recibo ni
-  justificante. Si lo intentas y el sistema te rechaza, es porque hay que cerrar alguna de las
-  pendientes primero (con su recibo o su justificante).</p>`)}
-  <h2 class="section-title">Lo que trae cada Escritura</h2>
+  <p>Control de las escrituras numeradas, con su folio y volumen. Normalmente cada abogado ve solo las suyas; a algunas personas se les permite verlas todas. Si no aparece una escritura que espera ver, probablemente no es suya.</p>
+  ${figura('v2-escrituras.png', 8, 'Escrituras. Los nombres de otorgantes aparecen difuminados.')}
+  <h2 class="section-title">Tomar un número</h2>
+  <p>Con <strong>+ Agregar escritura</strong> se capturan sus datos.</p>
+  ${callout('advertencia', `<p><strong>Candado:</strong> no se pueden tener más de 5 Escrituras sin recibo ni justificante. Si el sistema lo rechaza, primero cierre alguna pendiente.</p>`)}
+  <h2 class="section-title">En cada Escritura</h2>
   <ul>
-    <li>Estatus de entrega y firma, con su propio checklist de seguimiento.</li>
-    <li>Columna de Custodia integrada (capítulo 9): quién tiene el expediente físico en este momento.</li>
-    <li>Exportación a Excel y a PDF.</li>
+    <li>Al hacer clic en el renglón se abre su panel: datos, importes, acciones y observaciones.</li>
+    <li>Se puede editar, entregar, adjuntar justificante, cancelar folios o marcarlos como no entregados (según permisos).</li>
+    <li>La columna Custodia dice quién tiene el expediente en papel (capítulo 10).</li>
+    <li>La tabla se puede exportar a Excel.</li>
   </ul>
-  ${figura('07-escrituras-tabla.png', 7, 'Tabla de Escrituras (nombres de otorgantes cubiertos por privacidad).')}
-  ${figura('11-estatus-escritura.jpg', 8, 'Estatus de entrega y firma de una Escritura.')}
 </section>
 
-<!-- ===================== 7. IA PODERES ===================== -->
 <section class="capitulo" id="ia-poderes">
   <div class="chapter-eyebrow">Parte 3 · Expedientes y trámites</div>
-  <h1 class="chapter-title">7. Validación de Poderes con Inteligencia Artificial</h1>
+  <h1 class="chapter-title">8. Validación de Poderes con Inteligencia Artificial</h1>
   <div class="chapter-rule"></div>
-  <p>
-    Al dar de alta una Escritura de tipo <strong>Poder</strong>, el sistema pide subir el documento
-    Word ya redactado, y antes de asignar el número lo manda a revisar a una Inteligencia Artificial.
-    La IA no redacta ni modifica nada — solo revisa lo que el abogado ya escribió y da retroalimentación.
-  </p>
+  <p>Al dar de alta una Escritura de tipo <strong>Poder</strong>, se sube el documento Word ya redactado y una Inteligencia Artificial lo revisa antes de asignar el número. No redacta ni modifica nada: solo opina sobre lo que el abogado escribió.</p>
   <h2 class="section-title">Qué entrega la revisión</h2>
   <ul>
-    <li><strong>Un porcentaje</strong> de qué tan completo y consistente se ve el documento.</li>
-    <li><strong>Un resumen</strong> en una frase del hallazgo más importante.</li>
-    <li><strong>Sugerencias concretas:</strong> datos de comparecientes incompletos, facultades mal
-      redactadas, cláusula de revocabilidad/irrevocabilidad faltante o ambigua, placeholders sin
-      llenar, inconsistencias dentro del propio texto.</li>
-    <li><strong>Comparación campo por campo</strong> contra los datos ya capturados en Generales
-      (nombre, CURP, RFC, domicilio), marcando cuáles coinciden y cuáles no.</li>
+    <li>Un porcentaje de qué tan completo y consistente se ve el documento.</li>
+    <li>Un resumen del hallazgo más importante.</li>
+    <li>Sugerencias concretas: datos incompletos, facultades mal redactadas, cláusula de revocabilidad ausente o ambigua, espacios sin llenar.</li>
+    <li>Comparación campo por campo contra los Generales capturados.</li>
   </ul>
-  <p>Además, se puede ver una vista previa del documento Word directamente en el sistema, sin necesidad de abrirlo en Office.</p>
-  ${callout('importante', `<p>La revisión es <strong>informativa, no bloquea</strong> nada: aunque el
-  porcentaje salga bajo, el abogado decide si corrige el documento o continúa de todas formas. La
-  decisión final siempre es humana.</p>`)}
-  ${figura('09-ia-resultado.png', 9, 'Resultado de la revisión de IA: porcentaje de coincidencia y botón para ver el detalle (nombres cubiertos por privacidad).')}
-  ${figura('10-ia-comparacion.jpg', 10, 'Comparación campo por campo contra los datos capturados en Generales.')}
+  ${callout('importante', `<p>La revisión es <strong>informativa y no bloquea</strong>. La decisión final siempre es del abogado.</p>`)}
 </section>
 
-<!-- ===================== 8. PLD RESUMEN ===================== -->
-<section class="capitulo" id="pld">
+<section class="capitulo" id="expedientes">
   <div class="chapter-eyebrow">Parte 3 · Expedientes y trámites</div>
-  <h1 class="chapter-title">8. Expedientes PLD (resumen)</h1>
+  <h1 class="chapter-title">9. Expedientes digitales</h1>
   <div class="chapter-rule"></div>
-  <p>
-    Módulo de cumplimiento de la Ley Federal para la Prevención e Identificación de Operaciones con
-    Recursos de Procedencia Ilícita (LFPIORPI). Cuando una Escritura genera obligación de aviso, se abre
-    un expediente que se trabaja en 7 pasos — navegables libremente, no es un asistente forzado paso a
-    paso.
-  </p>
-  ${pasos([
-    { titulo: 'Dashboard.', detalle: 'Vista ejecutiva: qué falta y qué sigue.' },
-    { titulo: 'Datos generales.', detalle: 'Comparecientes del aviso.' },
-    { titulo: 'Actividad.', detalle: 'El sistema detecta sola, por el texto del trámite, qué actividad vulnerable del Art. 17 aplica y calcula el umbral en pesos según la UMA vigente.' },
-    { titulo: 'Validaciones.', detalle: 'No es captura — es un filtro que confirma que todo lo necesario está completo.' },
-    { titulo: 'XML.', detalle: 'Genera el archivo en el formato oficial que exige el SAT.' },
-    { titulo: 'Acuse.', detalle: 'Se sube manualmente el comprobante de que ya se presentó en el portal.' },
-    { titulo: 'Historial.', detalle: 'Bitácora de solo lectura de todo lo que pasó con ese expediente.' },
-  ])}
-  ${callout('nota', `<p>Si no puedes editar o presentar un expediente que esperabas, puede ser que tu acceso a
-  PLD específicamente sea de solo consulta. Este módulo tiene además su propio manual completo de 21
-  secciones — descárgalo con el botón "Manual (PDF)" dentro del propio módulo PLD para el detalle paso
-  a paso de cada pantalla.</p>`)}
-  ${figura('12-pld-dashboard.jpg', 11, 'Dashboard de un expediente PLD.')}
-  ${figura('13-pld-pasos.jpg', 12, 'Los 7 pasos del expediente, navegables libremente.')}
+  <p>El expediente de cada cliente en digital: sus datos, sus documentos y lo que ha pasado con ellos. Se busca por nombre o número, y se puede filtrar por tipo de acto o por monto.</p>
+  ${figura('v2-expedientes.png', 9, 'Expedientes digitales.')}
+  <table class="tabla">
+    <thead><tr><th>Sección</th><th>Para qué sirve</th></tr></thead>
+    <tbody>
+      <tr><td style="width:30%"><strong>Resumen</strong></td><td>Lo que ya está y lo que falta.</td></tr>
+      <tr><td style="width:30%"><strong>Completar datos</strong></td><td>Capturar los datos que aún faltan.</td></tr>
+      <tr><td style="width:30%"><strong>Documentos</strong></td><td>Subir (archivo o foto) y consultar los documentos; los requeridos dependen del tipo de acto.</td></tr>
+      <tr><td style="width:30%"><strong>Historial de movimientos</strong></td><td>Quién subió, cambió o anuló cada cosa.</td></tr>
+    </tbody>
+  </table>
+  ${callout('nota', `<p>Un documento no se borra: se <strong>anula</strong> indicando el motivo, y queda registrado. Si el cliente no tiene datos generales, el botón «Registrar sus datos generales» lleva directo a capturarlos.</p>`)}
 </section>
 
-<!-- ===================== 9. CUSTODIA ===================== -->
 <section class="capitulo" id="custodia">
   <div class="chapter-eyebrow">Parte 3 · Expedientes y trámites</div>
-  <h1 class="chapter-title">9. Custodia de documentos</h1>
+  <h1 class="chapter-title">10. Custodia de documentos</h1>
   <div class="chapter-rule"></div>
-  <p>
-    Lleva el control de quién tiene físicamente un expediente (Escritura o Protocolito) en cada momento
-    — para nunca perder de vista un expediente que anda circulando entre recepción y los abogados.
-  </p>
+  <p>Quién tiene el expediente en papel (Escritura o Protocolito) en cada momento.</p>
+  ${figura('v2-custodia.png', 10, 'Custodia de documentos. Los nombres de clientes aparecen difuminados.')}
+  <h2 class="section-title">Del abogado a recepción</h2>
   ${pasos([
-    { titulo: 'Recepción entrega.', detalle: 'Marca en el sistema que le entregó el expediente físico a un abogado.' },
-    { titulo: 'El abogado confirma.', detalle: 'Solo el abogado destinatario, desde su propia sesión, puede confirmar que lo recibió — nadie más puede confirmar en su nombre, así no hay forma de decir "yo nunca lo recibí".' },
+    { titulo: 'Enviar a recepción.', detalle: 'El abogado avisa que lo manda.' },
+    { titulo: 'Marcar recibido.', detalle: 'Recepción confirma que lo tiene en la mano.' },
   ])}
-  <p>
-    Cada movimiento queda en una bitácora propia que nunca se edita ni se borra. Un banner de
-    pendientes, visible en la parte superior de cualquier pantalla, avisa si alguien tiene expedientes
-    todavía sin confirmar.
-  </p>
-  ${figura('14-custodia-entrega.png', 13, 'Estado de custodia de expedientes (nombres de clientes cubiertos por privacidad).')}
-  ${figura('15-custodia-banner.jpg', 14, 'Banner de pendientes de custodia.')}
+  <h2 class="section-title">De recepción al abogado</h2>
+  ${pasos([
+    { titulo: 'Entregar.', detalle: 'Recepción marca a quién se lo entregó.' },
+    { titulo: 'Confirmar.', detalle: 'Solo ese abogado, desde su sesión, confirma que lo recibió.' },
+  ])}
+  <p>«Historial completo» muestra todos los movimientos; no se editan ni se borran. Un aviso en la parte superior recuerda los pendientes de confirmar.</p>
 </section>
 
-<!-- ===================== 10. PRESUPUESTO ===================== -->
 <section class="capitulo" id="presupuestos">
   <div class="chapter-eyebrow">Parte 4 · Cobros y gestión</div>
-  <h1 class="chapter-title">10. Presupuesto</h1>
+  <h1 class="chapter-title">11. Presupuesto</h1>
   <div class="chapter-rule"></div>
-  <p>
-    Cotización de un trámite antes de que se convierta en Escritura o Protocolito formal: se capturan
-    los conceptos (ISR, traslación de dominio, IVA, impuesto predial, gastos, etc.) y el sistema arma el
-    total.
-  </p>
-  ${callout('nota', `<p>Una vez que un presupuesto queda ligado a una Escritura, se vuelve la fuente de
-  verdad del monto a cobrar: el recibo de esa escritura siempre toma el total del presupuesto más
-  reciente, nunca una cifra guardada aparte.</p>`)}
-  <p>Hay también un buscador aparte para consultar presupuestos ya existentes.</p>
-  ${figura('16-presupuesto-form.png', 15, 'Formulario de presupuesto con desglose de conceptos.')}
+  <p>Cotización de un trámite: se elige el cliente y el tipo de trámite, se capturan los valores de operación, terreno y construcción, y el sistema arma honorarios, cargos y total. Si el cliente aún no existe, «Cliente express» lo da de alta.</p>
+  ${figura('v2-presupuesto.png', 11, 'Presupuesto.')}
+  <p><strong>Consultar presupuestos</strong> abre los ya guardados; desde ahí se ven sus versiones.</p>
+  ${callout('nota', `<p>Cuando un presupuesto se liga a una Escritura, su total es la base del cobro: el recibo toma el del presupuesto más reciente.</p>`)}
 </section>
 
-<!-- ===================== 11. RECIBOS ===================== -->
 <section class="capitulo" id="recibos">
   <div class="chapter-eyebrow">Parte 4 · Cobros y gestión</div>
-  <h1 class="chapter-title">11. Recibos</h1>
+  <h1 class="chapter-title">12. Recibos</h1>
   <div class="chapter-rule"></div>
-  <p>
-    Si tú generas recibos, verás el menú de Recibos; si no, es porque esa parte la maneja Recepción o un
-    administrador — aunque el recibo sea de un trámite tuyo.
-  </p>
-  ${callout('advertencia', `<p><strong>Candado de monto mínimo:</strong> no se pueden generar recibos de $1
-  hasta menos de $100, salvo que ese trámite tenga habilitada la excepción de monto bajo. Esa excepción
-  es del abogado dueño del trámite, no de quien está generando el recibo; si la necesitas, pídesela a
-  un administrador.</p>`)}
-  <p>
-    El sistema genera un PDF descargable del recibo. Desde "Consultar recibos" se puede buscar
-    cualquier recibo ya emitido, reabrir su PDF, o cancelarlo (la cancelación también queda en la
-    bitácora).
-  </p>
-  ${figura('17-recibo-form.png', 16, 'Formulario de generación de recibo.')}
-  ${figura('18-recibo-bloqueo.jpg', 17, 'Mensaje de bloqueo por monto menor al mínimo.')}
+  <p>Si usted genera recibos verá este menú; si no, los maneja Recepción o un administrador.</p>
+  ${figura('v2-recibo.png', 12, 'Nuevo recibo, con su resumen a la derecha.')}
+  <p>Se elige el trámite, quién paga y la forma de pago (se puede capturar más de una). «Guardar y generar PDF» crea el recibo.</p>
+  <p>Cada recibo de <strong>Escritura</strong> se envía solo por WhatsApp al notario, junto con su presupuesto en un mismo PDF. Si la escritura no tiene presupuesto ligado, va solo el recibo. La bitácora anota si salió o falló.</p>
+  ${callout('advertencia', `<p><strong>Candado de monto mínimo:</strong> no se generan recibos de $1 a menos de $100, salvo que el abogado dueño del trámite tenga la excepción. La habilita un administrador.</p>`)}
+  <p><strong>Consultar Recibos</strong> permite buscar por fecha o texto, reabrir el PDF, exportar a Excel y cancelar un recibo; la cancelación queda en la bitácora.</p>
+  ${figura('v2-recibos.png', 13, 'Consultar Recibos. Los nombres aparecen difuminados.')}
 </section>
 
-<!-- ===================== 12. GESTIONES ESPECIALES ===================== -->
 <section class="capitulo" id="gestiones-especiales">
   <div class="chapter-eyebrow">Parte 4 · Cobros y gestión</div>
-  <h1 class="chapter-title">12. Gestiones especiales</h1>
+  <h1 class="chapter-title">13. Gestiones especiales</h1>
   <div class="chapter-rule"></div>
-  <p>
-    Módulo para clientes con trámites administrativos recurrentes y externos a la notaría (hoy
-    Cervecería y Controladora, con más clientes dándose de alta según se necesite).
-  </p>
-  <h2 class="section-title">Nueva entrega</h2>
-  <p>
-    Se capturan varias filas de documentos a la vez (tipo, hojas, cantidad, costo, archivo propio de
-    cada fila). Cada entrega lleva además un <strong>SOPORTE</strong>: un único documento obligatorio
-    compartido por todas las filas de esa entrega — distinto del archivo propio de cada fila.
-  </p>
+  <p>Para clientes con trámites administrativos recurrentes (hoy Cervecería y Controladora). Cada uno tiene su propio submenú; el administrador puede crear más.</p>
+  ${figura('v2-gestiones.png', 14, 'Control de Cervecería. Los nombres aparecen difuminados.')}
+  <h2 class="section-title">Registrar documentos</h2>
+  <p>Con <strong>+ Agregar trámite</strong> se capturan varias filas a la vez (tipo, hojas, cantidad, costo y archivo). Cada entrega lleva un <strong>SOPORTE</strong>: un documento obligatorio compartido por todas sus filas.</p>
   <h2 class="section-title">Armar una factura</h2>
   ${pasos([
-    { titulo: 'Seleccionar documentos.', detalle: 'Se eligen los documentos todavía no facturados (hay un botón de "elegir todos").' },
-    { titulo: 'Descargar soportes (opcional).', detalle: 'Un botón baja en un solo .zip los SOPORTES únicos de lo seleccionado, sin repetir el mismo archivo si varias filas comparten entrega.' },
-    { titulo: 'Crear la factura.', detalle: 'Con número y fecha.' },
-    { titulo: 'Completar Pedido y Entrada.', detalle: 'Suelen llegar 1-2 semanas después — se capturan libres la primera vez; cambiarlos después requiere el botón "Editar", con contraseña de administrador.' },
-    { titulo: 'Subir el Acuse SAT.', detalle: 'Comprobante de que la factura ya se subió al portal. Primera subida libre; reemplazarlo también pide contraseña de administrador.' },
+    { titulo: 'Nueva factura.', detalle: 'Se eligen los documentos aún no facturados y se captura número y fecha.' },
+    { titulo: 'Descargar soportes (opcional).', detalle: 'Baja en un .zip los soportes de lo seleccionado, sin repetir.' },
+    { titulo: 'Pedido y Entrada.', detalle: 'Se capturan cuando lleguen; cambiarlos después pide contraseña de administrador.' },
+    { titulo: 'Acuse SAT.', detalle: 'Se sube el comprobante; reemplazarlo pide contraseña de administrador.' },
   ])}
-  <p>También se puede exportar todo a Excel, con el mismo formato que el Excel manual que este módulo reemplaza.</p>
-  ${figura('19-gestiones-tabla.png', 18, 'Tabla de documentos de Cervecería/Controladora.')}
-  ${figura('20-gestiones-entrega.jpg', 19, '"Nueva entrega", con el SOPORTE compartido.')}
-  ${figura('21-gestiones-factura.jpg', 20, '"Nueva factura", con selección múltiple de documentos.')}
-  ${figura('22-gestiones-facturas-lista.jpg', 21, 'Lista de facturas, con Pedido, Entrada y Acuse SAT.')}
+  <p>Todo se puede exportar a Excel, eligiendo el rango de fechas.</p>
 </section>
 
-<!-- ===================== 13. CALENDARIO Y ANUNCIOS ===================== -->
+<section class="capitulo" id="consolidado">
+  <div class="chapter-eyebrow">Parte 5 · Cumplimiento</div>
+  <h1 class="chapter-title">14. Consolidado y alertas</h1>
+  <div class="chapter-rule"></div>
+  <p>Cada cliente con todos sus actos juntos, su grado de riesgo y lo que ha acumulado, para cumplir con la ley contra el lavado de dinero.</p>
+  ${figura('v2-consolidado.png', 15, 'Consolidado y alertas. Los nombres aparecen difuminados.')}
+  <table class="tabla">
+    <thead><tr><th>Pestaña</th><th>Qué contiene</th></tr></thead>
+    <tbody>
+      <tr><td style="width:30%"><strong>Clientes</strong></td><td>Grado de riesgo y por qué, montos acumulados y alertas de cada quien.</td></tr>
+      <tr><td style="width:30%"><strong>Alertas</strong></td><td>Lo que hay que revisar; cada una se atiende o se descarta.</td></tr>
+      <tr><td style="width:30%"><strong>Listas y búsqueda</strong></td><td>Búsqueda en las listas oficiales y su actualización.</td></tr>
+      <tr><td style="width:30%"><strong>Efectivo y metales</strong></td><td>Registro de los pagos en efectivo o metales.</td></tr>
+      <tr><td style="width:30%"><strong>Avisos de 24 horas</strong></td><td>Los avisos urgentes y su folio de presentación.</td></tr>
+    </tbody>
+  </table>
+  ${callout('importante', `<p>Una coincidencia en una lista <strong>no prueba</strong> que sea la misma persona: hay que revisarla y confirmarla o descartarla antes de continuar.</p>`)}
+</section>
+
+<section class="capitulo" id="metodologia">
+  <div class="chapter-eyebrow">Parte 5 · Cumplimiento</div>
+  <h1 class="chapter-title">15. Metodología de riesgos</h1>
+  <div class="chapter-rule"></div>
+  <p>Qué tan expuesta está la notaría y qué hace para reducirlo: riesgo <strong>inherente</strong>, <strong>mitigación</strong> y riesgo <strong>residual</strong>.</p>
+  ${figura('v2-metodologia.png', 16, 'Metodología de riesgos.')}
+  <ul>
+    <li><strong>Elementos de riesgo</strong> y <strong>Mitigantes:</strong> cada mitigante dice cómo se aplica y con qué se comprueba.</li>
+    <li>Los cambios se guardan como <strong>borrador</strong>; «Aprobar versión» la deja fija. Las aprobadas quedan en «Versiones aprobadas».</li>
+    <li>«Modelo por cliente» define cómo se califica a cada cliente.</li>
+  </ul>
+  ${callout('nota', `<p>Los valores y pesos iniciales son una propuesta: la notaría debe revisarlos, aprobarlos y describirlos en su Manual de Políticas Internas.</p>`)}
+</section>
+
 <section class="capitulo" id="calendario">
-  <div class="chapter-eyebrow">Parte 5 · Organización, administración y referencia</div>
-  <h1 class="chapter-title">13. Calendario y Anuncios</h1>
+  <div class="chapter-eyebrow">Parte 6 · Organización, administración y referencia</div>
+  <h1 class="chapter-title">16. Calendario y Anuncios</h1>
   <div class="chapter-rule"></div>
   <h2 class="section-title">Calendario</h2>
-  <p>
-    Calendario integrado con el Outlook real del despacho: los eventos que crees aquí se sincronizan
-    con Outlook, y viceversa. Tiene vistas de mes, semana y día.
-  </p>
-  ${figura('23-calendario.jpg', 22, 'Vista mensual del Calendario.')}
+  <p>Es el mismo Outlook de la notaría: lo que se crea o se borra en uno aparece en el otro. Tiene vistas de mes, semana y día, buscador y selección de calendarios.</p>
+  ${figura('v2-calendario.png', 17, 'Vista mensual. Las citas aparecen difuminadas.')}
+  <p>Al agendar se elige calendario, horario y sala (capítulo 3). Las categorías son las etiquetas de color de Outlook.</p>
   <h2 class="section-title">Anuncios</h2>
-  <p>
-    Si tienes acceso de administrador puedes redactar y enviar un anuncio a todo el personal conectado
-    al instante, en la pantalla donde estén trabajando, sin que tengan que recargar. Quedan guardados en
-    un historial, y cada usuario deja constancia de que lo vio al cerrarlo.
-  </p>
-  ${figura('24-anuncios.jpg', 23, 'Un anuncio tal como lo ve un usuario normal.')}
+  <p>Avisos para el personal. Pueden ser <strong>Normales</strong> o <strong>Urgentes</strong> (bloquean la pantalla), para todos o para ciertos roles o personas, y enviarse al momento o quedar <strong>programados</strong>. El historial conserva los enviados.</p>
+  ${figura('v2-anuncios.png', 18, 'Nuevo anuncio.')}
 </section>
 
-<!-- ===================== 14. GLOSARIO ===================== -->
+<section class="capitulo" id="admin">
+  <div class="chapter-eyebrow">Parte 6 · Organización, administración y referencia</div>
+  <h1 class="chapter-title">17. Panel de administrador y bitácora</h1>
+  <div class="chapter-rule"></div>
+  <p>Solo para administradores.</p>
+  <table class="tabla">
+    <thead><tr><th>Sección</th><th>Para qué sirve</th></tr></thead>
+    <tbody>
+      <tr><td style="width:30%"><strong>Usuarios y candados</strong></td><td>Quién usa el sistema y qué permisos especiales tiene cada persona.</td></tr>
+      <tr><td style="width:30%"><strong>Bitácora</strong></td><td>Quién hizo qué, cuándo y desde qué equipo.</td></tr>
+      <tr><td style="width:30%"><strong>Sistema</strong></td><td>Obligar a todas las computadoras a tomar la versión más reciente.</td></tr>
+    </tbody>
+  </table>
+  <h2 class="section-title">Bitácora</h2>
+  <p>Registra entradas al sistema, altas, cambios, borrados, citas y salas, custodia, documentos, recibos, avisos y los intentos de hacer algo sin permiso. Se filtra por texto, usuario, acción y fecha; al hacer clic en un renglón se ve completo. Las acciones delicadas salen en rojo.</p>
+  ${figura('v2-bitacora.png', 19, 'Bitácora. El detalle aparece difuminado.')}
+  ${callout('nota', `<p>Ver o descargar un documento, en general, no queda registrado: la bitácora anota sobre todo lo que cambia algo.</p>`)}
+</section>
+
 <section class="capitulo" id="glosario">
-  <div class="chapter-eyebrow">Parte 5 · Organización, administración y referencia</div>
-  <h1 class="chapter-title">14. Glosario</h1>
+  <div class="chapter-eyebrow">Parte 6 · Organización, administración y referencia</div>
+  <h1 class="chapter-title">18. Glosario</h1>
   <div class="chapter-rule"></div>
   <table class="tabla">
     <tbody>
-      <tr><td style="width:28%"><strong>Candado</strong></td><td>Una regla que bloquea una acción hasta que se cumple una condición — por ejemplo, el mínimo de $100 en recibos.</td></tr>
-      <tr><td><strong>Abogado Responsable</strong></td><td>El abogado dueño de un trámite — distinto de quién tiene permiso para generar su recibo.</td></tr>
-      <tr><td><strong>SOPORTE</strong></td><td>En Gestiones especiales, el documento único compartido por todas las filas de una misma entrega.</td></tr>
-      <tr><td><strong>PLD / LFPIORPI</strong></td><td>Prevención de Lavado de Dinero — Ley Federal para la Prevención e Identificación de Operaciones con Recursos de Procedencia Ilícita. Ver capítulo 8.</td></tr>
-      <tr><td><strong>UMA</strong></td><td>Unidad de Medida y Actualización — con la que se calculan los umbrales económicos de ley en el módulo PLD.</td></tr>
+      <tr><td style="width:30%"><strong>Candado</strong></td><td>Regla que bloquea una acción hasta que se cumple una condición.</td></tr>
+      <tr><td style="width:30%"><strong>Abogado responsable</strong></td><td>El dueño de un trámite, distinto de quien genera su recibo.</td></tr>
+      <tr><td style="width:30%"><strong>Sala apartada</strong></td><td>Reservada para una cita en un horario.</td></tr>
+      <tr><td style="width:30%"><strong>SOPORTE</strong></td><td>En Gestiones especiales, el documento que comparten todas las filas de una entrega.</td></tr>
+      <tr><td style="width:30%"><strong>Generales</strong></td><td>Datos personales de quienes intervienen en un trámite.</td></tr>
+      <tr><td style="width:30%"><strong>PLD / LFPIORPI</strong></td><td>Prevención de lavado de dinero, y la ley que la regula.</td></tr>
+      <tr><td style="width:30%"><strong>UMA</strong></td><td>Unidad de Medida y Actualización, con la que se calculan los montos de ley.</td></tr>
     </tbody>
   </table>
   <p class="footer-final">Manual generado automáticamente por el Sistema Notarial — Notaría Pública No. 17, Ciudad Juárez, Chihuahua.</p>

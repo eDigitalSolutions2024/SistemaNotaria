@@ -26,7 +26,7 @@ import { TIPOS_FEP_SOPORTADOS, catalogosNecesarios, ROLES_POR_TIPO_FEP, puedeEdi
 import pldTheme from './pldTheme';
 import ExpedientePLDSidebar from './ExpedientePLDSidebar';
 import ExpedientePLDHeader from './ExpedientePLDHeader';
-import ExpedientePLDStepper from './ExpedientePLDStepper';
+import ExpedientePLDStepper, { PASOS_PRESENTACION } from './ExpedientePLDStepper';
 import DiagnosticoJuridicoPanel from './DiagnosticoJuridicoPanel';
 import ContextoExpediente from './ContextoExpediente';
 import DashboardTab from './tabs/DashboardTab';
@@ -45,7 +45,7 @@ function getUserRoles(u) {
   return roles.map((r) => String(r).toLocaleUpperCase('es-MX'));
 }
 
-export default function ExpedientePLD({ escrituraId, row, onClose, tabInicial = 'dashboard' }) {
+export default function ExpedientePLD({ escrituraId, row, onClose, tabInicial = 'dashboard', sinPresentacion = false }) {
   const { user } = useAuth();
   const puedeEditar = puedeEditarPLD(getUserRoles(user));
   const puedeGenerar = puedePresentarPLD(getUserRoles(user));
@@ -176,7 +176,14 @@ export default function ExpedientePLD({ escrituraId, row, onClose, tabInicial = 
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <ExpedientePLDHeader row={row} aviso={aviso} onVolver={onClose} />
           <ContextoExpediente aviso={aviso} puedeEditar={puedeEditar} onCambio={() => setVersion((v) => v + 1)} />
-          <ExpedientePLDStepper tabActivo={tabActivo} onChange={setTabActivo} completitud={completitud} aviso={aviso} />
+          <ExpedientePLDStepper tabActivo={tabActivo} onChange={setTabActivo} completitud={completitud} aviso={aviso} sinPresentacion={sinPresentacion} />
+
+          {sinPresentacion && PASOS_PRESENTACION.includes(tabActivo) && (
+            <Alert severity="info">
+              El XML, el acuse y el historial de este aviso están en <strong>Expedientes digitales</strong>: busque al cliente y abra la pestaña <strong>Avisos PLD</strong>.
+              Si el cliente no aparece ligado, use el módulo <strong>PLD</strong>.
+            </Alert>
+          )}
 
           {tabActivo === 'dashboard' && (
             <DashboardTab aviso={aviso} row={row} completitud={completitud} onIrA={setTabActivo} />
@@ -209,7 +216,7 @@ export default function ExpedientePLD({ escrituraId, row, onClose, tabInicial = 
             <ValidacionesTab aviso={aviso} completitud={completitud} onIrA={setTabActivo} />
           )}
 
-          {tabActivo === 'xml' && (
+          {!sinPresentacion && tabActivo === 'xml' && (
             <GenerarXMLTab
               aviso={aviso}
               completitud={completitud}
@@ -219,11 +226,11 @@ export default function ExpedientePLD({ escrituraId, row, onClose, tabInicial = 
             />
           )}
 
-          {tabActivo === 'acuse' && (
+          {!sinPresentacion && tabActivo === 'acuse' && (
             <AcuseSATTab aviso={aviso} puedeGenerar={puedeGenerar} onGuardado={setAviso} />
           )}
 
-          {tabActivo === 'historial' && (
+          {!sinPresentacion && tabActivo === 'historial' && (
             <HistorialTab historialEstados={aviso.historialEstados} />
           )}
         </Box>

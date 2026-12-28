@@ -15,6 +15,8 @@ const evaluacionSchema = new mongoose.Schema(
     justificacion: { type: String, default: '' },
     factores: [{ _id: false, grupo: String, nombre: String, valor: Number, detalle: String }],
     perfil: { type: mongoose.Schema.Types.Mixed, default: {} },
+    minimos: [String], // reglas que fijaron un grado mínimo
+    operaciones: { type: Number, default: 0 }, // actos considerados (12 meses)
     motivo: { type: String, enum: ['INICIAL', 'CAMBIO', 'REEVALUACION'], required: true },
     nota: { type: String, default: '' },
     usuario: { type: String, default: 'Sistema' },

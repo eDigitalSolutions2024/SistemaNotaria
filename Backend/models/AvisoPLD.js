@@ -219,4 +219,9 @@ AvisoPLDSchema.methods.registrarTransicion = function (estadoHasta, evento, usua
   this.estado = estadoHasta;
 };
 
+// se conservan 10 años: no se borran
+for (const op of ['deleteOne', 'deleteMany', 'findOneAndDelete']) {
+  AvisoPLDSchema.pre(op, function () { throw new Error('Los avisos PLD no se pueden borrar.'); });
+}
+
 module.exports = mongoose.model('AvisoPLD', AvisoPLDSchema);

@@ -13,17 +13,29 @@
 // lote — como las entregas del Excel original, que agrupaban varios tipos
 // de documento bajo un mismo nombre/fecha.
 import React, { useEffect, useState, useCallback, useRef } from 'react';
+import WorkOutlineIcon from '@mui/icons-material/WorkOutline';
+import { Flotante } from './ui/flotantes';
 import axios from 'axios';
-import { Button, TextField, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
-import SportsBarIcon from '@mui/icons-material/SportsBar';
+import { Box, Checkbox, IconButton, Tooltip } from '@mui/material';
+import Boton from './ui/Boton';
+import Buscador from './ui/Buscador';
+import Calendario from './ui/Calendario';
+import CampoTexto from './ui/CampoTexto';
+import Encabezado from './ui/Encabezado';
+import Nota from './ui/Nota';
+import Paginacion from './ui/Paginacion';
+import Ventana from './ui/Ventana';
+import usePreferencia from './ui/usePreferencia';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import DownloadIcon from '@mui/icons-material/Download';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import EditIcon from '@mui/icons-material/Edit';
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import { useAuth } from '../auth/AuthContext';
+import { confirmar } from './ui/dialogos';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
 
@@ -217,7 +229,7 @@ export default function ControlCerveceria({ empresa }) {
   };
 
   const eliminar = async (row) => {
-    if (!window.confirm(`¿Eliminar el trámite "${row.tipoDocumento}" de ${row.cliente}? Esta acción no se puede deshacer.`)) return;
+    if (!await confirmar(`¿Eliminar el trámite "${row.tipoDocumento}" de ${row.cliente}? Esta acción no se puede deshacer.`)) return;
     try {
       await axios.delete(`${API}/cerveceria/${row._id}`);
       setRows((prev) => prev.filter((r) => r._id !== row._id));
@@ -295,6 +307,7 @@ export default function ControlCerveceria({ empresa }) {
   const [exportDesde, setExportDesde] = useState('');
   const [exportHasta, setExportHasta] = useState('');
   const [exportando, setExportando] = useState(false);
+  const [exportarAbierto, setExportarAbierto] = useState(false);
 
   const exportarExcel = async () => {
     setExportando(true);
@@ -480,7 +493,7 @@ export default function ControlCerveceria({ empresa }) {
   };
 
   const eliminarFactura = async (id) => {
-    if (!window.confirm('¿Eliminar esta factura? Los documentos que incluye quedarán sin facturar de nuevo.')) return;
+    if (!await confirmar('¿Eliminar esta factura? Los documentos que incluye quedarán sin facturar de nuevo.')) return;
     try {
       await axios.delete(`${API}/cerveceria/facturas/${id}`);
       setFacturasList((prev) => prev.filter((f) => f._id !== id));
@@ -669,757 +682,411 @@ export default function ControlCerveceria({ empresa }) {
     }
   };
 
+  const [porPagina, setPorPagina] = usePreferencia('gestion.porPagina', 10, [10, 15]);
+  const [pagina, setPagina] = useState(1);
+  useEffect(() => { setPagina(1); }, [filtroCliente, porPagina]);
+  const paginas = Math.max(1, Math.ceil(rows.length / porPagina));
+  const actual = Math.min(pagina, paginas);
+
+  // Cada entrega (mismo entregaId o, en datos viejos, mismo Entrego+Fecha) alterna el tono
+  // de fondo, para distinguirla de otra aunque compartan fecha.
+  const tonos = (() => {
+    let anterior = null;
+    let n = 0;
+    return rows.map((row) => {
+      const k = row.entregaId || `${row.cliente}|${row.fecha || ''}`;
+      if (k !== anterior) { n += 1; anterior = k; }
+      return n % 2 === 0;
+    });
+  })();
+
+  const aviso = msg && msg.type !== 'ok' ? (
+    <Nota tono={msg.type === 'error' ? 'error' : 'alerta'}>{msg.text}</Nota>
+  ) : null;
+
+  // botón para elegir archivo, con el mismo aspecto que los demás
+  const elegirArchivo = (texto, onElegir, tipo = 'suave') => (
+    <Boton tipo={tipo} component="label" startIcon={<UploadFileIcon />}>
+      {texto}
+      <input type="file" hidden onChange={(e) => onElegir(e.target.files?.[0] || null)} />
+    </Boton>
+  );
+
+  const vistaPrevia = ({ esPdfV, cargando, error, blob, esImg, img, nombre }) => (
+    <Box sx={{ height: '62vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, color: '#64748b', fontSize: 14 }}>
+      {esPdfV && cargando && <span>Cargando vista previa…</span>}
+      {esPdfV && !cargando && error && <><span style={{ color: '#b91c1c' }}>{error}</span><span>Descárgalo para abrirlo.</span></>}
+      {esPdfV && !cargando && !error && blob && <iframe src={blob} title="Vista previa" style={{ width: '100%', height: '100%', border: 'none' }} />}
+      {esImg && <img src={img} alt={nombre} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />}
+      {!esPdfV && !esImg && <><span>No hay vista previa disponible para este tipo de archivo.</span><span>Descárgalo para abrirlo.</span></>}
+    </Box>
+  );
+
   return (
-    <div style={{ padding: 24 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-        <SportsBarIcon sx={{ fontSize: 26, color: '#1e40af' }} />
-        <h2 style={{ margin: 0, fontSize: 20, color: '#1a2233' }}>Control de {empresa}</h2>
-      </div>
+    <div className="pant pant-gestion">
+      <Encabezado titulo={`Control de ${empresa}`} detalle="Documentos entregados, sus soportes y facturas." Icono={WorkOutlineIcon} />
 
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
-        <Button
-          variant="contained"
-          onClick={() => (adding ? resetAll() : startAdd())}
-        >
-          {adding ? 'Cancelar' : '+ Agregar trámite'}
-        </Button>
-        <Button
-          variant="contained"
-          color="success"
-          component="label"
-          disabled={importando}
-        >
+      <div className="gestion-barra">
+        <Buscador principal placeholder="Buscar por Entrego…" value={filtroCliente} onChange={setFiltroCliente} sx={{ flex: 1, minWidth: 220 }} />
+        <Boton tipo="primario" grande onClick={startAdd}>+ Agregar trámite</Boton>
+        <Boton tipo="exito" grande component="label" disabled={importando}>
           {importando ? 'Importando…' : 'Importar Excel'}
-          <input
-            type="file"
-            accept=".xlsx"
-            hidden
-            onChange={(e) => {
-              importarExcel(e.target.files?.[0] || null);
-              e.target.value = '';
-            }}
-          />
-        </Button>
-        {puedeFacturar && (
-          <Button variant="contained" color="secondary" startIcon={<ReceiptLongIcon />} onClick={abrirModalFactura}>
-            Nueva factura
-          </Button>
-        )}
-        <Button variant="outlined" startIcon={<FactCheckIcon />} onClick={abrirListaFacturas}>
-          Facturas
-        </Button>
-        <TextField
-          size="small"
-          placeholder="Buscar por Entrego…"
-          value={filtroCliente}
-          onChange={(e) => setFiltroCliente(e.target.value)}
-          style={{ minWidth: 240 }}
-        />
-        <Button variant="outlined" onClick={cargar}>Actualizar</Button>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto', flexWrap: 'wrap' }}>
-          <TextField label="Desde" type="date" size="small" value={exportDesde}
-            onChange={(e) => setExportDesde(e.target.value)}
-            InputLabelProps={{ shrink: true }} style={{ minWidth: 150 }} />
-          <TextField label="Hasta" type="date" size="small" value={exportHasta}
-            onChange={(e) => setExportHasta(e.target.value)}
-            InputLabelProps={{ shrink: true }} style={{ minWidth: 150 }} />
-          <Button variant="contained" color="success" onClick={exportarExcel} disabled={exportando}>
-            {exportando ? 'Exportando…' : '⬇ Exportar Excel'}
-          </Button>
-        </div>
+          <input type="file" accept=".xlsx" hidden onChange={(e) => { importarExcel(e.target.files?.[0] || null); e.target.value = ''; }} />
+        </Boton>
+        {puedeFacturar && <Boton grande startIcon={<ReceiptLongIcon />} onClick={abrirModalFactura}>Nueva factura</Boton>}
+        <Boton tipo="borde" grande startIcon={<FactCheckIcon />} onClick={abrirListaFacturas}>Facturas</Boton>
+        <Boton tipo="borde" grande startIcon={<DownloadIcon />} onClick={() => setExportarAbierto(true)}>Exportar Excel</Boton>
+        <Boton tipo="borde" grande onClick={cargar}>Actualizar</Boton>
       </div>
 
-      {msg && (
-        <div style={{
-          marginBottom: 14, padding: '9px 12px', borderRadius: 8, fontSize: 13,
-          background: msg.type === 'error' ? '#fff4f4' : msg.type === 'warn' ? '#fff7e0' : '#e8fff1',
-          border: `1px solid ${msg.type === 'error' ? '#f3c6c6' : msg.type === 'warn' ? '#f2c200' : '#62c28e'}`,
-          color: msg.type === 'error' ? '#9a2a2a' : msg.type === 'warn' ? '#8a6d00' : '#1b5e20',
-        }}>
-          {msg.text}
-        </div>
-      )}
+      <Flotante mensaje={msg?.type === 'ok' ? msg.text : ''} disparo={msg} />
+      {!adding && !editingId && !facturaModalOpen && aviso}
+
+      <div className="ui-table-wrap">
+        <table className="ui-table gestion-tabla">
+          <colgroup>
+            {[11, 11.5, 4.5, 5.5, 8, 8, 10.5, 8, 8, 11.5, 8, 5.5].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}
+          </colgroup>
+          <thead>
+            <tr>
+              {['Entrego', 'Tipo de documento', 'Hojas', 'Cantidad', 'Fecha', 'Costo', 'Facturado', 'Entregado', 'Firmado', 'Documento', 'Alta por', ''].map((h) => <th key={h}>{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {(loading || rows.length === 0) && (
+              <tr className="vacio"><td colSpan={12}>{loading ? 'Cargando…' : 'Sin trámites registrados.'}</td></tr>
+            )}
+            {!loading && rows.slice((actual - 1) * porPagina, actual * porPagina).map((row, i, lista) => {
+              const grupo = row.fecha ? fmtFecha(row.fecha) : 'Sin fecha';
+              const anterior = i > 0 ? (lista[i - 1].fecha ? fmtFecha(lista[i - 1].fecha) : 'Sin fecha') : null;
+              const par = tonos[(actual - 1) * porPagina + i];
+              return (
+                <React.Fragment key={row._id}>
+                  {grupo !== anterior && <tr className="gestion-dia"><td colSpan={12}>{grupo}</td></tr>}
+                  <tr className={par ? 'gestion-par' : ''}>
+                    <td title={row.cliente}><b>{row.cliente}</b></td>
+                    <td title={row.tipoDocumento}>{row.tipoDocumento}</td>
+                    <td>{row.hojas ?? '—'}</td>
+                    <td>{row.cantidad ?? '—'}</td>
+                    <td>{fmtFecha(row.fecha)}</td>
+                    <td>{fmtCosto(row.costo)}</td>
+                    <td>
+                      {row.facturaId?.numeroFactura ? (
+                        <>
+                          <span className="gestion-factura">Fact. {row.facturaId.numeroFactura}</span>
+                          {row.facturaId.pedido && <small>Pedido: {row.facturaId.pedido}</small>}
+                          {row.facturaId.entrada && <small>Entrada: {row.facturaId.entrada}</small>}
+                        </>
+                      ) : <span className="gestion-nada">Sin facturar</span>}
+                    </td>
+                    {ESTATUS_CAMPOS.map(({ key, label }) => (
+                      <td key={key}>
+                        <label className="gestion-marca">
+                          <Checkbox size="small" checked={!!row[key]?.hecho} onChange={() => toggleEstatus(row, key)} inputProps={{ 'aria-label': label }} />
+                          {row[key]?.hecho && <span>{new Date(row[key].fecha).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>}
+                        </label>
+                      </td>
+                    ))}
+                    <td>
+                      <div className="gestion-botones">
+                        {!row.archivoPath && !row.archivoGeneralPath && <span className="gestion-nada">Sin archivo</span>}
+                        {row.archivoPath && <Boton title="Ver documento" onClick={() => abrirPreview(row, 'propio')}>Ver</Boton>}
+                        {row.archivoGeneralPath && <Boton tipo="borde" title="Ver soporte de la entrega" onClick={() => abrirPreview(row, 'general')}>Soporte</Boton>}
+                      </div>
+                    </td>
+                    <td title={row.creadoPorNombre}>{row.creadoPorNombre || '—'}</td>
+                    <td>
+                      {esAdmin ? (
+                        <div className="gestion-botones">
+                          <Tooltip title="Editar"><IconButton size="small" onClick={() => startEdit(row)}><EditIcon sx={{ fontSize: 18, color: '#2563eb' }} /></IconButton></Tooltip>
+                          <Tooltip title={row.facturaId ? 'Ya está facturado — elimina la factura primero' : 'Eliminar'}>
+                            <span><IconButton size="small" color="error" onClick={() => eliminar(row)} disabled={!!row.facturaId}><DeleteOutlineIcon sx={{ fontSize: 18 }} /></IconButton></span>
+                          </Tooltip>
+                        </div>
+                      ) : <span className="gestion-nada">—</span>}
+                    </td>
+                  </tr>
+                </React.Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <Paginacion total={rows.length} nombre="trámites" pagina={actual} paginas={paginas} onPagina={setPagina} porPagina={porPagina} onPorPagina={setPorPagina} />
 
       {/* ── Alta en lote ── */}
-      {adding && (
-        <div style={{
-          border: '1px solid #e3e7ee', borderRadius: 14, padding: 20, marginBottom: 20,
-          background: '#fafbfd', boxShadow: '0 1px 3px rgba(16,24,40,0.04)',
-        }}>
-          <div style={{ fontWeight: 700, fontSize: 14.5, color: '#1a2233', marginBottom: 14 }}>
-            Nueva entrega
+      <Ventana
+        abierta={adding} onCerrar={resetAll} ancho="md" Icono={AddCircleOutlineIcon}
+        titulo="Nueva entrega" subtitulo={`Uno o varios documentos de ${empresa}.`}
+        acciones={<Boton tipo="primario" onClick={guardarLote} disabled={saving || !documentoGeneral}>{saving ? 'Guardando…' : 'Guardar'}</Boton>}
+      >
+        <div className="gestion-forma">
+          {aviso}
+          <div className="gestion-fila">
+            <CampoTexto label="Entrego" value={entregoNuevo} onChange={setEntregoNuevo} sx={{ flex: 1, minWidth: 220 }} />
+            <Calendario label="Fecha" value={fechaNuevo} onChange={setFechaNuevo} />
           </div>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <TextField label="Entrego" size="small" value={entregoNuevo}
-              onChange={(e) => setEntregoNuevo(e.target.value)}
-              style={{ minWidth: 220 }} />
-            <TextField label="Fecha" type="date" size="small" value={fechaNuevo}
-              onChange={(e) => setFechaNuevo(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              style={{ minWidth: 160 }} />
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#667085', letterSpacing: 0.3 }}>
-                SOPORTE <span style={{ color: '#c62828' }}>· obligatorio</span>
-              </span>
-              <label style={{
-                display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 14px',
-                borderRadius: 8, background: '#fff', border: '1px solid #d7deea', cursor: 'pointer',
-                fontSize: 13, fontWeight: 600, color: '#2b4bff', height: 23,
-              }}>
-                ⬆ {documentoGeneral ? documentoGeneral.name : 'Subir el soporte (un solo documento para toda la entrega)'}
-                <input type="file" onChange={(e) => setDocumentoGeneral(e.target.files?.[0] || null)} style={{ display: 'none' }} />
-              </label>
+          <div className="gestion-soporte">
+            <div>
+              <b>Soporte <em>· obligatorio</em></b>
+              <small>Se usa para las filas que no tengan su propio archivo.</small>
             </div>
-            {documentoGeneral && (
-              <Button size="small" color="error" onClick={() => setDocumentoGeneral(null)} style={{ alignSelf: 'flex-end' }}>
-                Quitar
-              </Button>
-            )}
+            {documentoGeneral && <span className="gestion-archivo">{documentoGeneral.name}</span>}
+            {elegirArchivo(documentoGeneral ? 'Cambiar' : 'Subir soporte', setDocumentoGeneral, documentoGeneral ? 'borde' : 'suave')}
+            {documentoGeneral && <Boton tipo="peligro" onClick={() => setDocumentoGeneral(null)}>Quitar</Boton>}
           </div>
-
-          <div style={{ fontSize: 11.5, color: '#98a1b3', marginTop: -10, marginBottom: 14 }}>
-            Si subes un soporte, se usa para cualquier fila de abajo que no tenga su propio archivo. Cada fila puede seguir teniendo el suyo si lo prefieres.
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {itemsNuevos.map((item, idx) => (
-              <div key={idx} style={{
-                border: '1px solid #e3e7ee', borderRadius: 10, padding: 14,
-                background: '#fff', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center',
-              }}>
-                <TextField label="Tipo de documento" size="small" value={item.tipoDocumento}
-                  onChange={(e) => actualizarFila(idx, { tipoDocumento: e.target.value })}
-                  placeholder="Aforo, Licencia de funcionamiento, Uso de suelo…"
-                  style={{ minWidth: 240 }} />
-                <TextField label="Hojas" type="number" size="small" value={item.hojas}
-                  onChange={(e) => actualizarFila(idx, { hojas: e.target.value })}
-                  style={{ minWidth: 90 }} />
-                <TextField label="Cantidad" type="number" size="small" value={item.cantidad}
-                  onChange={(e) => actualizarFila(idx, { cantidad: e.target.value })}
-                  style={{ minWidth: 100 }} />
-                <TextField label="Costo" type="number" size="small" value={item.costo}
-                  onChange={(e) => actualizarFila(idx, { costo: e.target.value })}
-                  style={{ minWidth: 120 }} />
-
-                <label style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 14px',
-                  borderRadius: 8, background: '#fff', border: '1px solid #d7deea', cursor: 'pointer',
-                  fontSize: 13, fontWeight: 600, color: '#2b4bff',
-                }}>
-                  ⬆ Documento
-                  <input type="file" onChange={(e) => actualizarFila(idx, { file: e.target.files?.[0] || null })} style={{ display: 'none' }} />
-                </label>
-                {item.file && <span style={{ fontSize: 12, color: '#44506b' }}>{item.file.name}</span>}
-
-                {itemsNuevos.length > 1 && (
-                  <Button size="small" color="error" onClick={() => quitarFila(idx)} style={{ minWidth: 0, padding: 4, marginLeft: 'auto' }}>
-                    <DeleteOutlineIcon sx={{ fontSize: 18 }} />
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <Button
-            variant="text"
-            startIcon={<AddCircleOutlineIcon />}
-            onClick={agregarFila}
-            style={{ marginTop: 12 }}
-          >
-            Agregar otro documento
-          </Button>
-
-          <div style={{
-            display: 'flex', justifyContent: 'flex-end', gap: 10,
-            marginTop: 18, paddingTop: 16, borderTop: '1px solid #e3e7ee',
-          }}>
-            <Button variant="outlined" onClick={resetAll}>Cancelar</Button>
-            <Button variant="contained" onClick={guardarLote} disabled={saving || !documentoGeneral}>
-              {saving ? 'Guardando…' : 'Guardar'}
-            </Button>
-          </div>
+          {itemsNuevos.map((item, idx) => (
+            <div key={idx} className="gestion-item">
+              <CampoTexto label="Tipo de documento" placeholder="Aforo, Uso de suelo…" value={item.tipoDocumento} onChange={(v) => actualizarFila(idx, { tipoDocumento: v })} sx={{ flex: 1, minWidth: 200 }} />
+              <CampoTexto label="Hojas" type="number" value={item.hojas} onChange={(v) => actualizarFila(idx, { hojas: v })} sx={{ width: 90 }} />
+              <CampoTexto label="Cantidad" type="number" value={item.cantidad} onChange={(v) => actualizarFila(idx, { cantidad: v })} sx={{ width: 95 }} />
+              <CampoTexto label="Costo" type="number" value={item.costo} onChange={(v) => actualizarFila(idx, { costo: v })} sx={{ width: 115 }} />
+              {elegirArchivo(item.file ? 'Cambiar' : 'Documento', (f) => actualizarFila(idx, { file: f }), 'borde')}
+              {itemsNuevos.length > 1 && (
+                <IconButton size="small" color="error" aria-label="Quitar fila" onClick={() => quitarFila(idx)}><DeleteOutlineIcon sx={{ fontSize: 18 }} /></IconButton>
+              )}
+              {item.file && <span className="gestion-archivo ancho">{item.file.name}</span>}
+            </div>
+          ))}
+          <div><Boton startIcon={<AddCircleOutlineIcon />} onClick={agregarFila}>Agregar otro documento</Boton></div>
         </div>
-      )}
+      </Ventana>
 
       {/* ── Edición de un trámite ── */}
-      {editingId && (
-        <div style={{
-          border: '1px solid #e3e7ee', borderRadius: 14, padding: 20, marginBottom: 20,
-          background: '#fafbfd', boxShadow: '0 1px 3px rgba(16,24,40,0.04)',
-        }}>
-          <div style={{ fontWeight: 700, fontSize: 14.5, color: '#1a2233', marginBottom: 14 }}>
-            Editar trámite
+      <Ventana
+        abierta={!!editingId} onCerrar={resetAll} Icono={EditIcon} titulo="Editar trámite"
+        acciones={<Boton tipo="primario" onClick={guardarEdicion} disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</Boton>}
+      >
+        <div className="gestion-forma">
+          {aviso}
+          <div className="gestion-dos">
+            <CampoTexto label="Entrego" value={form.cliente} onChange={(v) => setForm((f) => ({ ...f, cliente: v }))} />
+            <CampoTexto label="Tipo de documento" value={form.tipoDocumento} onChange={(v) => setForm((f) => ({ ...f, tipoDocumento: v }))} />
+            <CampoTexto label="Hojas" type="number" value={form.hojas} onChange={(v) => setForm((f) => ({ ...f, hojas: v }))} />
+            <CampoTexto label="Cantidad" type="number" value={form.cantidad} onChange={(v) => setForm((f) => ({ ...f, cantidad: v }))} />
+            <Calendario label="Fecha" value={form.fecha} onChange={(v) => setForm((f) => ({ ...f, fecha: v }))} sx={{ width: '100%' }} />
+            <CampoTexto label="Costo" type="number" value={form.costo} onChange={(v) => setForm((f) => ({ ...f, costo: v }))} />
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-            <TextField label="Entrego" size="small" value={form.cliente}
-              onChange={(e) => setForm((f) => ({ ...f, cliente: e.target.value }))}
-              style={{ minWidth: 200 }} />
-            <TextField label="Tipo de documento" size="small" value={form.tipoDocumento}
-              onChange={(e) => setForm((f) => ({ ...f, tipoDocumento: e.target.value }))}
-              placeholder="Aforo, Licencia de funcionamiento, Uso de suelo…"
-              style={{ minWidth: 260 }} />
-            <TextField label="Hojas" type="number" size="small" value={form.hojas}
-              onChange={(e) => setForm((f) => ({ ...f, hojas: e.target.value }))}
-              style={{ minWidth: 100 }} />
-            <TextField label="Cantidad" type="number" size="small" value={form.cantidad}
-              onChange={(e) => setForm((f) => ({ ...f, cantidad: e.target.value }))}
-              style={{ minWidth: 100 }} />
-            <TextField label="Fecha" type="date" size="small" value={form.fecha}
-              onChange={(e) => setForm((f) => ({ ...f, fecha: e.target.value }))}
-              InputLabelProps={{ shrink: true }}
-              style={{ minWidth: 160 }} />
-            <TextField label="Costo" type="number" size="small" value={form.costo}
-              onChange={(e) => setForm((f) => ({ ...f, costo: e.target.value }))}
-              style={{ minWidth: 130 }} />
-          </div>
-
-          <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <label style={{
-              display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 14px',
-              borderRadius: 8, background: '#fff', border: '1px solid #d7deea', cursor: 'pointer',
-              fontSize: 13, fontWeight: 600, color: '#2b4bff',
-            }}>
-              ⬆ Elegir documento
-              <input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} style={{ display: 'none' }} />
-            </label>
-            {file && <span style={{ fontSize: 13, color: '#44506b' }}>{file.name}</span>}
-            {!file && rows.find(r => r._id === editingId)?.archivoNombre && (
-              <span style={{ fontSize: 12, color: '#98a1b3' }}>
-                Ya tiene adjunto: {rows.find(r => r._id === editingId).archivoNombre} (sube uno nuevo para reemplazarlo)
-              </span>
-            )}
-          </div>
-
-          <div style={{
-            display: 'flex', justifyContent: 'flex-end', gap: 10,
-            marginTop: 18, paddingTop: 16, borderTop: '1px solid #e3e7ee',
-          }}>
-            <Button variant="outlined" onClick={resetAll}>Cancelar</Button>
-            <Button variant="contained" onClick={guardarEdicion} disabled={saving}>
-              {saving ? 'Guardando…' : 'Guardar'}
-            </Button>
+          <div className="gestion-soporte">
+            <div>
+              <b>Documento</b>
+              <small>
+                {file ? file.name : rows.find((r) => r._id === editingId)?.archivoNombre
+                  ? `Adjunto: ${rows.find((r) => r._id === editingId).archivoNombre} (sube otro para reemplazarlo)`
+                  : 'Sin archivo adjunto.'}
+              </small>
+            </div>
+            {elegirArchivo('Elegir documento', setFile)}
           </div>
         </div>
-      )}
+      </Ventana>
 
-      <div style={{ border: '1px solid #e3e7ee', borderRadius: 14, overflow: 'hidden', background: '#fff' }}>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ background: '#f8fafc', textAlign: 'left' }}>
-                {['Entrego', 'Tipo de documento', 'Hojas', 'Cantidad', 'Fecha', 'Costo', 'Facturado', 'Entregado', 'Firmado', 'Documento', 'Dado de alta por', ''].map((h) => (
-                  <th key={h} style={{ padding: '10px 12px', fontWeight: 700, color: '#475569', borderBottom: '1px solid #e3e7ee', whiteSpace: 'nowrap' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {loading && (
-                <tr><td colSpan={12} style={{ padding: 20, textAlign: 'center', color: '#98a1b3' }}>Cargando…</td></tr>
-              )}
-              {!loading && rows.length === 0 && (
-                <tr><td colSpan={12} style={{ padding: 20, textAlign: 'center', color: '#98a1b3' }}>Sin trámites registrados.</td></tr>
-              )}
-              {!loading && rows.length > 0 && (() => {
-                let grupoAnterior = null;
-                // Agrupa filas capturadas juntas (misma entregaId, o para
-                // datos viejos sin esa marca, mismo Entrego+Fecha) y alterna
-                // un tono de fondo entre entregas consecutivas — así se
-                // distingue una entrega de otra aunque compartan fecha.
-                let entregaAnterior = null;
-                let tintIndex = 0;
-                return rows.map((row) => {
-                  const grupo = row.fecha ? fmtFecha(row.fecha) : 'Sin fecha';
-                  const esGrupoNuevo = grupo !== grupoAnterior;
-                  grupoAnterior = grupo;
-
-                  const entregaKey = row.entregaId || `${row.cliente}|${row.fecha || ''}`;
-                  if (entregaKey !== entregaAnterior) {
-                    tintIndex += 1;
-                    entregaAnterior = entregaKey;
-                  }
-                  const rowBg = tintIndex % 2 === 0 ? '#eef2fb' : '#ffffff';
-
-                  return (
-                    <React.Fragment key={row._id}>
-                      {esGrupoNuevo && (
-                        <tr>
-                          <td colSpan={12} style={{
-                            padding: '7px 12px', background: '#dbeafe', fontWeight: 700,
-                            color: '#1e3a8a', fontSize: 12.5,
-                            borderTop: '2px solid #93c5fd', borderBottom: '1px solid #93c5fd',
-                          }}>
-                            📅 {grupo}
-                          </td>
-                        </tr>
-                      )}
-                <tr style={{ borderBottom: '1px solid #f1f5f9', background: rowBg }}>
-                  <td style={{ padding: '9px 12px', fontWeight: 600, color: '#1a2233' }}>{row.cliente}</td>
-                  <td style={{ padding: '9px 12px' }}>{row.tipoDocumento}</td>
-                  <td style={{ padding: '9px 12px' }}>{row.hojas ?? '—'}</td>
-                  <td style={{ padding: '9px 12px' }}>{row.cantidad ?? '—'}</td>
-                  <td style={{ padding: '9px 12px', whiteSpace: 'nowrap' }}>{fmtFecha(row.fecha)}</td>
-                  <td style={{ padding: '9px 12px', whiteSpace: 'nowrap' }}>{fmtCosto(row.costo)}</td>
-                  <td style={{ padding: '9px 12px', whiteSpace: 'nowrap' }}>
-                    {row.facturaId?.numeroFactura ? (
-                      <div>
-                        <span style={{
-                          fontSize: 11.5, fontWeight: 700, color: '#1a7f37',
-                          background: '#e9f9ee', border: '1px solid #bfe6c9',
-                          borderRadius: 6, padding: '3px 8px',
-                        }}>
-                          Fact. {row.facturaId.numeroFactura}
-                        </span>
-                        {(row.facturaId.pedido || row.facturaId.entrada) && (
-                          <div style={{ fontSize: 11, color: '#667085', marginTop: 3 }}>
-                            {row.facturaId.pedido ? `Pedido: ${row.facturaId.pedido}` : ''}
-                            {row.facturaId.pedido && row.facturaId.entrada ? ' · ' : ''}
-                            {row.facturaId.entrada ? `Entrada: ${row.facturaId.entrada}` : ''}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <span style={{ color: '#c2c8d4', fontSize: 12 }}>Sin facturar</span>
-                    )}
-                  </td>
-                  {ESTATUS_CAMPOS.map(({ key }) => (
-                    <td key={key} style={{ padding: '9px 12px' }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                        <input
-                          type="checkbox"
-                          checked={!!row[key]?.hecho}
-                          onChange={() => toggleEstatus(row, key)}
-                        />
-                        {row[key]?.hecho && (
-                          <span style={{ fontSize: 11, color: '#1a7f37' }}>{fmtFecha(row[key].fecha)}</span>
-                        )}
-                      </label>
-                    </td>
-                  ))}
-                  <td style={{ padding: '9px 12px', whiteSpace: 'nowrap' }}>
-                    {!row.archivoPath && !row.archivoGeneralPath && (
-                      <span style={{ color: '#c2c8d4', fontSize: 12 }}>Sin archivo</span>
-                    )}
-                    {row.archivoPath && (
-                      <Button size="small" variant="outlined" startIcon={<VisibilityIcon />} onClick={() => abrirPreview(row, 'propio')} style={{ marginRight: 6 }}>
-                        Ver
-                      </Button>
-                    )}
-                    {row.archivoGeneralPath && (
-                      <Button size="small" variant="outlined" color="secondary" startIcon={<VisibilityIcon />} onClick={() => abrirPreview(row, 'general')}>
-                        Ver soporte
-                      </Button>
-                    )}
-                  </td>
-                  <td style={{ padding: '9px 12px', whiteSpace: 'nowrap', color: '#667085' }}>
-                    {row.creadoPorNombre || '—'}
-                  </td>
-                  <td style={{ padding: '9px 12px', whiteSpace: 'nowrap' }}>
-                    {esAdmin ? (
-                      <>
-                        <Button size="small" onClick={() => startEdit(row)} style={{ minWidth: 0, padding: 4 }}>
-                          <EditIcon sx={{ fontSize: 18 }} />
-                        </Button>
-                        <Button
-                          size="small" color="error" onClick={() => eliminar(row)}
-                          disabled={!!row.facturaId}
-                          title={row.facturaId ? 'Ya está facturado — elimina la factura primero' : ''}
-                          style={{ minWidth: 0, padding: 4 }}
-                        >
-                          <DeleteOutlineIcon sx={{ fontSize: 18 }} />
-                        </Button>
-                      </>
-                    ) : (
-                      <span style={{ color: '#c2c8d4', fontSize: 12 }}>—</span>
-                    )}
-                  </td>
-                </tr>
-                    </React.Fragment>
-                  );
-                });
-              })()}
-            </tbody>
-          </table>
+      {/* ── Exportar ── */}
+      <Ventana
+        abierta={exportarAbierto} onCerrar={() => setExportarAbierto(false)} ancho="xs" Icono={DownloadIcon} tono="verde"
+        titulo={`Exportar ${empresa}`} subtitulo="Deje las fechas vacías para exportar todo."
+        acciones={<Boton tipo="primario" onClick={exportarExcel} disabled={exportando}>{exportando ? 'Exportando…' : 'Exportar Excel'}</Boton>}
+      >
+        <div className="gestion-dos">
+          <Calendario label="Desde" value={exportDesde} onChange={setExportDesde} sx={{ width: '100%' }} />
+          <Calendario label="Hasta" value={exportHasta} onChange={setExportHasta} sx={{ width: '100%' }} />
         </div>
-      </div>
+      </Ventana>
 
-      <Dialog open={!!previewRow} onClose={() => setPreviewRow(null)} maxWidth="md" fullWidth
-        PaperProps={{ style: { height: '85vh' } }}>
-        <DialogTitle>{previewNombre || 'Documento'}{previewTipo === 'general' ? ' (soporte)' : ''}</DialogTitle>
-        <DialogContent dividers style={{ display: 'flex', padding: 0 }}>
-          {esPdf && previewLoading && (
-            <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#667085', fontSize: 14 }}>
-              Cargando vista previa…
-            </div>
-          )}
-          {esPdf && !previewLoading && previewError && (
-            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: '#9a2a2a', fontSize: 14 }}>
-              <span>{previewError}</span>
-              <span>Descárgalo para abrirlo.</span>
-            </div>
-          )}
-          {esPdf && !previewLoading && !previewError && previewBlobUrl && (
-            <iframe src={previewBlobUrl} title="Vista previa" style={{ width: '100%', height: '100%', border: 'none' }} />
-          )}
-          {esImagen && (
-            <div style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
-              <img src={previewImgUrl} alt={previewNombre} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
-            </div>
-          )}
-          {!esPdf && !esImagen && (
-            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: '#667085', fontSize: 14 }}>
-              <span>No hay vista previa disponible para este tipo de archivo.</span>
-              <span>Descárgalo para abrirlo.</span>
-            </div>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setPreviewRow(null)}>Cerrar</Button>
-          <Button variant="contained" startIcon={<DownloadIcon />} onClick={() => descargar(previewRow, previewTipo)}>
-            Descargar
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* ── Vista previa del acuse SAT ── */}
-      <Dialog open={!!previewAcuseFactura} onClose={() => setPreviewAcuseFactura(null)} maxWidth="md" fullWidth
-        PaperProps={{ style: { height: '85vh' } }}>
-        <DialogTitle>Acuse SAT — Factura {previewAcuseFactura?.numeroFactura}</DialogTitle>
-        <DialogContent dividers style={{ display: 'flex', padding: 0 }}>
-          {acuseEsPdf && previewAcuseLoading && (
-            <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#667085', fontSize: 14 }}>
-              Cargando vista previa…
-            </div>
-          )}
-          {acuseEsPdf && !previewAcuseLoading && previewAcuseError && (
-            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: '#9a2a2a', fontSize: 14 }}>
-              <span>{previewAcuseError}</span>
-              <span>Descárgalo para abrirlo.</span>
-            </div>
-          )}
-          {acuseEsPdf && !previewAcuseLoading && !previewAcuseError && previewAcuseBlobUrl && (
-            <iframe src={previewAcuseBlobUrl} title="Vista previa del acuse" style={{ width: '100%', height: '100%', border: 'none' }} />
-          )}
-          {acuseEsImagen && (
-            <div style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
-              <img src={previewAcuseImgUrl} alt="Acuse SAT" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
-            </div>
-          )}
-          {!acuseEsPdf && !acuseEsImagen && (
-            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: '#667085', fontSize: 14 }}>
-              <span>No hay vista previa disponible para este tipo de archivo.</span>
-              <span>Descárgalo para abrirlo.</span>
-            </div>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setPreviewAcuseFactura(null)}>Cerrar</Button>
-          <Button variant="contained" startIcon={<DownloadIcon />} onClick={() => descargarAcuse(previewAcuseFactura._id)}>
-            Descargar
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {/* ── Vista previa de documento ── */}
+      <Ventana
+        abierta={!!previewRow} onCerrar={() => setPreviewRow(null)} ancho="md" Icono={VisibilityIcon}
+        titulo={previewNombre || 'Documento'} subtitulo={previewTipo === 'general' ? 'Soporte de la entrega' : undefined}
+        acciones={<Boton tipo="primario" startIcon={<DownloadIcon />} onClick={() => descargar(previewRow, previewTipo)}>Descargar</Boton>}
+      >
+        {vistaPrevia({ esPdfV: esPdf, cargando: previewLoading, error: previewError, blob: previewBlobUrl, esImg: esImagen, img: previewImgUrl, nombre: previewNombre })}
+      </Ventana>
 
       {/* ── Nueva factura ── */}
-      <Dialog open={facturaModalOpen} onClose={() => setFacturaModalOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle>Nueva factura — {empresa}</DialogTitle>
-        <DialogContent dividers>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
-            <TextField label="Desde" type="date" size="small" value={facturaDesde}
-              onChange={(e) => setFacturaDesde(e.target.value)}
-              InputLabelProps={{ shrink: true }} style={{ minWidth: 150 }} />
-            <TextField label="Hasta" type="date" size="small" value={facturaHasta}
-              onChange={(e) => setFacturaHasta(e.target.value)}
-              InputLabelProps={{ shrink: true }} style={{ minWidth: 150 }} />
-            <Button variant="outlined" onClick={buscarCandidatosFactura} disabled={facturaBuscando}>
-              {facturaBuscando ? 'Buscando…' : 'Buscar documentos'}
-            </Button>
+      <Ventana
+        abierta={facturaModalOpen} onCerrar={() => setFacturaModalOpen(false)} ancho="md" Icono={ReceiptLongIcon}
+        titulo={`Nueva factura — ${empresa}`} subtitulo="Solo se muestran documentos que todavía no están en otra factura."
+        acciones={<Boton tipo="primario" onClick={crearFactura} disabled={facturaGuardando}>{facturaGuardando ? 'Creando…' : 'Crear factura'}</Boton>}
+      >
+        <div className="gestion-forma">
+          {aviso}
+          <div className="gestion-fila">
+            <Calendario label="Desde" value={facturaDesde} onChange={setFacturaDesde} />
+            <Calendario label="Hasta" value={facturaHasta} onChange={setFacturaHasta} />
+            <Boton grande onClick={buscarCandidatosFactura} disabled={facturaBuscando}>{facturaBuscando ? 'Buscando…' : 'Buscar documentos'}</Boton>
           </div>
-
-          <div style={{ fontSize: 12, color: '#98a1b3', marginBottom: 8 }}>
-            Solo se muestran documentos que todavía no están en otra factura.
-          </div>
-
-          <div style={{ border: '1px solid #e3e7ee', borderRadius: 10, maxHeight: 280, overflowY: 'auto' }}>
+          <div className="gestion-caja">
             {facturaCandidatos.length === 0 ? (
-              <div style={{ padding: 20, textAlign: 'center', color: '#98a1b3', fontSize: 13 }}>
-                {facturaBuscando ? 'Buscando…' : 'Sin resultados — ajusta el rango y busca.'}
-              </div>
+              <div className="gestion-hueco">{facturaBuscando ? 'Buscando…' : 'Sin resultados — ajusta el rango y busca.'}</div>
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <table className="ui-table gestion-mini">
+                <colgroup><col style={{ width: 48 }} /><col style={{ width: '28%' }} /><col /><col style={{ width: 110 }} /><col style={{ width: 120 }} /></colgroup>
                 <thead>
-                  <tr style={{ borderBottom: '1px solid #e3e7ee', background: '#f8fafc' }}>
-                    <td style={{ padding: '8px 10px', width: 30 }}>
-                      <input
-                        type="checkbox"
-                        checked={facturaCandidatos.length > 0 && facturaSeleccionados.length === facturaCandidatos.length}
-                        onChange={() =>
-                          setFacturaSeleccionados((prev) =>
-                            prev.length === facturaCandidatos.length ? [] : facturaCandidatos.map((c) => c._id)
-                          )
-                        }
+                  <tr>
+                    <th>
+                      <Checkbox
+                        size="small" inputProps={{ 'aria-label': 'Seleccionar todos' }}
+                        checked={facturaSeleccionados.length === facturaCandidatos.length}
+                        onChange={() => setFacturaSeleccionados((prev) => (prev.length === facturaCandidatos.length ? [] : facturaCandidatos.map((c) => c._id)))}
                       />
-                    </td>
-                    <td colSpan={4} style={{ padding: '8px 10px', fontWeight: 700, color: '#475569' }}>
-                      Seleccionar todos ({facturaCandidatos.length})
-                    </td>
+                    </th>
+                    <th colSpan={4}>Seleccionar todos ({facturaCandidatos.length})</th>
                   </tr>
                 </thead>
                 <tbody>
                   {facturaCandidatos.map((c) => (
-                    <tr key={c._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '8px 10px', width: 30 }}>
-                        <input
-                          type="checkbox"
-                          checked={facturaSeleccionados.includes(c._id)}
-                          onChange={() => toggleCandidatoFactura(c._id)}
-                        />
-                      </td>
-                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>{c.cliente}</td>
-                      <td style={{ padding: '8px 10px' }}>{c.tipoDocumento}</td>
-                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{fmtFecha(c.fecha)}</td>
-                      <td style={{ padding: '8px 10px', whiteSpace: 'nowrap', textAlign: 'right' }}>{fmtCosto(c.costo)}</td>
+                    <tr key={c._id}>
+                      <td><Checkbox size="small" checked={facturaSeleccionados.includes(c._id)} onChange={() => toggleCandidatoFactura(c._id)} /></td>
+                      <td title={c.cliente}><b>{c.cliente}</b></td>
+                      <td title={c.tipoDocumento}>{c.tipoDocumento}</td>
+                      <td>{fmtFecha(c.fecha)}</td>
+                      <td>{fmtCosto(c.costo)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
           </div>
-
-          <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#1a2233' }}>
-              {facturaSeleccionados.length} seleccionado(s) — total: {fmtCosto(totalSeleccionadosFactura)}
-            </span>
+          <div className="gestion-fila">
+            <b style={{ fontSize: 13 }}>{facturaSeleccionados.length} seleccionado(s) — total: {fmtCosto(totalSeleccionadosFactura)}</b>
             {facturaSeleccionados.length > 0 && (
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<DownloadIcon />}
-                disabled={descargandoSoportes}
-                onClick={descargarSoportesSeleccionados}
-              >
+              <Boton startIcon={<DownloadIcon />} disabled={descargandoSoportes} onClick={descargarSoportesSeleccionados}>
                 {descargandoSoportes ? 'Descargando…' : 'Descargar soportes seleccionados'}
-              </Button>
+              </Boton>
             )}
           </div>
-
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 18 }}>
-            <TextField label="Número de factura" size="small" value={facturaNumero}
-              onChange={(e) => setFacturaNumero(e.target.value)}
-              style={{ minWidth: 220 }} />
-            <TextField label="Fecha de factura" type="date" size="small" value={facturaFechaInput}
-              onChange={(e) => setFacturaFechaInput(e.target.value)}
-              InputLabelProps={{ shrink: true }} style={{ minWidth: 160 }} />
+          <div className="gestion-dos">
+            <CampoTexto label="Número de factura" value={facturaNumero} onChange={setFacturaNumero} />
+            <Calendario label="Fecha de factura" value={facturaFechaInput} onChange={setFacturaFechaInput} sx={{ width: '100%' }} />
           </div>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setFacturaModalOpen(false)}>Cancelar</Button>
-          <Button variant="contained" onClick={crearFactura} disabled={facturaGuardando}>
-            {facturaGuardando ? 'Creando…' : 'Crear factura'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        </div>
+      </Ventana>
 
       {/* ── Lista de facturas ── */}
-      <input
-        type="file"
-        ref={acuseInputRef}
-        style={{ display: 'none' }}
-        onChange={onAcuseSeleccionado}
-        accept=".pdf,.jpg,.jpeg,.png,.xml"
-      />
-      <Dialog open={facturasListOpen} onClose={() => setFacturasListOpen(false)} maxWidth="lg" fullWidth>
-        <DialogTitle>
-          {facturaDetalle ? `Factura ${facturaDetalle.numeroFactura}` : `Facturas — ${empresa}`}
-        </DialogTitle>
-        <DialogContent dividers>
-          {!facturaDetalle && (
-            <>
-              {facturasLoading && (
-                <div style={{ padding: 20, textAlign: 'center', color: '#98a1b3' }}>Cargando…</div>
-              )}
-              {!facturasLoading && facturasList.length === 0 && (
-                <div style={{ padding: 20, textAlign: 'center', color: '#98a1b3' }}>Todavía no hay facturas creadas.</div>
-              )}
-              {!facturasLoading && facturasList.length > 0 && (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                  <thead>
-                    <tr style={{ background: '#f8fafc', textAlign: 'left' }}>
-                      {['Número', 'Fecha', 'Documentos', 'Total', 'Pedido', 'Entrada', 'Acuse SAT', ''].map((h) => (
-                        <th key={h} style={{ padding: '8px 10px', fontWeight: 700, color: '#475569', borderBottom: '1px solid #e3e7ee' }}>{h}</th>
+      <input type="file" ref={acuseInputRef} style={{ display: 'none' }} onChange={onAcuseSeleccionado} accept=".pdf,.jpg,.jpeg,.png,.xml" />
+      <Ventana
+        abierta={facturasListOpen} onCerrar={() => setFacturasListOpen(false)} ancho="lg" Icono={FactCheckIcon}
+        titulo={facturaDetalle ? `Factura ${facturaDetalle.numeroFactura}` : `Facturas — ${empresa}`}
+        acciones={facturaDetalle ? <Boton tipo="borde" onClick={() => setFacturaDetalle(null)}>← Volver a la lista</Boton> : null}
+      >
+        {!facturaDetalle && (
+          <div className="gestion-caja alta">
+            {(facturasLoading || facturasList.length === 0) ? (
+              <div className="gestion-hueco">{facturasLoading ? 'Cargando…' : 'Todavía no hay facturas creadas.'}</div>
+            ) : (
+              <table className="ui-table gestion-mini">
+                <colgroup>{[10, 10, 11, 11, 12, 12, 12, 22].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+                <thead><tr>{['Número', 'Fecha', 'Documentos', 'Total', 'Pedido', 'Entrada', 'Acuse SAT', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {facturasList.map((f) => (
+                    <tr key={f._id}>
+                      <td><b>{f.numeroFactura}</b></td>
+                      <td>{fmtFecha(f.fecha) || '—'}</td>
+                      <td>{f.cantidadDocumentos}</td>
+                      <td>{fmtCosto(f.total)}</td>
+                      {['pedido', 'entrada'].map((campo) => (
+                        <td key={campo}>
+                          {f[campo] ? f[campo] : puedeFacturar ? (
+                            <div className="gestion-botones">
+                              <input
+                                className="gestion-captura" value={draftPrimeraCaptura(f)[campo]} placeholder="—" aria-label={campo}
+                                onChange={(e) => editarPrimeraCaptura(f, campo, e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') guardarPrimeraCaptura(f, campo); }}
+                              />
+                              {draftPrimeraCaptura(f)[campo] && (
+                                <Boton disabled={guardandoCapturaId === f._id} onClick={() => guardarPrimeraCaptura(f, campo)}>{guardandoCapturaId === f._id ? '…' : 'Guardar'}</Boton>
+                              )}
+                            </div>
+                          ) : '—'}
+                        </td>
                       ))}
+                      <td>
+                        {f.acuseNombre ? (
+                          <Boton onClick={() => abrirPreviewAcuse(f)}>Ver acuse</Boton>
+                        ) : puedeFacturar ? (
+                          <Boton tipo="borde" disabled={subiendoAcuseId === f._id} onClick={() => pedirAcuse(f)}>{subiendoAcuseId === f._id ? 'Subiendo…' : 'Subir acuse'}</Boton>
+                        ) : <span className="gestion-nada">Sin acuse</span>}
+                      </td>
+                      <td>
+                        <div className="gestion-botones">
+                          <Boton onClick={() => verDetalleFactura(f._id)}>Ver</Boton>
+                          {esAdmin && <Boton tipo="borde" onClick={() => abrirEditarFactura(f)}>Editar</Boton>}
+                          {esAdmin && <Boton tipo="peligro" onClick={() => eliminarFactura(f._id)}>Eliminar</Boton>}
+                        </div>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {facturasList.map((f) => (
-                      <tr key={f._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                        <td style={{ padding: '8px 10px', fontWeight: 700 }}>{f.numeroFactura}</td>
-                        <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{fmtFecha(f.fecha)}</td>
-                        <td style={{ padding: '8px 10px' }}>{f.cantidadDocumentos}</td>
-                        <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{fmtCosto(f.total)}</td>
-                        {['pedido', 'entrada'].map((campo) => (
-                          <td key={campo} style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
-                            {f[campo] ? (
-                              f[campo]
-                            ) : puedeFacturar ? (
-                              <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                                <input
-                                  style={{ width: 80, padding: '4px 6px', fontSize: 12.5, border: '1px solid #dde2ea', borderRadius: 6 }}
-                                  value={draftPrimeraCaptura(f)[campo]}
-                                  placeholder="—"
-                                  onChange={(e) => editarPrimeraCaptura(f, campo, e.target.value)}
-                                  onKeyDown={(e) => { if (e.key === 'Enter') guardarPrimeraCaptura(f, campo); }}
-                                />
-                                {draftPrimeraCaptura(f)[campo] && (
-                                  <Button
-                                    size="small"
-                                    disabled={guardandoCapturaId === f._id}
-                                    onClick={() => guardarPrimeraCaptura(f, campo)}
-                                  >
-                                    {guardandoCapturaId === f._id ? '…' : 'Guardar'}
-                                  </Button>
-                                )}
-                              </div>
-                            ) : '—'}
-                          </td>
-                        ))}
-                        <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
-                          {f.acuseNombre ? (
-                            <Button size="small" onClick={() => abrirPreviewAcuse(f)}>Ver acuse</Button>
-                          ) : puedeFacturar ? (
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              disabled={subiendoAcuseId === f._id}
-                              onClick={() => pedirAcuse(f)}
-                            >
-                              {subiendoAcuseId === f._id ? 'Subiendo…' : 'Subir acuse'}
-                            </Button>
-                          ) : (
-                            <span style={{ color: '#98a1b3' }}>Sin acuse</span>
-                          )}
-                        </td>
-                        <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
-                          {esAdmin && (
-                            <Button size="small" onClick={() => abrirEditarFactura(f)} style={{ marginRight: 6 }}>
-                              Editar
-                            </Button>
-                          )}
-                          <Button size="small" onClick={() => verDetalleFactura(f._id)}>Ver</Button>
-                          {esAdmin && (
-                            <Button size="small" color="error" onClick={() => eliminarFactura(f._id)}>Eliminar</Button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </>
-          )}
-
-          {facturaDetalle && (
-            <>
-              <Button size="small" onClick={() => setFacturaDetalle(null)} style={{ marginBottom: 12 }}>
-                ← Volver a la lista
-              </Button>
-              {facturaDetalleLoading ? (
-                <div style={{ padding: 20, textAlign: 'center', color: '#98a1b3' }}>Cargando…</div>
-              ) : (
-                <>
-                  <div style={{ fontSize: 13, color: '#44506b', marginBottom: 14 }}>
-                    Fecha: {fmtFecha(facturaDetalle.fecha) || '—'} · Total: {fmtCosto(facturaDetalle.total)}
-                    {facturaDetalle.pedido ? ` · Pedido: ${facturaDetalle.pedido}` : ''}
-                    {facturaDetalle.entrada ? ` · Entrada: ${facturaDetalle.entrada}` : ''}
-                    {facturaDetalle.acuseNombre ? (
-                      <> · Acuse: <Button size="small" onClick={() => abrirPreviewAcuse(facturaDetalle)}>Ver acuse</Button></>
-                    ) : ' · Sin acuse'}
-                  </div>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                    <thead>
-                      <tr style={{ background: '#f8fafc', textAlign: 'left' }}>
-                        {['Entrego', 'Tipo de documento', 'Fecha', 'Costo'].map((h) => (
-                          <th key={h} style={{ padding: '8px 10px', fontWeight: 700, color: '#475569', borderBottom: '1px solid #e3e7ee' }}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(facturaDetalle.tramites || []).map((t) => (
-                        <tr key={t._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                          <td style={{ padding: '8px 10px', fontWeight: 600 }}>{t.cliente}</td>
-                          <td style={{ padding: '8px 10px' }}>{t.tipoDocumento}</td>
-                          <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{fmtFecha(t.fecha)}</td>
-                          <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{fmtCosto(t.costo)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </>
-              )}
-            </>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setFacturasListOpen(false)}>Cerrar</Button>
-        </DialogActions>
-      </Dialog>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+        {facturaDetalle && (facturaDetalleLoading ? (
+          <div className="gestion-hueco">Cargando…</div>
+        ) : (
+          <div className="gestion-forma">
+            <div className="gestion-fila" style={{ fontSize: 13 }}>
+              <span>Fecha: <b>{fmtFecha(facturaDetalle.fecha) || '—'}</b></span>
+              <span>Total: <b>{fmtCosto(facturaDetalle.total)}</b></span>
+              {facturaDetalle.pedido && <span>Pedido: <b>{facturaDetalle.pedido}</b></span>}
+              {facturaDetalle.entrada && <span>Entrada: <b>{facturaDetalle.entrada}</b></span>}
+              {facturaDetalle.acuseNombre ? <Boton onClick={() => abrirPreviewAcuse(facturaDetalle)}>Ver acuse</Boton> : <span className="gestion-nada">Sin acuse</span>}
+            </div>
+            <div className="gestion-caja alta">
+              <table className="ui-table gestion-mini">
+                <thead><tr>{['Entrego', 'Tipo de documento', 'Fecha', 'Costo'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {(facturaDetalle.tramites || []).map((t) => (
+                    <tr key={t._id}><td><b>{t.cliente}</b></td><td>{t.tipoDocumento}</td><td>{fmtFecha(t.fecha)}</td><td>{fmtCosto(t.costo)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))}
+      </Ventana>
 
       {/* ── Editar factura (requiere clave de administrador) ── */}
-      <Dialog open={!!facturaEditando} onClose={cerrarEditarFactura} maxWidth="xs" fullWidth>
-        <DialogTitle>Editar factura {facturaEditando?.numeroFactura}</DialogTitle>
-        <DialogContent dividers>
-          {facturaEditForm && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 6 }}>
-              <TextField label="Número de factura" size="small" value={facturaEditForm.numeroFactura}
-                onChange={(e) => setFacturaEditForm((p) => ({ ...p, numeroFactura: e.target.value }))} />
-              <TextField label="Fecha de factura" type="date" size="small" value={facturaEditForm.fecha}
-                onChange={(e) => setFacturaEditForm((p) => ({ ...p, fecha: e.target.value }))}
-                InputLabelProps={{ shrink: true }} />
-              <TextField label="Total" type="number" size="small" value={facturaEditForm.total}
-                onChange={(e) => setFacturaEditForm((p) => ({ ...p, total: e.target.value }))} />
-              <TextField label="Pedido" size="small" value={facturaEditForm.pedido}
-                onChange={(e) => setFacturaEditForm((p) => ({ ...p, pedido: e.target.value }))} />
-              <TextField label="Entrada" size="small" value={facturaEditForm.entrada}
-                onChange={(e) => setFacturaEditForm((p) => ({ ...p, entrada: e.target.value }))} />
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderTop: '1px solid #eef1f6', borderBottom: '1px solid #eef1f6' }}>
-                <span style={{ fontSize: 13, color: '#44506b', flex: 1 }}>
-                  Acuse SAT: {facturaEditando?.acuseNombre ? facturaEditando.acuseNombre : 'sin subir'}
-                </span>
-                {facturaEditando?.acuseNombre && (
-                  <Button size="small" onClick={() => abrirPreviewAcuse(facturaEditando)}>Ver</Button>
-                )}
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={subiendoAcuseId === facturaEditando?._id}
-                  onClick={() => pedirAcuse(facturaEditando)}
-                >
-                  {subiendoAcuseId === facturaEditando?._id ? 'Subiendo…' : facturaEditando?.acuseNombre ? 'Reemplazar' : 'Subir acuse'}
-                </Button>
-              </div>
-
-              <TextField
-                label="Contraseña de administrador" type="password" size="small"
-                value={facturaEditForm.adminPassword}
-                onChange={(e) => setFacturaEditForm((p) => ({ ...p, adminPassword: e.target.value }))}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !facturaEditGuardando) guardarEdicionFactura(); }}
-              />
-              {facturaEditError && (
-                <div style={{ color: '#c0392b', fontSize: 12.5 }}>{facturaEditError}</div>
-              )}
+      <Ventana
+        abierta={!!facturaEditando} onCerrar={cerrarEditarFactura} ancho="xs" Icono={EditIcon}
+        titulo={`Editar factura ${facturaEditando?.numeroFactura || ''}`}
+        acciones={<Boton tipo="primario" onClick={guardarEdicionFactura} disabled={facturaEditGuardando}>{facturaEditGuardando ? 'Guardando…' : 'Guardar'}</Boton>}
+      >
+        {facturaEditForm && (
+          <div className="gestion-forma">
+            <CampoTexto label="Número de factura" value={facturaEditForm.numeroFactura} onChange={(v) => setFacturaEditForm((p) => ({ ...p, numeroFactura: v }))} />
+            <div className="gestion-dos">
+              <Calendario label="Fecha de factura" value={facturaEditForm.fecha} onChange={(v) => setFacturaEditForm((p) => ({ ...p, fecha: v }))} sx={{ width: '100%' }} />
+              <CampoTexto label="Total" type="number" value={facturaEditForm.total} onChange={(v) => setFacturaEditForm((p) => ({ ...p, total: v }))} />
+              <CampoTexto label="Pedido" value={facturaEditForm.pedido} onChange={(v) => setFacturaEditForm((p) => ({ ...p, pedido: v }))} />
+              <CampoTexto label="Entrada" value={facturaEditForm.entrada} onChange={(v) => setFacturaEditForm((p) => ({ ...p, entrada: v }))} />
             </div>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={cerrarEditarFactura}>Cancelar</Button>
-          <Button variant="contained" onClick={guardarEdicionFactura} disabled={facturaEditGuardando}>
-            {facturaEditGuardando ? 'Guardando…' : 'Guardar'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+            <div className="gestion-soporte">
+              <div><b>Acuse SAT</b><small>{facturaEditando?.acuseNombre || 'Sin subir'}</small></div>
+              {facturaEditando?.acuseNombre && <Boton onClick={() => abrirPreviewAcuse(facturaEditando)}>Ver</Boton>}
+              <Boton tipo="borde" disabled={subiendoAcuseId === facturaEditando?._id} onClick={() => pedirAcuse(facturaEditando)}>
+                {subiendoAcuseId === facturaEditando?._id ? 'Subiendo…' : facturaEditando?.acuseNombre ? 'Reemplazar' : 'Subir acuse'}
+              </Boton>
+            </div>
+            <CampoTexto
+              label="Contraseña de administrador" type="password" value={facturaEditForm.adminPassword}
+              onChange={(v) => setFacturaEditForm((p) => ({ ...p, adminPassword: v }))}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !facturaEditGuardando) guardarEdicionFactura(); }}
+              inputProps={{ 'aria-label': 'Contraseña de administrador', 'data-sin-mayusculas': true, autoComplete: 'new-password' }}
+            />
+            {facturaEditError && <Nota tono="error">{facturaEditError}</Nota>}
+          </div>
+        )}
+      </Ventana>
+
+      {/* ── Vista previa del acuse SAT (encima de las demás) ── */}
+      <Ventana
+        abierta={!!previewAcuseFactura} onCerrar={() => setPreviewAcuseFactura(null)} ancho="md" Icono={VisibilityIcon}
+        titulo={`Acuse SAT — Factura ${previewAcuseFactura?.numeroFactura || ''}`}
+        acciones={<Boton tipo="primario" startIcon={<DownloadIcon />} onClick={() => descargarAcuse(previewAcuseFactura._id)}>Descargar</Boton>}
+      >
+        {vistaPrevia({ esPdfV: acuseEsPdf, cargando: previewAcuseLoading, error: previewAcuseError, blob: previewAcuseBlobUrl, esImg: acuseEsImagen, img: previewAcuseImgUrl, nombre: 'Acuse SAT' })}
+      </Ventana>
     </div>
   );
 }

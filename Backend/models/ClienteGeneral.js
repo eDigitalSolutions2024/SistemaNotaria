@@ -8,10 +8,17 @@ const clienteGeneralSchema = new mongoose.Schema({
     required: true,
   },
 
-  // Expediente de identificación (Reglas LFPIORPI, Anexos 3 y 4). Qué es
+  // Expediente de identificación (Reglas LFPIORPI, Anexos 3, 4, 5, 6 y 8). Qué es
   // obligatorio se define en utils/expedienteIdentificacion.js; aquí no se usa
   // `required` para que los registros anteriores sigan siendo válidos.
-  tipo_persona: { type: String, enum: ['FISICA', 'MORAL'], default: 'FISICA' },
+  tipo_persona: { type: String, enum: ['FISICA', 'MORAL', 'FIDEICOMISO'], default: 'FISICA' },
+  // Extranjeros: el residente sigue el Anexo 3 y el visitante el Anexo 5
+  condicion_estancia: { type: String, enum: ['', 'RESIDENTE', 'VISITANTE'], default: '' },
+  tiene_documento_migratorio: { type: Boolean, default: false },
+  // Persona moral extranjera (Anexo 6)
+  num_identificacion_fiscal: { type: String, default: '' },
+  // Fideicomiso (Anexo 8): `denominacion` es la del fiduciario y `representante` el delegado fiduciario
+  fideicomiso_numero: { type: String, default: '' },
   tipo_acto: { type: String, default: '' },
 
   // nombre_completo se compone a partir de los apellidos o la denominación
@@ -150,6 +157,10 @@ const clienteGeneralSchema = new mongoose.Schema({
     accionistas: [{ _id: false, nombre: String, rfc: String, porcentaje: String }],
     se_fecha: { type: String, default: '' },
     se_resultado: { type: String, default: '' },
+    // Art. 23 Ter 5: constancia para PEP con riesgo alto
+    aprobacion_motivos: { type: String, default: '' },
+    aprobacion_nombre: { type: String, default: '' },
+    aprobacion_fecha: { type: String, default: '' },
   },
 
   // Último movimiento (el historial completo está en ExpedienteCambio)
@@ -172,5 +183,10 @@ const clienteGeneralSchema = new mongoose.Schema({
 
 // Para buscar rápido por cliente
 clienteGeneralSchema.index({ clienteId: 1 });
+
+// se conservan 10 años: no se borran
+for (const op of ['deleteOne', 'deleteMany', 'findOneAndDelete']) {
+  clienteGeneralSchema.pre(op, function () { throw new Error('Los expedientes de identificación no se pueden borrar.'); });
+}
 
 module.exports = mongoose.model('ClienteGeneral', clienteGeneralSchema);

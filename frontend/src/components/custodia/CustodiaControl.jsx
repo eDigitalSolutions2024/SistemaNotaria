@@ -4,13 +4,25 @@
 // estado, el botón de la siguiente acción del flujo.
 import React, { useMemo, useState } from "react";
 import axios from "axios";
-import { Button, Chip, CircularProgress } from "@mui/material";
+import { CircularProgress } from "@mui/material";
 import { useAuth } from "../../auth/AuthContext";
 import { estadoInfo } from "./custodiaConstants";
+import SendIcon from "@mui/icons-material/Send";
+import MoveToInboxIcon from "@mui/icons-material/MoveToInbox";
+import AssignmentReturnIcon from "@mui/icons-material/AssignmentReturn";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import Boton from "../ui/Boton";
+import { notificar } from "../ui/flotantes";
+import "./custodia.css";
 
 const API = process.env.REACT_APP_API_URL || "http://localhost:8010/api";
 
-export default function CustodiaControl({ tipoTramite, control, custodia, abogadoAsignado, onChanged, compact }) {
+// todos los botones de custodia miden lo mismo, diga lo que diga cada uno
+const MISMO_ANCHO = { "&.MuiButton-root.MuiButton-root": { width: 184 } };
+
+const HECHO = { enviar: "enviado a recepción.", recibir: "marcado como recibido.", entregar: "entregado al abogado.", confirmar: "recepción confirmada." };
+
+export default function CustodiaControl({ tipoTramite, control, custodia, abogadoAsignado, onChanged, compact, sinEstado }) {
   const { token, user } = useAuth();
   const authCfg = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
   const role = String(user?.role || "").toUpperCase();
@@ -36,6 +48,7 @@ export default function CustodiaControl({ tipoTramite, control, custodia, abogad
         authCfg
       );
       if (data?.ok) {
+        notificar(`${tipoTramite} #${control}: ${HECHO[accion]}`);
         onChanged?.(data.data.custodia);
       } else {
         setError(data?.msg || "No se pudo actualizar");
@@ -53,52 +66,55 @@ export default function CustodiaControl({ tipoTramite, control, custodia, abogad
 
   if (estado === "CON_ABOGADO" && esAbogadoLike) {
     botones.push(
-      <Button key="enviar" size="small" variant="outlined" onClick={() => ejecutar("enviar")}>
+      <Boton key="enviar" sx={MISMO_ANCHO} startIcon={<SendIcon />} onClick={() => ejecutar("enviar")}>
         Enviar a recepción
-      </Button>
+      </Boton>
     );
   }
 
   if (estado === "ENVIADO_A_RECEPCION" && esRecepcionLike) {
     botones.push(
-      <Button key="recibir" size="small" variant="outlined" onClick={() => ejecutar("recibir")}>
+      <Boton key="recibir" sx={MISMO_ANCHO} tipo="exito" startIcon={<MoveToInboxIcon />} onClick={() => ejecutar("recibir")}>
         Marcar recibido
-      </Button>
+      </Boton>
     );
   }
 
   if (estado === "EN_RECEPCION" && esRecepcionLike) {
     // No hay a quién elegir: siempre se regresa al abogado que el propio
     // trámite tiene asignado (el backend lo resuelve solo).
+    const texto = abogadoAsignado ? `Entregar a ${abogadoAsignado}` : "Entregar al abogado";
     botones.push(
-      <Button key="entregar" size="small" variant="outlined" onClick={() => ejecutar("entregar")}>
-        {abogadoAsignado ? `Entregar a ${abogadoAsignado}` : "Entregar al abogado"}
-      </Button>
+      <Boton key="entregar" sx={MISMO_ANCHO} tipo="borde" title={texto} startIcon={<AssignmentReturnIcon />} onClick={() => ejecutar("entregar")}>
+        {texto}
+      </Boton>
     );
   }
 
   if (estado === "ENTREGADO_PENDIENTE_CONFIRMACION" && (esDestinatario || role === "ADMIN")) {
     botones.push(
-      <Button key="confirmar" size="small" variant="contained" color="warning" onClick={() => ejecutar("confirmar")}>
+      <Boton key="confirmar" sx={MISMO_ANCHO} tipo="aviso" startIcon={<CheckCircleIcon />} onClick={() => ejecutar("confirmar")}>
         Confirmo que lo recibí
-      </Button>
+      </Boton>
     );
   }
 
   const accionBoton = busy ? <CircularProgress size={16} /> : botones;
 
+  const etiqueta = estado === "ENTREGADO_PENDIENTE_CONFIRMACION" && custodia?.abogadoNombre
+    ? `${info.label} · ${custodia.abogadoNombre}`
+    : info.label;
+
   return (
-    <div style={{ display: "flex", flexDirection: compact ? "row" : "column", alignItems: compact ? "center" : "flex-start", gap: 6 }}>
-      <Chip
-        label={
-          estado === "ENTREGADO_PENDIENTE_CONFIRMACION" && custodia?.abogadoNombre
-            ? `${info.label} · ${custodia.abogadoNombre}`
-            : info.label
-        }
-        size="small"
-        style={{ backgroundColor: info.bg, color: info.color, fontWeight: 700 }}
-      />
+    <div className={`cust ${compact ? "en-linea" : ""}`}>
+      {!sinEstado && (
+        <span className="cust-estado" style={{ color: info.color }} title={etiqueta}>
+          <i style={{ background: info.color }} />
+          <span>{etiqueta}</span>
+        </span>
+      )}
       {accionBoton}
+      {sinEstado && !busy && !botones.length && <span style={{ color: "#94a3b8" }}>—</span>}
       {error && <small style={{ color: "#b91c1c" }}>{error}</small>}
     </div>
   );

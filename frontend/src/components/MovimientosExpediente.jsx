@@ -1,22 +1,47 @@
 // Pestaña "Movimientos" del expediente: quién hizo qué, con fecha y hora.
+// Un renglón por movimiento, 10 o 15 por página; el renglón abre el detalle completo.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { Button, TextField, MenuItem, Chip, LinearProgress } from '@mui/material';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import HistoryIcon from '@mui/icons-material/History';
+
+import Boton from './ui/Boton';
+import Buscador from './ui/Buscador';
+import Paginacion from './ui/Paginacion';
+import Selector from './ui/Selector';
+import Tabla from './ui/Tabla';
+import Ventana, { Datos, Seccion } from './ui/Ventana';
+import usePreferencia from './ui/usePreferencia';
 
 const fmt = (v) => {
   const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'medium' });
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+};
+// fecha arriba y hora abajo, para que la columna no se corte
+const fechaCorta = (v) => {
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return '—';
+  return <>{d.toLocaleDateString('es-MX', { dateStyle: 'medium' })}<small>{d.toLocaleTimeString('es-MX', { timeStyle: 'short' })}</small></>;
 };
 const valor = (v) => {
   if (v === undefined || v === null || v === '') return '—';
   return typeof v === 'object' ? JSON.stringify(v) : String(v);
 };
+const sinAcentos = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const etiquetaTipo = (c) => <span className={`ui-accion${c === 'Alertas' || c === 'Riesgo' ? ' alerta' : ''}`}>{c}</span>;
+
+const COLUMNAS = [
+  { titulo: 'Fecha', ancho: '128px' }, { titulo: 'Tipo', ancho: '116px' }, { titulo: 'Movimiento' },
+];
 
 export default function MovimientosExpediente({ url, params }) {
   const [lista, setLista] = useState(null);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [categoria, setCategoria] = useState('');
+  const [pagina, setPagina] = useState(1);
+  const [porPagina, setPorPagina] = usePreferencia('movimientos.porPagina', 10, [10, 15]);
+  const [detalle, setDetalle] = useState(null);
 
   const cargar = useCallback(async () => {
     setError('');
@@ -31,46 +56,67 @@ export default function MovimientosExpediente({ url, params }) {
   }, [url, params]);
 
   useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => setPagina(1), [q, categoria, porPagina]);
 
   const categorias = useMemo(() => [...new Set((lista || []).map((m) => m.categoria))].sort(), [lista]);
   const visibles = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return (lista || []).filter((m) => (!categoria || m.categoria === categoria)
-      && (!t || `${m.usuario} ${m.movimiento} ${m.detalle}`.toLowerCase().includes(t)));
+    const palabras = sinAcentos(q).split(/\s+/).filter(Boolean);
+    return (lista || []).filter((m) => {
+      if (categoria && m.categoria !== categoria) return false;
+      const texto = sinAcentos(`${m.usuario} ${m.movimiento} ${m.detalle} ${fmt(m.fecha)}`);
+      return palabras.every((p) => texto.includes(p));
+    });
   }, [lista, q, categoria]);
 
+  const paginas = Math.max(1, Math.ceil(visibles.length / porPagina));
+  const actual = Math.min(pagina, paginas);
+  const enPagina = visibles.slice((actual - 1) * porPagina, actual * porPagina);
+  const resumen = (m) => m.detalle || (m.cambios?.length ? `${m.cambios.length} dato(s) cambiados` : '');
+
   return (
-    <div className="exp-card">
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-        <b style={{ flex: 1 }}>Movimientos del expediente{lista ? ` (${visibles.length})` : ''}</b>
-        <TextField size="small" label="Buscar usuario o movimiento" value={q} onChange={(e) => setQ(e.target.value)} />
-        <TextField select size="small" label="Tipo" value={categoria} onChange={(e) => setCategoria(e.target.value)} style={{ width: 170 }}>
-          <MenuItem value="">Todos</MenuItem>
-          {categorias.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
-        </TextField>
-        <Button variant="outlined" onClick={cargar} disabled={!lista}>Actualizar</Button>
+    <div>
+      <div className="ui-toolbar ui-filtros ui-movimientos-filtros">
+        <Buscador label="Buscar" placeholder="Usuario, movimiento o fecha…" value={q} onChange={setQ} sx={{ flex: 1, minWidth: 240 }} />
+        <Selector label="Tipo" textoVacio="Todos" sinBusqueda value={categoria} onChange={setCategoria} sx={{ width: 200 }} opciones={categorias.map((c) => ({ valor: c, texto: c }))} />
+        <Boton tipo="borde" grande startIcon={<RefreshIcon />} ocupado={!lista} onClick={cargar}>Actualizar</Boton>
       </div>
 
-      {!lista && <LinearProgress />}
-      {error && <div style={{ color: '#c62828', fontSize: 13 }}>{error}</div>}
-      {lista && !error && !visibles.length && <div style={{ fontSize: 13, color: '#666' }}>Sin movimientos.</div>}
+      {error && <div style={{ color: '#b91c1c', fontSize: 13, marginBottom: 8 }}>{error}</div>}
 
-      {visibles.map((m, i) => (
-        <div key={`${m.fecha}-${i}`} style={{ padding: '8px 0', borderTop: '1px solid #eee' }}>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
-            <span style={{ color: '#555', minWidth: 190 }}>{fmt(m.fecha)}</span>
-            <Chip size="small" variant="outlined" label={m.categoria} />
-            <b>{m.usuario}</b>
-            <span>{m.movimiento}</span>
-          </div>
-          {m.detalle && <div style={{ fontSize: 12, color: '#666', marginTop: 2, overflowWrap: 'anywhere' }}>{m.detalle}</div>}
-          {(m.cambios || []).map((c, j) => (
-            <div key={j} style={{ fontSize: 12, marginLeft: 12, overflowWrap: 'anywhere' }}>
-              <b>{c.etiqueta || c.campo}:</b> {valor(c.antes)} → {valor(c.despues)}
-            </div>
+      <div className="ui-movimientos">
+        <Tabla columnas={COLUMNAS} renglones={porPagina} clave={`${actual}-${porPagina}-${categoria}`} cargando={!lista} vacio="Sin movimientos.">
+          {enPagina.map((m, i) => (
+            <tr key={`${m.fecha}-${i}`} className="clic" tabIndex={0} title="Ver detalle" onClick={() => setDetalle(m)} onKeyDown={(e) => e.key === 'Enter' && setDetalle(m)}>
+              <td>{fechaCorta(m.fecha)}</td>
+              <td>{etiquetaTipo(m.categoria)}</td>
+              <td>
+                <strong>{m.movimiento}</strong>
+                <small>{m.usuario}{resumen(m) && ` · ${resumen(m)}`}</small>
+              </td>
+            </tr>
           ))}
-        </div>
-      ))}
+        </Tabla>
+      </div>
+
+      <Paginacion total={visibles.length} nombre="movimientos" pagina={actual} paginas={paginas} onPagina={setPagina} porPagina={porPagina} onPorPagina={setPorPagina} />
+
+      <Ventana abierta={!!detalle} onCerrar={() => setDetalle(null)} Icono={HistoryIcon} titulo={detalle?.movimiento} subtitulo={detalle && fmt(detalle.fecha)}>
+        {detalle && (
+          <>
+            <Datos filas={[['Usuario', detalle.usuario], ['Tipo', detalle.categoria]]} />
+            {detalle.detalle && <Seccion titulo="Detalle"><div style={{ fontSize: 14, color: '#334155', overflowWrap: 'anywhere' }}>{detalle.detalle}</div></Seccion>}
+            {!!detalle.cambios?.length && (
+              <Seccion titulo="Cambios">
+                {detalle.cambios.map((c, j) => (
+                  <div key={j} style={{ fontSize: 13, padding: '3px 0', overflowWrap: 'anywhere' }}>
+                    <b>{c.etiqueta || c.campo}:</b> {valor(c.antes)} → {valor(c.despues)}
+                  </div>
+                ))}
+              </Seccion>
+            )}
+          </>
+        )}
+      </Ventana>
     </div>
   );
 }

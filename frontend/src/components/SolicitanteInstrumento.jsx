@@ -4,8 +4,11 @@
 // de guardar.
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { Alert, Box, Button, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Paper, Typography } from '@mui/material';
 import API_URL from '../api';
+import Selector from './ui/Selector';
+import CampoTexto from './ui/CampoTexto';
+import Calendario from './ui/Calendario';
 import { MotivoCambio, MOTIVO_VACIO, motivoCompleto, textoUltimoCambio, HistorialExpediente } from './HistorialExpediente';
 
 const AUTORIDADES = {
@@ -60,8 +63,6 @@ export default function SolicitanteInstrumento({ clienteId, version = 0, onGuard
 
   const existe = !!info?.compareciente;
   const puede = !!info && (existe ? info.puedeEditar : true);
-  const set = (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.value }));
-  const setMayus = (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.value.toUpperCase() }));
 
   const guardar = async () => {
     if (!form.eleccion) return setMensaje({ severidad: 'warning', texto: 'Elija quién solicita el instrumento.' });
@@ -115,8 +116,11 @@ export default function SolicitanteInstrumento({ clienteId, version = 0, onGuard
     return undefined;
   };
 
-  const campo = (name, label, extra = {}) => (
-    <TextField size="small" label={label} value={form[name]} onChange={set(name)} disabled={!puede} sx={{ flex: '1 1 200px' }} {...extra} />
+  const campo = (name, label, { maxLength, mayus } = {}) => (
+    <CampoTexto
+      label={label} value={form[name]} disabled={!puede} inputProps={{ 'aria-label': label, maxLength }}
+      onChange={(v) => setForm((f) => ({ ...f, [name]: mayus ? v.toUpperCase() : v }))}
+    />
   );
 
   return (
@@ -126,27 +130,29 @@ export default function SolicitanteInstrumento({ clienteId, version = 0, onGuard
         La persona que viene a pedirlo, aunque no sea el cliente (por ejemplo, un gestor o empleado).
       </Typography>
 
-      <TextField select size="small" label="Solicitante" value={info ? form.eleccion : ''} onChange={set('eleccion')} disabled={!puede} sx={{ minWidth: 340 }}>
-        {(info?.personas || []).map((p) => <MenuItem key={p.id} value={p.id}>{p.etiqueta}</MenuItem>)}
-        <MenuItem value={OTRA}>Otra persona (capturar sus datos)</MenuItem>
-      </TextField>
+      <Selector
+        label="Solicitante" placeholder="Elija…" value={info ? form.eleccion : ''} disabled={!puede} sx={{ width: 380, maxWidth: '100%' }}
+        onChange={(v) => setForm((f) => ({ ...f, eleccion: v }))}
+        opciones={[...(info?.personas || []).map((p) => ({ valor: p.id, texto: p.etiqueta })), { valor: OTRA, texto: 'Otra persona (capturar sus datos)' }]}
+      />
 
       {form.eleccion === OTRA && (
-        <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
+        <div className="ui-rejilla">
           {campo('nombres', 'Nombre(s)')}
           {campo('primer_apellido', 'Primer apellido')}
           {campo('segundo_apellido', 'Segundo apellido')}
-          {campo('fecha_nacimiento', 'Fecha de nacimiento', { type: 'date', InputLabelProps: { shrink: true } })}
-          {campo('curp', 'CURP (si cuenta con ella)', { onChange: setMayus('curp'), inputProps: { maxLength: 18 } })}
-          {campo('rfc', 'RFC (si cuenta con él)', { onChange: setMayus('rfc'), inputProps: { maxLength: 13 } })}
-          {campo('identificacion_nombre', 'Identificación', {
-            select: true,
-            onChange: (e) => setForm((f) => ({ ...f, identificacion_nombre: e.target.value, identificacion_autoridad: AUTORIDADES[e.target.value] || '', identificacion_numero: '' })),
-            children: Object.keys(AUTORIDADES).map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>),
-          })}
+          <Calendario label="Fecha de nacimiento" escribir value={form.fecha_nacimiento} disabled={!puede} sx={{ width: 'auto' }}
+            onChange={(v) => setForm((f) => ({ ...f, fecha_nacimiento: v }))} />
+          {campo('curp', 'CURP (si cuenta con ella)', { maxLength: 18, mayus: true })}
+          {campo('rfc', 'RFC (si cuenta con él)', { maxLength: 13, mayus: true })}
+          <Selector
+            label="Identificación" value={form.identificacion_nombre} disabled={!puede} sx={{ width: 'auto' }}
+            opciones={Object.keys(AUTORIDADES).map((n) => ({ valor: n, texto: n }))}
+            onChange={(v) => setForm((f) => ({ ...f, identificacion_nombre: v, identificacion_autoridad: AUTORIDADES[v] || '', identificacion_numero: '' }))}
+          />
           {campo('identificacion_autoridad', 'Autoridad que la emite')}
           {campo('identificacion_numero', 'Número de la identificación')}
-        </Stack>
+        </div>
       )}
 
       {info?.pendientes?.length > 0 && (

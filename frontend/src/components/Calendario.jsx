@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
+import Presencia from './ui/Presencia';
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import esLocale from "@fullcalendar/core/locales/es";
 
-import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import LinkRoundedIcon from "@mui/icons-material/LinkRounded";
 import LinkOffRoundedIcon from "@mui/icons-material/LinkOffRounded";
@@ -21,8 +22,14 @@ import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import NuevoEventoModal from "./NuevoEventoModal";
+import SalaDeCita from "./SalaDeCita";
 
 import "../css/Calendario.css";
+import { avisar } from './ui/dialogos';
+import Buscador from './ui/Buscador';
+import SelectorMultiple from './ui/SelectorMultiple';
+import useAltoDisponible from './ui/useAltoDisponible';
+import coincide from './ui/coincide';
 
 // Misma URL de API que usa el resto del sistema (REACT_APP_API_URL); así el
 // token JWT de la sesión se valida contra el mismo backend que lo emitió.
@@ -132,6 +139,14 @@ export default function Calendario() {
   // Modal (click)
   const [modal, setModal] = useState({ open: false, event: null });
 
+  // Buscador y alto del tablero (el mes completo cabe en la ventana)
+  const [q, setQ] = useState("");
+  const [buscando, setBuscando] = useState(false);
+  const [refTablero, altoTablero] = useAltoDisponible(16, 440);
+  useEffect(() => {
+    calRef.current?.getApi().updateSize();
+  }, [altoTablero]);
+
   const selectedIdsArray = useMemo(() => Array.from(selectedIds), [selectedIds]);
   const calendarNameById = useMemo(() => {
     const m = new Map();
@@ -175,7 +190,7 @@ export default function Calendario() {
       if (!resp.ok || !data?.url) throw new Error(data?.mensaje || `HTTP ${resp.status}`);
       window.location.href = data.url;
     } catch (e) {
-      alert("No se pudo iniciar la conexión con Outlook: " + (e?.message || e));
+      avisar("No se pudo iniciar la conexión con Outlook: " + (e?.message || e));
     }
   };
 
@@ -440,7 +455,7 @@ export default function Calendario() {
 
   const openNewEvent = (initial = null) => {
     if (connected !== true) {
-      alert("Conecta Outlook para crear citas.");
+      avisar("Conecta Outlook para crear citas.");
       return;
     }
     setNewEv({ open: true, initial });
@@ -550,13 +565,28 @@ export default function Calendario() {
 
   const allCalendars = [{ id: PRIMARY_ID, name: primaryInfo.name || "Principal" }, ...calendars];
 
+  // Citas ya cargadas (las de la vista actual) que coinciden con lo escrito
+  const resultados = q.trim()
+    ? (calRef.current?.getApi().getEvents() || [])
+        .filter((ev) => {
+          const p = ev.extendedProps || {};
+          return coincide(q, ev.title, p.location, p.organizer, p.attendees, calendarNameById.get(p.calendarId || PRIMARY_ID));
+        })
+        .sort((a, b) => a.start - b.start)
+    : [];
+
   // Cita en vista mes/lista: "10 AM  NOMBRE" (como Outlook, sin punto de color)
   const renderEvent = (arg) => {
     const { event, view } = arg;
     if (view.type !== "dayGridMonth") return undefined; // vistas semana/día: default
     const t = event.allDay ? "" : fmtOutlookTime(event.start);
+    const p = event.extendedProps || {};
+    // al pasar el mouse: nombre completo, horario, calendario y lugar
+    const ficha = [event.title, fmtRange(event.start, event.end, event.allDay), calendarNameById.get(p.calendarId || PRIMARY_ID), p.location]
+      .filter(Boolean)
+      .join("\n");
     return (
-      <div className="cal-ev" title={event.title}>
+      <div className="cal-ev" title={ficha}>
         {t ? <span className="cal-ev__time">{t}</span> : null}
         <span className="cal-ev__title">{event.title}</span>
       </div>
@@ -567,21 +597,18 @@ export default function Calendario() {
     <div className="cal-page">
       {/* ---------- Encabezado ---------- */}
       <header className="cal-header">
-        <div className="cal-header__icon" aria-hidden="true">
-          <CalendarMonthRoundedIcon />
-        </div>
         <div>
-          <h2 className="cal-header__title">Calendario</h2>
+          <h2 className="cal-header__title con-icono"><span className="titulo-icono"><CalendarMonthIcon /></span>Calendario</h2>
           <p className="cal-header__sub">Citas y eventos de la notaría, sincronizados con Outlook</p>
         </div>
         <div className="cal-header__spacer" />
         <span
           className={`cal-status ${connected === true ? "cal-status--ok" : connected === false ? "cal-status--off" : ""}`}
-          title={statusMsg}
+          title={statusMsg || (account ? `Conectado a Outlook: ${account}` : "")}
         >
           <i />
           {connected === true
-            ? `Conectado a Outlook${account ? `: ${account}` : ""}`
+            ? "Outlook conectado"
             : connected === false
             ? "Outlook desconectado"
             : "Verificando conexión…"}
@@ -600,19 +627,19 @@ export default function Calendario() {
         ) : null}
         <button
           type="button"
-          className="cal-btn cal-btn--primary"
-          onClick={() => openNewEvent(null)}
-        >
-          <AddRoundedIcon />
-          Nuevo evento
-        </button>
-        <button
-          type="button"
           className="cal-btn"
           onClick={() => window.open("https://outlook.live.com/calendar/", "_blank")}
         >
           <OpenInNewRoundedIcon />
           Abrir en Outlook
+        </button>
+        <button
+          type="button"
+          className="cal-btn cal-btn--primary"
+          onClick={() => openNewEvent(null)}
+        >
+          <AddRoundedIcon />
+          Nuevo evento
         </button>
       </header>
 
@@ -659,45 +686,58 @@ export default function Calendario() {
         </div>
       )}
 
-      {/* ---------- Calendarios (chips con color) ---------- */}
-      <section className="cal-panel" aria-label="Calendarios">
-        <div className="cal-panel__label">
-          Calendarios
-          {loadingCals || loadingEv ? <span className="cal-loading">Cargando…</span> : null}
+      {/* ---------- Buscar y elegir calendarios ---------- */}
+      <div className="cal-filtros">
+        <div
+          className="cal-buscar"
+          onFocus={() => setBuscando(true)}
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setBuscando(false); }}
+          onKeyDown={(e) => { if (e.key === "Escape") setQ(""); }}
+        >
+          <Buscador principal placeholder="Buscar… Ej. nombre del cliente o del abogado" value={q} onChange={setQ} />
+          {buscando && q.trim() ? (
+            <div className="cal-resultados">
+              <div className="cal-resultados__pie">
+                {resultados.length} cita{resultados.length === 1 ? "" : "s"} en lo que estás viendo
+              </div>
+              {resultados.map((ev) => (
+                <button
+                  key={`${ev.id}-${ev.startStr}`}
+                  type="button"
+                  style={{ "--chip": colorFor(ev.extendedProps.calendarId || PRIMARY_ID) }}
+                  onClick={() => { onEventClick({ event: ev }); setBuscando(false); }}
+                >
+                  <i />
+                  <span>
+                    <strong>{ev.title || "(Sin título)"}</strong>
+                    <small>
+                      {fmtRange(ev.start, ev.end, ev.allDay)} · {calendarNameById.get(ev.extendedProps.calendarId || PRIMARY_ID)}
+                    </small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
-        <div className="cal-panel__chips" role="group" aria-label="Filtrar calendarios">
-          {allCalendars.map((c) => {
-            const on = selectedIds.has(c.id);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                role="checkbox"
-                aria-checked={on}
-                className={`cal-chip${on ? " cal-chip--on" : ""}`}
-                style={{ "--chip": colorFor(c.id) }}
-                onClick={() => toggleCalendar(c.id)}
-              >
-                <span className="cal-chip__dot" />
-                {c.name}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="cal-panel__actions">
-          <button type="button" className="cal-btn cal-btn--ghost" onClick={selectAll}>
-            Todos
-          </button>
-          <button type="button" className="cal-btn cal-btn--ghost" onClick={onlyPrimary}>
-            Solo principal
-          </button>
-        </div>
-      </section>
+        <SelectorMultiple
+          values={selectedIdsArray}
+          onToggle={toggleCalendar}
+          opciones={allCalendars.map((c) => ({ valor: c.id, texto: c.name, color: colorFor(c.id) }))}
+          textoVacio="Ningún calendario"
+          sx={{ width: 320 }}
+          acciones={
+            <>
+              <button type="button" className="cal-btn cal-btn--ghost" onClick={selectAll}>Todos</button>
+              <button type="button" className="cal-btn cal-btn--ghost" onClick={onlyPrimary}>Solo principal</button>
+            </>
+          }
+        />
+        {loadingCals || loadingEv ? <span className="cal-loading">Cargando…</span> : null}
+      </div>
 
       {/* ---------- Calendario ---------- */}
-      <div className="cal-board">
+      <div className="cal-board" ref={refTablero} style={{ height: altoTablero }}>
         <FullCalendar
           ref={calRef}
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
@@ -713,17 +753,15 @@ export default function Calendario() {
           selectMirror
           navLinks
           nowIndicator
-          height="auto"
+          height="100%"
           showNonCurrentDates={false}
           fixedWeekCount={false}
-          dayMaxEvents={false}
+          dayMaxEvents
           loading={setLoadingEv}
           eventDisplay="block"
-          weekNumbers
-          weekText=""
           eventOrder="allDay,start,-duration,title"
           eventContent={renderEvent}
-          moreLinkText={(n) => `+${n}`}
+          moreLinkText={(n) => `+${n} más`}
           allDayText="Todo el día"
           slotMinTime="07:00:00"
           slotMaxTime="21:00:00"
@@ -752,7 +790,7 @@ export default function Calendario() {
       />
 
       {/* ---------- Detalle del evento ---------- */}
-      {modal.open && modalEv && (
+      <Presencia abierta={!!(modal.open && modalEv)}>{() => (
         <div className="cal-overlay" onClick={closeModal}>
           <div
             className="cal-modal"
@@ -793,6 +831,8 @@ export default function Calendario() {
                   </div>
                 </div>
               ) : null}
+
+              <SalaDeCita eventoId={modalEv.eventId} calendarId={modalEv.calendarId} />
 
               {modalEv.organizer ? (
                 <div className="cal-row">
@@ -907,7 +947,7 @@ export default function Calendario() {
             </div>
           </div>
         </div>
-      )}
+      )}</Presencia>
     </div>
   );
 }

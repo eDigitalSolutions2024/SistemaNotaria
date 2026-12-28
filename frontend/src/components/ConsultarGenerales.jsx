@@ -2,11 +2,16 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { io } from "socket.io-client";
-import Select from "react-select";
 import API_URL from "../api";
 import "../css/ConsultarGenerales.css";
 import PersonaForm, { personaDesdeRegistro, datosBasicos, TIPOS_ACTO } from "./PersonaForm";
 import { MotivoCambio, MOTIVO_VACIO, motivoCompleto, HistorialExpediente, textoUltimoCambio } from "./HistorialExpediente";
+import { pedirTexto } from './ui/dialogos';
+import Boton from './ui/Boton';
+import Selector from './ui/Selector';
+import Tarjeta from './ui/Tarjeta';
+import Ventana from './ui/Ventana';
+import "../css/ConsultarGeneralesFichas.css";
 
 // 🔹 Helper para mostrar fecha_nacimiento sin desfase
 const formatDate = (date) => {
@@ -59,7 +64,7 @@ const ConsultarGenerales = ({ onIrExpediente }) => {
   const [historialDe, setHistorialDe] = useState(null); // registro cuyo historial se ve
 
   const cambiarBaja = async (r, accion) => {
-    const texto = window.prompt(`Motivo para ${accion === "baja" ? "dar de baja" : "reactivar"} a "${r.nombre_completo}":`);
+    const texto = await pedirTexto(`Motivo para ${accion === "baja" ? "dar de baja" : "reactivar"} a "${r.nombre_completo}":`);
     if (!texto || !texto.trim()) return;
     try {
       await axios.post(`${API_URL}/clientes-generales/${r._id}/${accion}`, { motivo: texto.trim() });
@@ -187,7 +192,7 @@ const ConsultarGenerales = ({ onIrExpediente }) => {
 
     return {
       value: idCliente,
-      label: `${c.nombre} - ${motivo} (${idCliente})`,
+      label: `${c.nombre} - ${motivo} (${idCliente})${telefono ? ` · ${telefono}` : ''}`,
     };
   });
 
@@ -253,224 +258,162 @@ const ConsultarGenerales = ({ onIrExpediente }) => {
   };
 
 
-  return (
-    <div className="consultar-generales-container">
-      <h2>Consultar datos generales del cliente</h2>
+  // grupo de datos de una ficha; lo vacío se muestra con una raya para que se note que falta
+  const grupo = (titulo, filas) => (
+    <section>
+      <h4>{titulo}</h4>
+      <dl>
+        {filas.map(([nombre, valor]) => (
+          <div key={nombre}><dt>{nombre}</dt><dd className={valor ? '' : 'vacio'}>{valor || '—'}</dd></div>
+        ))}
+      </dl>
+    </section>
+  );
 
-      {loadingClientes && <p>Cargando clientes...</p>}
-      {errorClientes && <p className="mensaje-error">{errorClientes}</p>}
-
-      {/* BLOQUE 1: Select de cliente */}
-      <div className="cg-card">
-        <div className="form-group">
-          <label>Cliente</label>
-          <Select
-            options={clienteOptions}
-            isSearchable
-            placeholder="Selecciona un cliente..."
-            noOptionsMessage={() => "No se encontraron clientes"}
-            value={
-              clienteSeleccionado
-                ? clienteOptions.find((opt) => opt.value === clienteSeleccionado)
-                : null
-            }
-            onChange={handleChangeCliente}
-          />
-          <small className="help-text">
-            Escribe el nombre o teléfono para filtrar.
-          </small>
+  const ficha = (p, idx) => (
+    <article key={p._id || idx} className={`cg-ficha${p.dado_de_baja ? ' baja' : ''}`}>
+      <header>
+        <span className="cg-num">{idx + 1}</span>
+        <div className="cg-quien">
+          <strong>{p.nombre_completo}</strong>
+          {p.rol && <span>{p.rol}</span>}
         </div>
+        <div className="cg-acciones">
+          {p.grado_efectivo === "ALTO" && <Boton tipo="borde" onClick={() => descargarCuestionario(p)}>Cuestionario</Boton>}
+          {puedeEditar && (
+            <>
+              {!p.dado_de_baja && (
+                <Boton
+                  tipo="primario"
+                  title={p.faltantes_complemento?.length ? `Faltan: ${p.faltantes_complemento.join(", ")}` : undefined}
+                  onClick={() => {
+                    // Lo que falta (identificación, etc.) se llena en el expediente, no en este
+                    // formulario de datos básicos: ahí mandamos directo a esa persona.
+                    if (onIrExpediente && p.faltantes_complemento?.length) onIrExpediente(p.clienteId, p._id);
+                    else abrirEdicion(p);
+                  }}
+                >
+                  {p.faltantes?.length ? "Completar" : "Editar"}
+                </Boton>
+              )}
+              <Boton tipo="borde" onClick={() => setHistorialDe(p)}>Ver historial</Boton>
+              <Boton tipo={p.dado_de_baja ? "exito" : "peligro"} onClick={() => cambiarBaja(p, p.dado_de_baja ? "reactivar" : "baja")}>
+                {p.dado_de_baja ? "Reactivar" : "Dar de baja"}
+              </Boton>
+            </>
+          )}
+        </div>
+      </header>
+
+      <div className="cg-estados">
+        <span className={p.faltantes?.length ? 'mal' : 'bien'} title={(p.faltantes || []).join(", ")}>
+          {p.faltantes?.length ? `Expediente incompleto (${p.faltantes.length})` : "Expediente completo"}
+        </span>
+        {p.grado_efectivo && (
+          <span className={p.grado_efectivo === "ALTO" ? 'mal' : 'neutro'} title={(p.riesgo_pendientes || []).join(" · ")}>
+            Riesgo {p.grado_efectivo.toLowerCase()}{p.riesgo_pendientes?.length ? ` · faltan ${p.riesgo_pendientes.length}` : ""}
+          </span>
+        )}
+        {p.bc_pendientes?.length > 0 && <span className="ojo" title={p.bc_pendientes.join(" · ")}>Falta Beneficiario Controlador</span>}
+        {p.alerta_riesgo?.length > 0 && <span className="mal">Riesgo alto en cliente #{p.alerta_riesgo.join(", #")}</span>}
+        {p.revision_pendiente && <span className="ojo">Revisión anual pendiente</span>}
+        {p.dado_de_baja && <span className="mal">Dado de baja: {p.baja?.motivo}</span>}
       </div>
 
-      {/* BLOQUE 2: Resumen del cliente */}
-      {datosCliente && (
-        <div className="cg-card cg-resumen">
-          <h3>Datos del cliente</h3>
-          <div className="cg-resumen-grid">
-            <div>
-              <span className="cg-label">ID:</span>
-              <span>{datosCliente.id}</span>
-            </div>
-            <div>
-              <span className="cg-label">Nombre:</span>
-              <span>{datosCliente.nombre}</span>
-            </div>
-            <div>
-              <span className="cg-label">Teléfono:</span>
-              <span>{datosCliente.numero_telefono}</span>
-            </div>
-            <div>
-              <span className="cg-label">Estado:</span>
-              <span>{datosCliente.estado}</span>
-            </div>
-            <div>
-              <span className="cg-label">Servicio:</span>
-              <span>{datosCliente.servicio || "—"}</span>
-            </div>
-            <div>
-              <span className="cg-label">Tiene cita:</span>
-              <span>{datosCliente.tieneCita ? "Sí" : "No"}</span>
-            </div>
-          </div>
-        </div>
-      )}
+      <div className="cg-datos">
+        {grupo('Datos personales', [
+          ['Lugar de nacimiento', getLugarNacimientoDisplay(p)],
+          ['Fecha de nacimiento', formatDate(p.fecha_nacimiento)],
+          ['Ocupación', p.ocupacion],
+          ['Estado civil', p.estado_civil],
+          ...(isCasado(p.estado_civil)
+            ? [['Con quién', p.estado_civil_con_quien], ['Lugar y fecha', p.estado_civil_lugar_fecha], ['Régimen', p.estado_civil_regimen]]
+            : []),
+        ])}
+        {grupo('Domicilio y contacto', [
+          ['Domicilio', p.domicilio],
+          ['Colonia', p.colonia],
+          ['Teléfono principal', p.telefono_principal],
+          ['Teléfono secundario', p.telefono_secundario],
+          ['Correo electrónico', p.correo_electronico],
+        ])}
+        {grupo('Identificación', [['CURP', p.curp], ['RFC', p.rfc]])}
+      </div>
 
-      {/* BLOQUE 3: Tabla de personas / datos generales */}
+      <footer>
+        {textoUltimoCambio(p.ultima_actualizacion)}
+        {!puedeEditar && <div>Solo lectura: modifica el abogado asignado, sus asistentes o el administrador.</div>}
+      </footer>
+    </article>
+  );
+
+  return (
+    <div className="cg">
+      {errorClientes && <p className="cg-error">{errorClientes}</p>}
+
+      <Tarjeta>
+        <div className={`cg-elegir${datosCliente ? ' con-cliente' : ''}`}>
+          <Selector
+            label="Buscar cliente" sinBusqueda={false} maximo={60} pie="Escriba nombre, trámite, número o teléfono"
+            value=""
+            placeholder={loadingClientes ? 'Cargando clientes…' : datosCliente ? 'Cambiar de cliente…' : 'Nombre o teléfono'}
+            opciones={clienteOptions.map((o) => ({ valor: String(o.value), texto: o.label }))}
+            onChange={(v) => handleChangeCliente(clienteOptions.find((o) => String(o.value) === v) || null)}
+            sx={{ width: '100%' }}
+          />
+          {datosCliente && (
+            <div className="cg-cliente">
+              <span className="cg-inicial">{String(datosCliente.nombre || '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('')}</span>
+              <div className="cg-quien">
+                <strong>{datosCliente.nombre}</strong>
+                <span>{datosCliente.motivo?.trim() || 'Sin motivo'} · Cliente #{datosCliente.id}</span>
+              </div>
+              <dl>
+                <div><dt>Teléfono</dt><dd>{datosCliente.numero_telefono || '—'}</dd></div>
+                <div><dt>Estado</dt><dd className={`cg-punto ${datosCliente.estado === 'Finalizado' ? 'bien' : 'ojo'}`}>{datosCliente.estado || '—'}</dd></div>
+                <div><dt>Servicio</dt><dd>{datosCliente.servicio || '—'}</dd></div>
+                <div><dt>Tiene cita</dt><dd>{datosCliente.tieneCita ? 'Sí' : 'No'}</dd></div>
+              </dl>
+            </div>
+          )}
+        </div>
+      </Tarjeta>
+
+      {!clienteSeleccionado && <p className="cg-guia">Elija un cliente para ver las personas registradas en su trámite.</p>}
+
       {clienteSeleccionado && (
-        <div className="cg-card">
-          <div className="cg-card-header">
-            <h3>Personas registradas</h3>
-            <button
-                type="button"
-                className="cg-btn-pdf"
-                disabled={
-                descargandoPDF ||
-                !generales ||
-                generales.length === 0 ||
-                !clienteSeleccionado
-                }
-                onClick={handleDescargarPDF}
-                title={
-                !generales || generales.length === 0
-                    ? "Primero registra datos generales para este cliente."
-                    : "Descargar PDF de datos generales"
-                }
+        <>
+          <div className="cg-titulo">
+            <h3>Personas registradas{generales.length ? ` (${generales.length})` : ''}</h3>
+            <Boton
+              tipo="suave" grande ocupado={descargandoPDF}
+              disabled={!generales || generales.length === 0}
+              onClick={handleDescargarPDF}
+              title={!generales || generales.length === 0 ? "Primero registra datos generales para este cliente." : "Descargar PDF de datos generales"}
             >
-                {descargandoPDF ? "Generando PDF..." : "Descargar PDF"}
-            </button>
-            </div>
-
-          {loadingGenerales && <p>Cargando datos generales...</p>}
-          {errorGenerales && (
-            <p className="mensaje-error">{errorGenerales}</p>
-            )}
-          {errorPDF && (
-            <p className="mensaje-error">{errorPDF}</p>
-            )}
-
-
+              {descargandoPDF ? "Generando PDF..." : "Descargar PDF"}
+            </Boton>
+          </div>
+          {loadingGenerales && <p className="cg-guia">Cargando datos generales...</p>}
+          {errorGenerales && <p className="cg-error">{errorGenerales}</p>}
+          {errorPDF && <p className="cg-error">{errorPDF}</p>}
           {!loadingGenerales && !errorGenerales && generales.length === 0 && (
-            <p>No hay datos generales registrados para este cliente.</p>
+            <p className="cg-guia">No hay datos generales registrados para este cliente.</p>
           )}
-
-          {!loadingGenerales && generales.length > 0 && (
-            <div className="cg-table-wrapper">
-              <table className="cg-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Rol</th>
-                    <th>Nombre o razón social</th>
-                    <th>Lugar de nacimiento</th>
-                    <th>Fecha de nacimiento</th>
-                    <th>Ocupación</th>
-                    <th>Estado civil</th>
-                    <th>Domicilio</th>
-                    <th>Colonia</th>
-                    <th>Teléfono principal</th>
-                    <th>Teléfono secundario</th>
-                    <th>Correo electrónico</th>
-                    <th>CURP</th>
-                    <th>RFC</th>
-                    <th>Expediente</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {generales.map((p, idx) => (
-                    <tr key={p._id || idx}>
-                      <td>{idx + 1}</td>
-                      <td>{p.rol || "—"}</td>
-                      <td>{p.nombre_completo}</td>
-                      <td>{getLugarNacimientoDisplay(p)}</td>
-                      <td>{formatDate(p.fecha_nacimiento)}</td>
-                      <td>{p.ocupacion}</td>
-                      <td>
-                        <div>{p.estado_civil}</div>
-
-                        {isCasado(p.estado_civil) && (
-                          <div className="cg-ec-extra">
-                            <div>
-                              <strong>Con quién:</strong> {p.estado_civil_con_quien || "—"}
-                            </div>
-                            <div>
-                              <strong>Lugar y fecha:</strong> {p.estado_civil_lugar_fecha || "—"}
-                            </div>
-                            <div>
-                              <strong>Régimen:</strong> {p.estado_civil_regimen || "—"}
-                            </div>
-                          </div>
-                        )}
-                      </td>
-                      <td>{p.domicilio}</td>
-                      <td>{p.colonia}</td>
-                      <td>{p.telefono_principal}</td>
-                      <td>{p.telefono_secundario || ""}</td>
-                      <td>{p.correo_electronico}</td>
-                      <td>{p.curp}</td>
-                      <td>{p.rfc}</td>
-                      <td>
-                        <div style={{ color: p.faltantes?.length ? "#b91c1c" : "#15803d" }} title={(p.faltantes || []).join(", ")}>
-                          {p.faltantes?.length ? `Incompleto (${p.faltantes.length})` : "Completo"}
-                        </div>
-                        {p.bc_pendientes?.length > 0 && (
-                          <div style={{ color: "#b45309" }} title={p.bc_pendientes.join(" · ")}>⚠ Falta Beneficiario Controlador</div>
-                        )}
-                        {p.grado_efectivo && (
-                          <div style={{ color: p.grado_efectivo === "ALTO" ? "#b91c1c" : "#374151" }} title={(p.riesgo_pendientes || []).join(" · ")}>
-                            Riesgo {p.grado_efectivo.toLowerCase()}{p.riesgo_pendientes?.length ? ` · faltan ${p.riesgo_pendientes.length}` : ""}
-                          </div>
-                        )}
-                        {p.alerta_riesgo?.length > 0 && (
-                          <div style={{ color: "#b91c1c" }}>⚠ Riesgo alto en cliente #{p.alerta_riesgo.join(", #")}</div>
-                        )}
-                        {p.grado_efectivo === "ALTO" && (
-                          <button type="button" onClick={() => descargarCuestionario(p)}>Cuestionario</button>
-                        )}
-                        <div className="cg-ec-extra">{textoUltimoCambio(p.ultima_actualizacion)}</div>
-                        {p.revision_pendiente && <div style={{ color: "#b45309", fontWeight: 600 }}>Revisión anual pendiente</div>}
-                        {p.dado_de_baja && <div style={{ color: "#b91c1c", fontWeight: 600 }}>DADO DE BAJA: {p.baja?.motivo}</div>}
-                        {puedeEditar ? (
-                          <>
-                            {!p.dado_de_baja && (
-                              <button
-                                type="button"
-                                className="pf-btn"
-                                title={p.faltantes_complemento?.length ? `Faltan: ${p.faltantes_complemento.join(", ")}` : undefined}
-                                onClick={() => {
-                                  // Lo que falta (identificación, etc.) se llena en el expediente, no en este
-                                  // formulario de datos básicos: ahí mandamos directo a esa persona.
-                                  if (onIrExpediente && p.faltantes_complemento?.length) onIrExpediente(p.clienteId, p._id);
-                                  else abrirEdicion(p);
-                                }}
-                              >
-                                {p.faltantes?.length ? "Completar" : "Editar"}
-                              </button>
-                            )}
-                            <button type="button" className="pf-btn" onClick={() => setHistorialDe(p)}>Ver historial</button>
-                            <button type="button" className="pf-btn" onClick={() => cambiarBaja(p, p.dado_de_baja ? "reactivar" : "baja")}>
-                              {p.dado_de_baja ? "Reactivar" : "Dar de baja"}
-                            </button>
-                          </>
-                        ) : (
-                          <div className="cg-ec-extra">Solo lectura: modifica el abogado asignado, sus asistentes o el administrador.</div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-            </div>
-          )}
-        </div>
+          {!loadingGenerales && generales.map(ficha)}
+        </>
       )}
 
       <HistorialExpediente persona={historialDe} onClose={() => setHistorialDe(null)} />
 
-      {edicion && (
-        <div className="registrar-generales-container pf-edicion">
-          <form onSubmit={guardarEdicion}>
-            <h3>Expediente de {edicion.anterior.nombre_completo}</h3>
+      <Ventana
+        abierta={!!edicion} onCerrar={() => setEdicion(null)} ancho="lg"
+        titulo={edicion ? `Expediente de ${edicion.anterior.nombre_completo}` : ''}
+        acciones={<Boton tipo="primario" type="submit" form="cg-edicion" ocupado={guardando}>{guardando ? "Guardando..." : "Guardar cambios"}</Boton>}
+      >
+        {edicion && (
+          <div className="registrar-generales-container pf-edicion cg-ventana">
+            <form id="cg-edicion" onSubmit={guardarEdicion}>
             {!edicion.anterior.primer_apellido && edicion.persona.tipo_persona === "FISICA" && (
               <div className="pf-aviso">
                 Registro anterior. Nombre capturado: <strong>{edicion.anterior.nombre_completo}</strong>.
@@ -502,11 +445,10 @@ const ConsultarGenerales = ({ onIrExpediente }) => {
             </div>
             <MotivoCambio value={motivo} onChange={setMotivo} />
             {errorEdicion && <p className="mensaje-error">{errorEdicion}</p>}
-            <button type="submit" disabled={guardando}>{guardando ? "Guardando..." : "Guardar cambios"}</button>
-            <button type="button" className="pf-btn" onClick={() => setEdicion(null)}>Cancelar</button>
-          </form>
-        </div>
-      )}
+            </form>
+          </div>
+        )}
+      </Ventana>
     </div>
   );
 };

@@ -8,11 +8,14 @@ const router = express.Router();
 const auth = require('../middleware/auth');
 const ClienteGeneral = require('../models/ClienteGeneral');
 const AlertaCliente = require('../models/AlertaCliente');
+const ModeloRiesgoConfig = require('../models/ModeloRiesgoConfig');
+const { paisesDeRiesgo } = require('../utils/paisesRiesgo');
 const Beneficiario = require('../models/Beneficiario');
 const { rolDe } = require('../utils/accesoExpediente');
 const { registrar } = require('../utils/bitacora');
 const { gradoDe } = require('../utils/riesgoCliente');
 const { LISTAS, buscarTexto, cargarIndice, actualizarDescargas, importarArchivo, estado } = require('../utils/listas');
+const { motivoDe } = require('../utils/listasMotivo');
 const { alertasDeListas } = require('../utils/alertasListas');
 const { sincronizarAlertas } = require('../utils/consolidado');
 
@@ -88,7 +91,7 @@ router.get('/buscar', async (req, res) => {
       sinCargar,
       resultados: resultados.map(({ entrada: e, por }) => ({
         lista: LISTAS[e.lista]?.nombre || e.lista, nombre: e.nombre, alias: (e.alias || []).slice(0, 5),
-        rfc: e.rfc || [], situacion: e.situacion, detalle: e.detalle, por,
+        rfc: e.rfc || [], situacion: e.situacion, detalle: e.detalle, por, motivo: motivoDe(e), datos: e.datos || [],
       })),
     });
   } catch (e) {
@@ -108,6 +111,9 @@ router.get('/aviso-cliente', async (req, res) => {
     if (registros.some((g) => gradoDe(g) === 'ALTO')) motivos.push('Cliente de grado de riesgo alto.');
     if (registros.some((g) => g.pep_extranjera)) motivos.push('Persona políticamente expuesta extranjera.');
     else if (registros.some((g) => g.pep_mexicana)) motivos.push('Persona políticamente expuesta mexicana.');
+
+    const config = await ModeloRiesgoConfig.findOne().sort({ version: -1 }).select('paises').lean();
+    for (const pais of paisesDeRiesgo(registros, config?.paises)) motivos.push(`Nacionalidad o residencia en país de riesgo: ${pais}.`);
 
     const confirmadas = new Set(registros.flatMap((g) => g.consultas_listas || [])
       .filter((c) => c.resultado === 'COINCIDENCIA').map((c) => LISTAS[c.lista]?.nombre || 'otra lista'));

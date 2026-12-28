@@ -19,9 +19,14 @@ const siguienteVersion = async () => ((await MetodologiaRiesgo.findOne().sort({ 
 // Borrador en curso o, si no hay, uno nuevo a partir de la última aprobada.
 async function borradorActual() {
   const guardado = await MetodologiaRiesgo.findOne({ estado: 'BORRADOR' });
-  if (guardado) return guardado;
+  if (guardado) {
+    // completa borradores guardados con la estructura anterior
+    const { parametros } = leerParametros(guardado.parametros);
+    if (parametros) guardado.parametros = parametros;
+    return guardado;
+  }
   const previa = await MetodologiaRiesgo.findOne({ estado: 'APROBADA' }).sort({ version: -1 }).lean();
-  return new MetodologiaRiesgo({ version: await siguienteVersion(), parametros: previa?.parametros || parametrosBorrador() });
+  return new MetodologiaRiesgo({ version: await siguienteVersion(), parametros: (previa && leerParametros(previa.parametros).parametros) || parametrosBorrador() });
 }
 
 router.get('/', async (_req, res) => {

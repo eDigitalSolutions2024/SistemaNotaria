@@ -145,8 +145,9 @@ async function buildFiltroAvisos(req, { incluirEstado = true } = {}) {
       if (!isNaN(d)) filtro.fechaOperacion.$gte = d;
     }
     if (hasta) {
-      const h = new Date(hasta);
-      if (!isNaN(h)) { h.setHours(23, 59, 59, 999); filtro.fechaOperacion.$lte = h; }
+      // fin del día local: con new Date(hasta) a secas se perdía ese mismo día
+      const h = new Date(`${String(hasta).slice(0, 10)}T23:59:59.999`);
+      if (!isNaN(h)) filtro.fechaOperacion.$lte = h;
     }
     if (Object.keys(filtro.fechaOperacion).length === 0) delete filtro.fechaOperacion;
   }

@@ -2,20 +2,41 @@
 // Listas oficialmente reconocidas (Fracc. V): vigencia de cada una, carga de las
 // que no se descargan solas y búsqueda por nombre, RFC o CURP.
 import React, { useCallback, useEffect, useState } from 'react';
+import { Flotante } from './ui/flotantes';
 import axios from 'axios';
-import { Alert, Button, Chip, LinearProgress, TextField } from '@mui/material';
+import { LinearProgress } from '@mui/material';
+import Boton from './ui/Boton';
+import Buscador from './ui/Buscador';
+import Nota from './ui/Nota';
+import Selector from './ui/Selector';
+import Tarjeta from './ui/Tarjeta';
+import TarjetaRevision from './ui/TarjetaRevision';
+import Ventana from './ui/Ventana';
+import ManageSearchIcon from '@mui/icons-material/ManageSearch';
+import { confirmar } from './ui/dialogos';
+import './ui/base.css';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
 const BASE = `${API}/listas`;
-const card = { padding: 12, border: '1px solid #eee', borderRadius: 10, background: '#fff', marginBottom: 10 };
-const celda = { border: '1px solid #e5e7eb', padding: '6px 8px', textAlign: 'left', fontSize: 13, verticalAlign: 'top' };
 
 const fecha = (v) => (v ? new Date(v).toLocaleDateString('es-MX', { dateStyle: 'medium' }) : '—');
+// cada lista publica su fecha a su manera (2026-12-23, "30 de noviembre de 2026"): se muestran igual
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const fechaLista = (v) => {
+  if (!v) return '—';
+  const texto = String(v).match(/^(\d{1,2}) de (\w+) de (\d{4})/i);
+  const iso = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const d = iso ? new Date(+iso[1], +iso[2] - 1, +iso[3])
+    : texto && MESES.includes(texto[2].toLowerCase()) ? new Date(+texto[3], MESES.indexOf(texto[2].toLowerCase()), +texto[1]) : null;
+  return d ? fecha(d) : v;
+};
 const mensajeError = (e, otro) => e?.response?.data?.message || otro;
 
-function Buscador() {
+function BusquedaEnListas() {
   const [q, setQ] = useState('');
+  const [deLista, setDeLista] = useState('');
   const [r, setR] = useState(null);
+  const [viendo, setViendo] = useState(false); // los resultados se ven en una ventana: la pantalla no crece
   const [error, setError] = useState('');
   const [buscando, setBuscando] = useState(false);
 
@@ -23,47 +44,54 @@ function Buscador() {
     if (q.trim().length < 3 || buscando) return;
     setError('');
     setR(null);
+    setDeLista('');
     setBuscando(true);
     try {
       const { data } = await axios.get(`${BASE}/buscar`, { params: { q } });
       setR({ ...data, q });
+      setViendo(true);
     } catch (e) {
       setError(mensajeError(e, 'No se pudo buscar.'));
     }
     setBuscando(false);
   };
 
+  const limpiar = () => { setViendo(false); setQ(''); setR(null); setError(''); setDeLista(''); };
+  const resultados = (r?.resultados || []).filter((x) => !deLista || x.lista === deLista);
+
   return (
-    <div style={card}>
-      <strong>Buscar en las listas</strong>
-      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-        <TextField size="small" fullWidth label="Nombre, razón social, RFC o CURP" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && buscar()} />
-        <Button variant="contained" onClick={buscar} disabled={buscando || q.trim().length < 3}>Buscar</Button>
+    <Tarjeta titulo="Buscar en las listas">
+      <div className="ui-fila" style={{ alignItems: 'flex-end' }}>
+        <Buscador label="Nombre, razón social, RFC o CURP" placeholder="Mínimo 3 letras y Enter…" value={q} onChange={setQ} onKeyDown={(e) => e.key === 'Enter' && buscar()} sx={{ flex: 1, minWidth: 260 }} />
+        <Boton tipo="primario" grande ocupado={buscando} disabled={q.trim().length < 3} onClick={buscar}>Buscar</Boton>
+        <Boton tipo="suave" grande disabled={!r} onClick={() => setViendo(true)} sx={{ '&.MuiButton-root': { width: 170, height: 38 } }}>Ver resultados{r ? ` (${r.total})` : ''}</Boton>
+        <button type="button" className="ui-limpiar" disabled={!q && !r} onClick={limpiar}>Limpiar</button>
       </div>
-      {buscando && <LinearProgress sx={{ mt: 1 }} />}
-      {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
-      {r && (
-        <>
-          {r.sinCargar.length > 0 && <Alert severity="warning" sx={{ mt: 1 }}>No se buscó en: {r.sinCargar.join(', ')} (sin cargar).</Alert>}
-          {r.total === 0 && <Alert severity="info" sx={{ mt: 1 }}>Sin coincidencias para «{r.q}» en las listas cargadas.</Alert>}
-          {r.total > r.resultados.length && <p style={{ color: '#555' }}>Se muestran {r.resultados.length} de {r.total}. Escriba más del nombre.</p>}
-          {r.resultados.map((x, i) => (
-            <div key={i} style={{ ...card, borderLeft: '4px solid #b45309', marginTop: 8, marginBottom: 0 }}>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <Chip size="small" label={x.lista} />
-                <strong>{x.nombre}</strong>
-                {x.situacion && <Chip size="small" variant="outlined" label={x.situacion} />}
-              </div>
-              <div style={{ fontSize: 13, color: '#555' }}>
-                {x.rfc.length > 0 && <div>RFC: {x.rfc.join(', ')}</div>}
-                {x.alias.length > 0 && <div>También: {x.alias.join('; ')}</div>}
-                <div>{x.detalle}</div>
-              </div>
-            </div>
-          ))}
-        </>
-      )}
-    </div>
+      {error && <Nota tono="error">{error}</Nota>}
+      <Ventana abierta={viendo && !!r} onCerrar={() => setViendo(false)} ancho="md" Icono={ManageSearchIcon}
+        tono={r?.total ? 'rojo' : 'verde'}
+        titulo={r?.total ? `${r.total} coincidencia(s) para «${r.q}»` : `Sin coincidencias para «${r?.q}»`}
+        subtitulo="En las listas cargadas">
+        {r && (
+          <div className="ui-pila">
+            {r.sinCargar.length > 0 && <Nota tono="alerta">No se buscó en: {r.sinCargar.join(', ')} (sin cargar).</Nota>}
+            {r.total === 0 && <Nota tono="exito">El nombre no aparece en las listas cargadas.</Nota>}
+            {r.total > r.resultados.length && <span className="ui-conteo">Se muestran {r.resultados.length} de {r.total}. Escriba más del nombre.</span>}
+            {new Set(r.resultados.map((x) => x.lista)).size > 1 && (
+              <Selector label="Lista" textoVacio="Todas las listas" value={deLista} onChange={setDeLista} sx={{ width: 260 }} opciones={[...new Set(r.resultados.map((x) => x.lista))].map((l) => ({ valor: l, texto: l }))} />
+            )}
+            {resultados.map((x, i) => (
+              <TarjetaRevision key={i} tono="naranja"
+                etiquetas={[{ texto: x.lista }, x.situacion && { texto: x.situacion, clase: 'ui-estado' }]}
+                motivo={x.motivo}
+                datos={[['RFC', x.rfc?.join(', ')], ['También conocido como', x.alias?.join('; ')], ['Detalle', x.detalle], ...(x.datos || []).map((d) => [d.nombre, d.valor])]}>
+                <p><strong>{x.nombre}</strong></p>
+              </TarjetaRevision>
+            ))}
+          </div>
+        )}
+      </Ventana>
+    </Tarjeta>
   );
 }
 
@@ -100,11 +128,11 @@ export default function ListasOficiales({ esAdmin }) {
     return fallos ? `Se revisaron las listas; ${fallos} no se pudo actualizar (vea la tabla).` : 'Listas públicas revisadas y clientes comparados.';
   }, 'No se pudo actualizar.');
 
-  const subir = (lista, ev) => {
+  const subir = async (lista, ev) => {
     const archivo = ev.target.files?.[0];
     ev.target.value = '';
     if (!archivo) return;
-    if (lista.total && !window.confirm(`El archivo reemplaza por completo la lista «${lista.nombre}» (${lista.total} nombres). ¿Continuar?`)) return;
+    if (lista.total && !await confirmar(`El archivo reemplaza por completo la lista «${lista.nombre}» (${lista.total} nombres). ¿Continuar?`)) return;
     const fd = new FormData();
     fd.append('archivo', archivo);
     ejecutar(async () => {
@@ -114,41 +142,39 @@ export default function ListasOficiales({ esAdmin }) {
   };
 
   return (
-    <>
-      <Buscador />
-      {error && <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert>}
-      {aviso && <Alert severity="success" sx={{ mb: 1 }}>{aviso}</Alert>}
-      <div style={card}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-          <strong style={{ flex: 1 }}>Listas cargadas</strong>
-          {esAdmin && <Button size="small" variant="outlined" disabled={ocupado} onClick={actualizar}>Actualizar listas públicas ahora</Button>}
-        </div>
-        {(ocupado || !listas) && <LinearProgress sx={{ mb: 1 }} />}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <BusquedaEnListas />
+      {error && <Nota tono="error">{error}</Nota>}
+      <Flotante mensaje={aviso} />
+      <Tarjeta titulo="Listas cargadas" accion={esAdmin && <Boton tipo="borde" ocupado={ocupado} disabled={ocupado} onClick={actualizar}>Actualizar listas públicas ahora</Boton>}>
+        {(ocupado || !listas) && <LinearProgress />}
         {listas && (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <div className="ui-table-wrap">
+            <table className="ui-table ui-centrada" style={{ minWidth: 800 }}>
+              <colgroup>{['26%', '12%', '15%', '15%', '13%', '19%'].map((width, i) => <col key={i} style={{ width }} />)}</colgroup>
               <thead>
-                <tr>{['Lista', 'Nombres', 'Fecha de la lista', 'Cargada', 'Última revisión', ''].map((t, i) => <th key={i} style={celda}>{t}</th>)}</tr>
+                <tr>{['Lista', 'Nombres', 'Fecha de la lista', 'Cargada', 'Última revisión', 'Archivo'].map((t) => <th key={t}>{t}</th>)}</tr>
               </thead>
               <tbody>
                 {listas.map((l) => (
                   <tr key={l.clave}>
-                    <td style={celda}>
-                      {l.nombre}
+                    <td>
+                      <strong>{l.nombre}</strong>
                       {l.error && <div style={{ color: '#b91c1c' }}>{l.error}</div>}
                     </td>
-                    <td style={celda}>{l.total || <Chip size="small" color="warning" label="Sin cargar" />}</td>
-                    <td style={celda}>{l.publicada || '—'}</td>
-                    <td style={celda}>{fecha(l.cargada)}{l.archivo && <div style={{ color: '#555' }}>{l.archivo} · {l.usuario}</div>}</td>
-                    <td style={celda}>{l.porArchivo ? '—' : fecha(l.revisada)}</td>
-                    <td style={celda}>
+                    <td>{l.total ? l.total.toLocaleString('es-MX') : <span className="ui-accion alerta">Sin cargar</span>}</td>
+                    <td>{fechaLista(l.publicada)}</td>
+                    <td>{fecha(l.cargada)}{l.archivo && <div className="ui-conteo">{l.archivo} · {l.usuario}</div>}</td>
+                    <td>{l.porArchivo ? '—' : fecha(l.revisada)}</td>
+                    <td>
                       {l.porArchivo && esAdmin && (
-                        <Button size="small" component="label" disabled={ocupado}>
+                        <Boton tipo="suave" component="label" disabled={ocupado}>
                           Cargar archivo
                           <input type="file" hidden accept=".xlsx,.csv,.txt" onChange={(e) => subir(l, e)} />
-                        </Button>
+                        </Boton>
                       )}
                       {l.porArchivo && !esAdmin && 'La carga el administrador'}
+                      {!l.porArchivo && <span className="ui-conteo">Automática</span>}
                     </td>
                   </tr>
                 ))}
@@ -156,12 +182,12 @@ export default function ListasOficiales({ esAdmin }) {
             </table>
           </div>
         )}
-        <p style={{ fontSize: 12, color: '#555', marginBottom: 0 }}>
+        <span className="ui-conteo">
           Las listas del SAT, OFAC y Naciones Unidas se revisan cada día. Las de Personas Bloqueadas y PEP no se pueden
           descargar: se cargan en Excel o CSV con una columna «Nombre» y, si las hay, «RFC», «CURP» y «Detalle».
           Los países de riesgo y regímenes fiscales preferentes se capturan en Metodología de riesgos → Modelo por cliente.
-        </p>
-      </div>
-    </>
+        </span>
+      </Tarjeta>
+    </div>
   );
 }

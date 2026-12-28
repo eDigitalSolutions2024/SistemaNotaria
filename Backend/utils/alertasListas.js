@@ -2,6 +2,7 @@
 const ClienteGeneral = require('../models/ClienteGeneral');
 const Beneficiario = require('../models/Beneficiario');
 const ExpedienteCambio = require('../models/ExpedienteCambio');
+const { motivoDe } = require('./listasMotivo');
 const { LISTAS, SIN_ALERTA, coincidencias, cargarIndice } = require('./listas');
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -40,7 +41,8 @@ function alertasDeListas(persona, indice, beneficiarios) {
       const quien = s.relacion ? norm(s.nombre) : '';
       const resto = [entrada.lista, entrada.clave, entrada.situacion || '', quien].join('|');
       const llave = `LISTA|${persona.clave}|${resto}`;
-      if (salida.has(llave) && por === 'nombre') continue;
+      if (salida.has(llave) && por.startsWith('nombre')) continue;
+      const parcial = por === 'nombre parcial';
       const lista = LISTAS[entrada.lista]?.nombre || entrada.lista;
       salida.set(llave, {
         persona: persona.clave,
@@ -55,9 +57,10 @@ function alertasDeListas(persona, indice, beneficiarios) {
         coincidencia: {
           lista: entrada.lista, clave: entrada.clave, nombre: entrada.nombre, situacion: entrada.situacion || '',
           detalle: entrada.detalle || '', rfc: entrada.rfc || [], por, relacion: s.relacion, sujeto: s.nombre,
+          motivo: motivoDe(entrada), datos: (entrada.datos || []).map((d) => ({ nombre: d.nombre, valor: d.valor })),
         },
-        mensaje: `Posible coincidencia por ${por} en la lista ${lista}: ${s.relacion ? `${s.relacion.toLowerCase()} «${s.nombre}»` : `«${s.nombre}»`} `
-          + `con «${entrada.nombre}»${entrada.situacion ? ` (${entrada.situacion})` : ''}. Revise y confirme o descarte.`,
+        mensaje: `${parcial ? 'Aviso: coincidencia parcial de nombre (falta o sobra un apellido o nombre)' : `Posible coincidencia por ${por}`} en la lista ${lista}: ${s.relacion ? `${s.relacion.toLowerCase()} «${s.nombre}»` : `«${s.nombre}»`} `
+          + `con «${entrada.nombre}»${entrada.situacion ? ` (${entrada.situacion})` : ''}. ${parcial ? 'No se puede saber si es la misma persona: capture el nombre completo y el RFC o CURP, y después confirme o descarte.' : 'Revise y confirme o descarte.'}`,
       });
     }
   }

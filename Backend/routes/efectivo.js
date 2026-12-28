@@ -12,6 +12,7 @@ const AvisoPLD = require('../models/AvisoPLD');
 const Recibo = require('../models/Recibo');
 const ClienteGeneral = require('../models/ClienteGeneral');
 const { rolDe } = require('../utils/accesoExpediente');
+const coincide = require('../utils/coincide');
 const { registrar } = require('../utils/bitacora');
 const { FORMAS_PAGO, textoPagos } = require('../utils/formasPago');
 const { CATEGORIAS, EN_EFECTIVO, evaluarPago, mensajeProhibido, leerPago } = require('../utils/efectivo');
@@ -39,9 +40,11 @@ async function actoDe(e) {
   };
 }
 
-async function respuesta(e) {
+// Cambiar qué se transmite puede quitar el límite de efectivo: solo el administrador.
+async function respuesta(e, req) {
   const r = evaluarPago(await actoDe(e));
   return {
+    puedeCambiarCategoria: rolDe(req.user) === 'ADMIN',
     pago: e.pagoOperacion || null,
     evaluacion: { ...r, mensajeProhibido: r.prohibido ? mensajeProhibido(r) : '' },
     categorias: Object.fromEntries(Object.entries(CATEGORIAS).map(([k, v]) => [k, v.nombre])),
@@ -52,7 +55,7 @@ router.get('/escritura/:id', captura, async (req, res) => {
   try {
     const e = await Escritura.findById(req.params.id).lean();
     if (!e) return res.status(404).json({ message: 'Escritura no encontrada.' });
-    res.json(await respuesta(e));
+    res.json(await respuesta(e, req));
   } catch (error) {
     console.error('Pago de la operación:', error);
     res.status(500).json({ message: 'Error al consultar el pago.' });
@@ -67,6 +70,12 @@ router.put('/escritura/:id', captura, async (req, res) => {
     const e = await Escritura.findById(req.params.id).lean();
     if (!e) return res.status(404).json({ message: 'Escritura no encontrada.' });
     const previo = e.pagoOperacion;
+    if (rolDe(req.user) !== 'ADMIN') {
+      if (pago.categoria && pago.categoria !== previo?.categoria) {
+        return res.status(403).json({ message: 'Solo el administrador puede cambiar «Qué se transmite».' });
+      }
+      pago.categoria = previo?.categoria || '';
+    }
     const motivo = String(req.body?.motivo || '').trim().slice(0, 300);
     if (previo?.pagos?.length && !motivo) return res.status(400).json({ message: 'Escriba el motivo del cambio.' });
 
@@ -86,7 +95,7 @@ router.put('/escritura/:id', captura, async (req, res) => {
     });
     await processEscritura(e._id, usuario); // el aviso toma el precio capturado
     await sincronizarAlertas(); // la alerta aparece o desaparece de inmediato
-    res.json(await respuesta(await Escritura.findById(e._id).lean()));
+    res.json(await respuesta(await Escritura.findById(e._id).lean(), req));
   } catch (error) {
     console.error('Guardar pago de la operación:', error);
     res.status(500).json({ message: 'Error al guardar el pago.' });
@@ -138,6 +147,7 @@ async function registro(req) {
       filas.push({
         fecha: p.fecha || diaISO(e.fecha), origen: 'Operación', referencia: `Escritura ${e.numeroControl}`, quien: e.cliente || '',
         concepto: e.tipoTramite || '', abogado: e.abogado || '', forma: p.forma, monto: p.monto, prohibido: r.prohibido,
+        explicacion: r.prohibido ? mensajeProhibido(r) : '',
       });
     }
   }
@@ -166,9 +176,16 @@ router.get('/registro', consulta, async (req, res) => {
   }
 });
 
+// El Excel trae lo mismo que se ve en la tabla: además de las fechas, sus filtros.
+function comoEnPantalla(filas, { origen, forma, abogado, q }) {
+  return filas.filter((f) => (!origen || f.origen === origen) && (!forma || f.forma === forma) && (!abogado || f.abogado === abogado)
+    && (!q || coincide(q, f.fecha.split('-').reverse().join('/'), f.origen, f.referencia, f.quien, f.concepto, f.abogado, FORMAS_PAGO[f.forma], f.monto, f.prohibido ? 'prohibido' : '')));
+}
+
 router.get('/registro.xlsx', consulta, async (req, res) => {
   try {
-    const { filas, desde, hasta } = await registro(req);
+    const { filas: todas, desde, hasta } = await registro(req);
+    const filas = comoEnPantalla(todas, req.query);
     const libro = new ExcelJS.Workbook();
     const hoja = libro.addWorksheet('Efectivo y metales');
     hoja.columns = [['Fecha', 'fecha', 12], ['Origen', 'origen', 20], ['Referencia', 'referencia', 18], ['Cliente', 'quien', 34], ['Concepto', 'concepto', 30], ['Abogado', 'abogado', 22], ['Forma de pago', 'forma', 18], ['Monto', 'monto', 16], ['Prohibido (art. 32)', 'prohibido', 18]]

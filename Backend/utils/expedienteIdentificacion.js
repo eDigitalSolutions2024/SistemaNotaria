@@ -1,8 +1,8 @@
 // Backend/utils/expedienteIdentificacion.js
 // Requisitos del expediente único de identificación según las Reglas de
-// Carácter General de la LFPIORPI: Anexo 3 (persona física mexicana o
-// extranjera residente) y Anexo 4 (persona moral mexicana).
-// Pendientes: Anexos 5 y 6 (extranjeros no residentes) y 8 (fideicomisos).
+// Carácter General de la LFPIORPI (Acuerdo 115/2026): Anexo 3 (persona física
+// mexicana o extranjera residente), 4 (persona moral mexicana), 5 (extranjero
+// visitante), 6 (persona moral extranjera) y 8 (fideicomiso).
 //
 // Es el ÚNICO lugar donde se define qué campos y documentos son obligatorios.
 
@@ -10,7 +10,12 @@ const { documentosRiesgo } = require('./riesgoCliente');
 const txt = (v) => String(v ?? '').trim();
 const sinAcentos = (v) => txt(v).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 const esMexico = (pais) => ['', 'MEXICO', 'MX', 'MEXICANA'].includes(sinAcentos(pais));
-const esMoral = (p) => p?.tipo_persona === 'MORAL';
+const esFideicomiso = (p) => p?.tipo_persona === 'FIDEICOMISO';
+// El fideicomiso se trata como persona moral donde el anexo no hace diferencia
+const esMoral = (p) => p?.tipo_persona === 'MORAL' || esFideicomiso(p);
+const esExtranjero = (p) => !esMexico(p?.pais_nacionalidad);
+const esVisitante = (p) => !esMoral(p) && esExtranjero(p) && p?.condicion_estancia === 'VISITANTE';
+const esMoralExtranjera = (p) => p?.tipo_persona === 'MORAL' && esExtranjero(p);
 
 let isoPorNombre = null;
 function codigoPais(nombre) {
@@ -47,6 +52,11 @@ const IDENTIFICACION = [
   ['identificacion_numero', 'Número de identificación'],
 ];
 
+// Domicilio fuera de México: municipio y entidad son "en su caso" (Anexos 5 y 6)
+const domicilioDe = (p) => (esMexico(p.pais_domicilio)
+  ? DOMICILIO
+  : DOMICILIO.filter(([c]) => !['municipio', 'entidad_federativa'].includes(c)));
+
 // Lo que completa el abogado en el expediente; recepción no lo captura.
 const CAMPOS_COMPLEMENTO = [
   'monto_mensual_estimado', 'actos_mensuales_estimados', 'origen_recursos', 'destino_recursos', 'proposito_relacion',
@@ -55,7 +65,7 @@ const CAMPOS_COMPLEMENTO = [
   'actua_como_apoderado', 'conoce_beneficiario_controlador',
   'beneficiarios_controladores', 'bc_procedimiento', 'bc_excepcion', 'bc_clave_pizarra',
   'pep_mexicana', 'pep_cargo', 'pep_ingresos', 'motivo_operar_mexico', 'grado_riesgo', 'justificacion_riesgo',
-  'pep_extranjera', 'consultas_listas', 'riesgo_alto',
+  'pep_extranjera', 'consultas_listas', 'riesgo_alto', 'tiene_documento_migratorio',
 ];
 
 // Devuelve las etiquetas de los datos que faltan para cumplir el anexo.
@@ -67,26 +77,35 @@ function camposFaltantes(p = {}, { soloBasicos = false } = {}) {
   };
 
   pedir(p, [['tipo_acto', 'Tipo de acto u operación']]);
+  // El teléfono no se exige: los anexos lo piden solo "cuando cuenten con aquél"
 
-  if (esMoral(p)) {
+  const pedirRepresentante = (prefijo, conClave) => {
+    const r = p.representante || {};
+    pedir(r, [
+      ['nombres', 'Nombre(s)'],
+      ['primer_apellido', 'Primer apellido'],
+      ['fecha_nacimiento', 'Fecha de nacimiento'],
+      ...IDENTIFICACION,
+    ], prefijo);
+    if (conClave && !txt(r.rfc) && !txt(r.curp)) faltan.push(prefijo + 'RFC o CURP');
+  };
+
+  if (esFideicomiso(p)) {
+    pedir(p, [
+      ['denominacion', 'Denominación o razón social del fiduciario'],
+      ['fideicomiso_numero', 'Número o identificador del fideicomiso'],
+    ]);
+    if (!soloBasicos) pedirRepresentante('Delegado fiduciario: ', true);
+  } else if (esMoral(p)) {
     pedir(p, [
       ['denominacion', 'Denominación o razón social'],
       ['fecha_constitucion', 'Fecha de constitución'],
       ['pais_nacionalidad', 'País de nacionalidad'],
       ['ocupacion', 'Actividad, giro u objeto social'],
-      ...DOMICILIO,
-      ['telefono_principal', 'Teléfono'],
+      ...(esMoralExtranjera(p) ? domicilioDe(p) : DOMICILIO),
     ]);
-    if (!soloBasicos) {
-      const r = p.representante || {};
-      pedir(r, [
-        ['nombres', 'Nombre(s)'],
-        ['primer_apellido', 'Primer apellido'],
-        ['fecha_nacimiento', 'Fecha de nacimiento'],
-        ...IDENTIFICACION,
-      ], 'Representante: ');
-      if (!txt(r.rfc) && !txt(r.curp)) faltan.push('Representante: RFC o CURP');
-    }
+    // un representante extranjero puede no tener RFC ni CURP
+    if (!soloBasicos) pedirRepresentante('Representante: ', !esMoralExtranjera(p));
   } else {
     pedir(p, [
       ['nombres', 'Nombre(s)'],
@@ -94,6 +113,7 @@ function camposFaltantes(p = {}, { soloBasicos = false } = {}) {
       ['fecha_nacimiento', 'Fecha de nacimiento'],
       ['pais_nacimiento', 'País de nacimiento'],
       ['pais_nacionalidad', 'País de nacionalidad'],
+      ...(esExtranjero(p) ? [['condicion_estancia', 'Condición de estancia en México']] : []),
       ...(esMexico(p.pais_nacimiento)
         ? [['lugar_nacimiento_estado', 'Estado de nacimiento'], ['lugar_nacimiento_ciudad', 'Ciudad de nacimiento']]
         : []),
@@ -102,8 +122,7 @@ function camposFaltantes(p = {}, { soloBasicos = false } = {}) {
       ...(txt(p.estado_civil) === 'Casado/a'
         ? [['estado_civil_con_quien', 'Con quién se casó'], ['estado_civil_lugar_fecha', 'Lugar y fecha de matrimonio'], ['estado_civil_regimen', 'Régimen matrimonial']]
         : []),
-      ...DOMICILIO,
-      ['telefono_principal', 'Teléfono principal'],
+      ...(esVisitante(p) ? domicilioDe(p) : DOMICILIO),
       ...(soloBasicos ? [] : [
         ...IDENTIFICACION,
         ['conoce_beneficiario_controlador', '¿Conoce la existencia de un Beneficiario Controlador?'],
@@ -115,7 +134,7 @@ function camposFaltantes(p = {}, { soloBasicos = false } = {}) {
 
 /* ── Beneficiario Controlador ── */
 const nombreBC = (b = {}) => [b.nombres, b.primer_apellido, b.segundo_apellido].map(txt).filter(Boolean).join(' ');
-const requiereBC = (p = {}) => (esMoral(p)
+const requiereBC = (p = {}) => (esFideicomiso(p) ? true : esMoral(p)
   ? !(p.bc_excepcion === 'DERECHO_PUBLICO' || (p.bc_excepcion === 'BOLSA' && txt(p.bc_clave_pizarra)))
   : p.conoce_beneficiario_controlador === 'SI');
 
@@ -127,7 +146,7 @@ function faltantesDeBC(b = {}, moral) {
     ['fecha_nacimiento', 'Fecha de nacimiento'], ['pais_nacionalidad', 'País de nacionalidad'],
     ...(moral ? [['criterio', 'Criterio de identificación']] : [
       ['pais_nacimiento', 'País de nacimiento'], ['ocupacion', 'Actividad u ocupación'],
-      ...DOMICILIO, ['telefono_principal', 'Teléfono'], ...IDENTIFICACION,
+      ...DOMICILIO, ...IDENTIFICACION,
     ]),
   ];
   const faltan = lista.filter(([c]) => !txt(b[c])).map(([, e]) => e);
@@ -215,7 +234,9 @@ const unir = (...partes) => partes.map(txt).filter(Boolean).join(' ');
 // (nombre_completo, domicilio, lugar_nacimiento) a partir de los desglosados.
 function componerDerivados(p = {}) {
   const doc = { ...p };
-  if (esMoral(doc)) {
+  if (esFideicomiso(doc)) {
+    doc.nombre_completo = unir(txt(doc.fideicomiso_numero) ? `Fideicomiso ${txt(doc.fideicomiso_numero)} —` : 'Fideicomiso —', doc.denominacion);
+  } else if (esMoral(doc)) {
     doc.nombre_completo = txt(doc.denominacion);
   } else {
     const nombre = unir(doc.nombres, doc.primer_apellido, doc.segundo_apellido);
@@ -246,13 +267,25 @@ function domicilioCompleto(d = {}) {
 function documentosRequeridos(p = {}) {
   const lista = [];
   const add = (etiqueta, categorias) => lista.push({ etiqueta, categorias });
-  if (esMoral(p)) {
-    add('Instrumento constitutivo inscrito', ['Acta constitutiva']);
+  if (esFideicomiso(p)) {
+    add('Instrumento de constitución del fideicomiso', ['Contrato de fideicomiso']);
     if (txt(p.rfc)) add('Cédula de Identificación Fiscal', ['Const. Sit. Fiscal']);
+    if (!p.poderes_en_acta) add('Poder del delegado fiduciario', ['Poder']);
+    add('Identificación del delegado fiduciario', ['Identificación']);
+    add('Soporte de la identificación del Beneficiario Controlador', ['Soporte Beneficiario Controlador']);
+  } else if (esMoral(p)) {
+    add(esMoralExtranjera(p) ? 'Documento que compruebe su constitución' : 'Instrumento constitutivo inscrito', ['Acta constitutiva']);
+    if (txt(p.rfc) || txt(p.num_identificacion_fiscal)) add('Cédula o comprobante de identificación fiscal', ['Const. Sit. Fiscal']);
     add('Comprobante de domicilio (máx. 3 meses)', ['Comprobante de domicilio', 'Agua', 'Luz']);
     if (!p.poderes_en_acta) add('Poder del representante', ['Poder']);
     add('Identificación del representante', ['Identificación']);
     if (requiereBC(p)) add('Soporte de la identificación del Beneficiario Controlador', ['Soporte Beneficiario Controlador']);
+  } else if (esVisitante(p)) {
+    add('Pasaporte o identificación oficial de su país', ['Identificación']);
+    if (p.tiene_documento_migratorio) add('Documento del Instituto Nacional de Migración', ['Documento migratorio']);
+    if (p.domicilio_coincide_id !== true) add('Comprobante de domicilio (máx. 3 meses)', ['Comprobante de domicilio', 'Agua', 'Luz']);
+    add('Constancia firmada sobre Beneficiario Controlador', ['Constancia Beneficiario Controlador']);
+    if (p.actua_como_apoderado) add('Carta poder o poder notarial', ['Poder']);
   } else {
     add('Identificación oficial vigente', ['Identificación']);
     if (txt(p.curp) || txt(p.rfc)) add('CURP o Cédula de Identificación Fiscal', ['CURP', 'Const. Sit. Fiscal']);
@@ -288,7 +321,7 @@ function datosComparecientePLD(p = {}, formatearFecha) {
     return {
       tipoPersona: 'MORAL',
       nombreCompleto: p.nombre_completo || undefined,
-      denominacionRazon: p.denominacion || p.nombre_completo || undefined,
+      denominacionRazon: (esFideicomiso(p) ? p.nombre_completo : p.denominacion || p.nombre_completo) || undefined,
       fechaConstitucion: formatearFecha(p.fecha_constitucion),
       fechaNacimiento: undefined,
       curp: undefined,
@@ -320,5 +353,7 @@ module.exports = {
   beneficiariosPLD,
   limpiarBeneficiarios,
   esMoral,
+  esFideicomiso,
+  esVisitante,
   esMexico,
 };

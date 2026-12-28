@@ -1,7 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import Select from 'react-select';
+import RequestQuoteIcon from '@mui/icons-material/RequestQuote';
+import { Flotante } from './ui/flotantes';
 import axios from 'axios';
 import '../css/Presupuesto.css';
+import SelectorForm from './ui/SelectorForm';
+import Ventana from './ui/Ventana';
+import CampoTexto from './ui/CampoTexto';
+import Boton from './ui/Boton';
+import Presencia from './ui/Presencia';
+import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined';
 import { useAuth } from '../auth/AuthContext';
 import { attachAuthInterceptor } from '../auth/httpAuth';
 import ConsultarPresupuestosModal from "../components/ConsultarPresupuestosModal";
@@ -52,6 +59,45 @@ const parseNum = (v) => {
 
 const MIN_TOTAL_HONORARIOS = 5000;
 
+
+const CARGOS = [
+  ['isr', 'I.S.R.'],
+  ['isrAdquisicion', 'I.S.R. Adquisición'],
+  ['traslacionDominio', 'Traslación de Dominio'],
+  ['traslacionDominio2', 'Traslación de dominio (2)'],
+  ['traslacionDominioRecargos', 'Traslación dominio recargos'],
+  ['registroPublico', 'Registro público'],
+  ['registroPubVtaHip', 'Reg. pub. Vta/Hipot.'],
+  ['registroPubPoderes', 'Reg. pub. poderes'],
+  ['registroPubOtros', 'Reg. pub. otros'],
+  ['registroPublicoRecargos', 'Reg. pub. recargos'],
+];
+const OTROS_CARGOS = [
+  ['solicPermiso', 'Solicitud permiso'],
+  ['avisoPermiso', 'Aviso permiso'],
+  ['ivaLocalComerc', 'IVA local comerc.'],
+  ['actosJuridicos', 'Actos jurídicos'],
+  ['costoAvaluo', 'Costo avalúo'],
+  ['gastosGestiones', 'Gastos y gestiones'],
+  ['impuestoCedular', 'Impuesto cedular'],
+  ['impuestoPredial', 'Impuesto predial'],
+  ['tramiteForaneo', 'Trámite foráneo'],
+  ['otrosConceptos', 'Otros conceptos'],
+  ['certificados1', 'Certificados (1)'],
+  ['certificados2', 'Certificados (2)'],
+  ['certificados3', 'Certificados (3)'],
+];
+
+const pesos = (n) => n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+
+// cantidad con signo de pesos; en gris lo que calcula el sistema
+function Dinero({ calculado, ...resto }) {
+  return (
+    <span className={`pres-dinero${calculado ? ' calculado' : ''}`}>
+      <input type="number" step="0.01" {...resto} />
+    </span>
+  );
+}
 
 const initialForm = {
   clienteId: '',
@@ -157,7 +203,8 @@ export default function Presupuesto() {
   };
 
   const [openClienteExpress, setOpenClienteExpress] = useState(false);
-const [clienteExpressNombre, setClienteExpressNombre] = useState('');
+const [express, setExpress] = useState({ nombres: '', paterno: '', materno: '' });
+const [errorExpress, setErrorExpress] = useState('');
 const [savingClienteExpress, setSavingClienteExpress] = useState(false);
 
   useEffect(() => {
@@ -288,12 +335,16 @@ useEffect(() => {
   setError('');
   setSuccess('');
 
-  const nombre = clienteExpressNombre.trim();
+  const nombres = express.nombres.trim();
+  const paterno = express.paterno.trim();
+  const materno = express.materno.trim();
+  setErrorExpress('');
 
-  if (!nombre) {
-    setError('Escribe el nombre del cliente');
+  if (nombres.length < 2 || paterno.length < 2 || materno.length < 2) {
+    setErrorExpress('Escribe el nombre, el apellido paterno y el materno del cliente.');
     return;
   }
+  const nombre = [nombres, paterno, materno].filter(Boolean).join(' ');
 
   try {
     setSavingClienteExpress(true);
@@ -323,12 +374,12 @@ useEffect(() => {
       }));
     }
 
-    setClienteExpressNombre('');
     setOpenClienteExpress(false);
     setSuccess('Cliente express creado correctamente');
   } catch (err) {
     console.error(err);
-    setError(err.response?.data?.message || 'Error al crear cliente express');
+    // el aviso del servidor se muestra dentro de la ventana
+    setErrorExpress(err.response?.data?.mensaje || err.response?.data?.message || 'Error al crear cliente express');
   } finally {
     setSavingClienteExpress(false);
   }
@@ -511,6 +562,9 @@ const honorariosMinOk = useMemo(
     totalHonorariosNum,
   ]);
 
+  // solo para el resumen: suma de una columna
+  const sumaDe = (lista) => lista.reduce((s, [name]) => s + parseNum(form.cargos[name]), 0);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -650,7 +704,7 @@ const honorariosMinOk = useMemo(
       {/* ✅ Header con botón arriba */}
       <div className="pres-header" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
         <div>
-          <h1>Presupuesto</h1>
+          <h1 className="con-icono"><span className="titulo-icono"><RequestQuoteIcon /></span>Presupuesto</h1>
           <p>
             {editingId
               ? 'Editando un presupuesto existente — se guardará como nueva versión con motivo.'
@@ -675,275 +729,203 @@ const honorariosMinOk = useMemo(
       </div>
 
       {error && <div className="pres-alert pres-alert-error">{error}</div>}
-      {success && <div className="pres-alert pres-alert-success">{success}</div>}
+      <Flotante mensaje={success} />
 
       <form className="pres-layout" onSubmit={handleSubmit}>
-        <section className="pres-card pres-card-wide">
-          <h2 className="pres-card-title">Datos del cliente</h2>
+        <div className="pres-principal">
+          <section className="pres-card">
+            <div className="pres-datos">
+              <div className="pres-cliente">
+                <SelectorForm
+                  label="Cliente" value={form.clienteId} texto={selectedClienteOption?.label || ''}
+                  placeholder={loadingClientes ? 'Cargando…' : 'Selecciona un cliente...'}
+                  opciones={clienteOptions.map((o) => ({ valor: o.value, texto: o.label }))}
+                  onChange={(v) => handleClienteChange(clienteOptions.find((o) => o.value === v) || null)}
+                />
+                <button
+                  type="button"
+                  className="pres-btn pres-cliente-btn"
+                  onClick={() => {
+                    setExpress({ nombres: '', paterno: '', materno: '' });
+                    setErrorExpress('');
+                    setOpenClienteExpress(true);
+                  }}
+                >
+                  + Cliente express
+                </button>
+              </div>
 
-          <div className="pres-row">
-  <div className="pres-field pres-field-full">
-    <label>Cliente</label>
-
-    <div className="pres-cliente-row">
-  <div className="pres-cliente-select">
-    <Select
-      options={clienteOptions}
-      value={selectedClienteOption}
-      onChange={handleClienteChange}
-      isLoading={loadingClientes}
-      placeholder="Selecciona un cliente..."
-      classNamePrefix="pres-select"
-      isClearable
-    />
-  </div>
-
-  <button
-    type="button"
-    className="pres-btn pres-cliente-btn"
-    onClick={() => {
-      setClienteExpressNombre('');
-      setOpenClienteExpress(true);
-    }}
-  >
-    + Cliente express
-  </button>
-</div>
-  </div>
-</div>
-
-          <div className="pres-row pres-row-2">
-            <div className="pres-field">
-              <label>Responsable / Abogado</label>
-              <input readOnly type="text" name="responsable" value={form.responsable} />
-            </div>
-
-            <div className="pres-field">
-              <label>Tipo de trámite</label>
-              <Select
-                options={tramiteOptions}
-                value={form.tipoTramite}
-                onChange={(o) => setForm((p) => ({ ...p, tipoTramite: o }))}
-                classNamePrefix="pres-select"
+              <SelectorForm
+                label="Tipo de trámite" limpiable={false} sinBusqueda
+                value={form.tipoTramite?.value} texto={form.tipoTramite?.label || ''}
+                opciones={tramiteOptions.map((o) => ({ valor: o.value, texto: o.label }))}
+                onChange={(v) => setForm((p) => ({ ...p, tipoTramite: tramiteOptions.find((o) => o.value === v) }))}
               />
-            </div>
-
-            <div className="pres-field">
-              <label>Año Derechos Registro</label>
-              <Select
-                options={anioRegistroOptions}
-                value={form.anioRegistro}
-                onChange={(o) => setForm((p) => ({ ...p, anioRegistro: o }))}
-                classNamePrefix="pres-select"
+              <SelectorForm
+                label="Año Derechos Registro" limpiable={false}
+                value={form.anioRegistro?.value} texto={form.anioRegistro?.label || ''}
+                opciones={anioRegistroOptions.map((o) => ({ valor: o.value, texto: o.label }))}
+                onChange={(v) => setForm((p) => ({ ...p, anioRegistro: anioRegistroOptions.find((o) => o.value === v) }))}
               />
-            </div>
-          </div>
-
-          <div className="pres-divider" />
-
-          <h3 className="pres-subtitle">Datos de cálculo</h3>
-
-          <div className="pres-row pres-row-3">
-            <div className="pres-field">
-              <label>Valor de operación</label>
-              <input
-                type="number"
-                step="0.01"
-                name="valorOperacion"
-                value={form.valorOperacion}
-                onChange={handleBasicChange}
-              />
+              <div className="pres-field">
+                <label>Responsable / Abogado</label>
+                <input readOnly type="text" name="responsable" className="pres-auto" value={form.responsable} />
+              </div>
             </div>
 
-            <div className="pres-field">
-              <label>Valor Terreno</label>
-              <input
-                type="number"
-                step="0.01"
-                name="valorTerreno"
-                value={form.valorTerreno}
-                onChange={handleBasicChange}
-              />
+            <div className="pres-valores">
+              {[
+                ['valorOperacion', 'Valor de operación'],
+                ['valorTerreno', 'Valor Terreno'],
+                ['valorConstruccion', 'Valor Construcción'],
+              ].map(([name, label]) => (
+                <div className="pres-field" key={name}>
+                  <label>{label}</label>
+                  <Dinero name={name} value={form[name]} onChange={handleBasicChange} />
+                </div>
+              ))}
             </div>
 
-            <div className="pres-field">
-              <label>Valor Construcción</label>
-              <input
-                type="number"
-                step="0.01"
-                name="valorConstruccion"
-                value={form.valorConstruccion}
-                onChange={handleBasicChange}
-              />
+            {String(form.valorOperacion).trim() !== '' &&
+              (String(form.valorTerreno).trim() !== '' || String(form.valorConstruccion).trim() !== '') && (
+                <small className={`pres-coincide${datosCalculo.coincide ? ' ok' : ''}`}>
+                  {datosCalculo.coincide
+                    ? '✔ Terreno + Construcción coincide con Valor de operación'
+                    : `✖ La suma (${datosCalculo.suma.toLocaleString('es-MX')}) debe ser igual al Valor de operación`}
+                </small>
+              )}
+          </section>
 
-              {String(form.valorOperacion).trim() !== '' &&
-                (String(form.valorTerreno).trim() !== '' || String(form.valorConstruccion).trim() !== '') && (
-                  <small
-                    style={{
-                      display: 'block',
-                      marginTop: 6,
-                      fontWeight: 600,
-                      color: datosCalculo.coincide ? '#167d3d' : '#b42318',
-                    }}
-                  >
-                    {datosCalculo.coincide
-                      ? '✔ Terreno + Construcción coincide con Valor de operación'
-                      : `✖ La suma (${datosCalculo.suma.toLocaleString('es-MX')}) debe ser igual al Valor de operación`}
-                  </small>
-                )}
-            </div>
-          </div>
-        </section>
+          <section className="pres-columnas">
+            <div className="pres-columna">
+            <div className="pres-card pres-conceptos">
+              <h2 className="pres-card-title">Honorarios</h2>
 
-        <section className="pres-grid-3">
-          <div className="pres-card">
-            <h2 className="pres-card-title">Honorarios</h2>
-
-            <div className="pres-field">
-              <label>Porcentaje honorarios</label>
-              <Select
-                options={porcentajeHonorariosOptions}
-                value={form.honorariosCalc.porcentaje}
-                onChange={(o) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    honorariosCalc: { ...prev.honorariosCalc, porcentaje: o },
-                  }))
-                }
-                classNamePrefix="pres-select"
-              />
-            </div>
-
-            {[
-              ['honorarios', 'Honorarios'],
-              ['iva', 'I.V.A.'],
-              ['subtotal', 'Subtotal'],
-              ['retencionIsr', 'Retención I.S.R.'],
-              ['retencionIva', 'Retención I.V.A.'],
-              ['totalHonorarios', 'Total honorarios'],
-            ].map(([name, label]) => (
-              <div className="pres-field" key={name}>
-                <label>{label}</label>
-                <input
-                  disabled={bloquearAbajo}
-                  type="number"
-                  step="0.01"
-                  name={name}
-                  value={form.honorariosCalc[name]}
-                  onChange={handleHonorarioChange}
+              <div className="pres-porcentaje">
+                <SelectorForm
+                  label="Porcentaje honorarios" limpiable={false} sinBusqueda
+                  value={form.honorariosCalc.porcentaje?.value} texto={form.honorariosCalc.porcentaje?.label || ''}
+                  opciones={porcentajeHonorariosOptions.map((o) => ({ valor: o.value, texto: o.label }))}
+                  onChange={(v) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      honorariosCalc: { ...prev.honorariosCalc, porcentaje: porcentajeHonorariosOptions.find((o) => o.value === v) },
+                    }))
+                  }
                 />
               </div>
-            ))}
 
-            {datosCalculo.puedeContinuar && !honorariosMinOk && (
-  <div className="pres-alert pres-alert-error" style={{ marginTop: 10 }}>
-    El total de honorarios debe ser mínimo{' '}
-    {MIN_TOTAL_HONORARIOS.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })}.
-  </div>
-)}
-
-
-          </div>
-
-          <div className="pres-card">
-            <h2 className="pres-card-title">Cargos</h2>
-            {[
-              ['isr', 'I.S.R.'],
-              ['isrAdquisicion', 'I.S.R. Adquisición'],
-              ['traslacionDominio', 'Traslación de Dominio'],
-              ['traslacionDominio2', 'Traslación de dominio (2)'],
-              ['traslacionDominioRecargos', 'Traslación dominio recargos'],
-              ['registroPublico', 'Registro público'],
-              ['registroPubVtaHip', 'Reg. pub. Vta/Hipot.'],
-              ['registroPubPoderes', 'Reg. pub. poderes'],
-              ['registroPubOtros', 'Reg. pub. otros'],
-              ['registroPublicoRecargos', 'Reg. pub. recargos'],
-            ].map(([name, label]) => {
-              const isAuto = name === 'traslacionDominio' || name === 'registroPublico';
-              return (
-                <div className="pres-field" key={name}>
+              {[
+                ['honorarios', 'Honorarios', true],
+                ['iva', 'I.V.A.', true],
+                ['subtotal', 'Subtotal', true],
+                ['retencionIsr', 'Retención I.S.R.'],
+                ['retencionIva', 'Retención I.V.A.'],
+                ['totalHonorarios', 'Total honorarios', true],
+              ].map(([name, label, calculado]) => (
+                <div className="pres-concepto" key={name}>
                   <label>{label}</label>
-                  <input
+                  <Dinero
                     disabled={bloquearAbajo}
-                    readOnly={isAuto && !editingId}
-                    type="number"
-                    step="0.01"
+                    calculado={calculado}
                     name={name}
-                    value={form.cargos[name]}
-                    onChange={handleCargoChange}
+                    value={form.honorariosCalc[name]}
+                    onChange={handleHonorarioChange}
                   />
                 </div>
-              );
-            })}
-          </div>
+              ))}
 
-          <div className="pres-card">
-            <h2 className="pres-card-title">Otros cargos</h2>
-            {[
-              ['solicPermiso', 'Solicitud permiso'],
-              ['avisoPermiso', 'Aviso permiso'],
-              ['ivaLocalComerc', 'IVA local comerc.'],
-              ['actosJuridicos', 'Actos jurídicos'],
-              ['costoAvaluo', 'Costo avalúo'],
-              ['gastosGestiones', 'Gastos y gestiones'],
-              ['impuestoCedular', 'Impuesto cedular'],
-              ['impuestoPredial', 'Impuesto predial'],
-              ['tramiteForaneo', 'Trámite foráneo'],
-              ['otrosConceptos', 'Otros conceptos'],
-              ['certificados1', 'Certificados (1)'],
-              ['certificados2', 'Certificados (2)'],
-              ['certificados3', 'Certificados (3)'],
-            ].map(([name, label]) => {
-              const isAutoOtros = name === 'gastosGestiones';
-              return (
-                <div className="pres-field" key={name}>
-                  <label>{label}</label>
-                  <input
-                    disabled={bloquearAbajo}
-                    readOnly={isAutoOtros && !editingId}
-                    type="number"
-                    step="0.01"
-                    name={name}
-                    value={form.cargos[name]}
-                    onChange={handleCargoChange}
-                  />
+              {datosCalculo.puedeContinuar && !honorariosMinOk && (
+                <div className="pres-alert pres-alert-error" style={{ marginTop: 10 }}>
+                  El total de honorarios debe ser mínimo{' '}
+                  {MIN_TOTAL_HONORARIOS.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })}.
                 </div>
-              );
-            })}
+              )}
+            </div>
+
+            <div className="pres-card pres-observaciones">
+              <div className="pres-field">
+                <label>Observaciones</label>
+                <textarea
+                  disabled={bloquearAbajo}
+                  name="observaciones"
+                  value={form.observaciones}
+                  onChange={handleBasicChange}
+                />
+              </div>
+            </div>
+            </div>
+
+            <div className="pres-card pres-conceptos">
+              <h2 className="pres-card-title">Cargos</h2>
+              {CARGOS.map(([name, label]) => {
+                const isAuto = (name === 'traslacionDominio' || name === 'registroPublico') && !editingId;
+                return (
+                  <div className="pres-concepto" key={name}>
+                    <label>{label}</label>
+                    <Dinero
+                      disabled={bloquearAbajo}
+                      readOnly={isAuto}
+                      calculado={isAuto}
+                      name={name}
+                      value={form.cargos[name]}
+                      onChange={handleCargoChange}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pres-card pres-conceptos">
+              <h2 className="pres-card-title">Otros cargos</h2>
+              {OTROS_CARGOS.map(([name, label]) => {
+                const isAutoOtros = name === 'gastosGestiones' && !editingId;
+                return (
+                  <div className="pres-concepto" key={name}>
+                    <label>{label}</label>
+                    <Dinero
+                      disabled={bloquearAbajo}
+                      readOnly={isAutoOtros}
+                      calculado={isAutoOtros}
+                      name={name}
+                      value={form.cargos[name]}
+                      onChange={handleCargoChange}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+        </div>
+
+        <aside className="pres-resumen">
+          <dl>
+            <div><dt>Honorarios</dt><dd>{pesos(totalHonorariosNum)}</dd></div>
+            <div><dt>Cargos</dt><dd>{pesos(sumaDe(CARGOS))}</dd></div>
+            <div><dt>Otros cargos</dt><dd>{pesos(sumaDe(OTROS_CARGOS))}</dd></div>
+          </dl>
+          <p>
+            {bloquearAbajo
+              ? 'Capture el valor de operación, terreno y construcción para habilitar los conceptos.'
+              : <span className="pres-leyenda"><i /> En gris: lo calcula el sistema</span>}
+          </p>
+          <div className="pres-resumen-final">
+            <span>Total presupuesto</span>
+            <strong>{pesos(totalPresupuesto)}</strong>
           </div>
-        </section>
-
-        <section className="pres-footer">
-          <div className="pres-field pres-field-full">
-            <label>Observaciones</label>
-            <textarea
-              disabled={bloquearAbajo}
-              rows="2"
-              name="observaciones"
-              value={form.observaciones}
-              onChange={handleBasicChange}
-            />
-          </div>
-
-          <div className="pres-footer-total">
-            <span className="pres-footer-label">Total presupuesto</span>
-            <span className="pres-footer-amount">
-              {totalPresupuesto.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })}
-            </span>
-
-            <button
-              type="submit"
-              className="pres-btn-primary"
-              disabled={saving || bloquearAbajo || !honorariosMinOk}
-            >
-              {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Guardar presupuesto'}
-            </button>
-
-          </div>
-        </section>
+          <button
+            type="submit"
+            className="pres-guardar"
+            disabled={saving || bloquearAbajo || !honorariosMinOk}
+          >
+            {saving ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Guardar presupuesto'}
+          </button>
+        </aside>
       </form>
 
       {/* ✅ Modal fuera del form (mejor UX) */}
+      <Presencia abierta={openConsulta}>{() => (
       <ConsultarPresupuestosModal
         open={openConsulta}
         onClose={() => setOpenConsulta(false)}
@@ -989,10 +971,12 @@ const honorariosMinOk = useMemo(
           setOpenConsulta(false);
         }}
       />
+      )}</Presencia>
 
       {/* ✅ Motivo obligatorio antes de guardar una edición */}
-      {motivoModalOpen && (
+      <Presencia abierta={motivoModalOpen}>{() => (
         <div
+          className="ui-velo"
           style={{
             position: 'fixed',
             inset: 0,
@@ -1079,74 +1063,44 @@ const honorariosMinOk = useMemo(
             </div>
           </div>
         </div>
-      )}
+      )}</Presencia>
 
 
 
-      {openClienteExpress && (
-  <div
-    style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0,0,0,0.35)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 9999,
-      padding: 16,
-    }}
-  >
-    <div
-      style={{
-        width: '100%',
-        maxWidth: 420,
-        background: '#fff',
-        borderRadius: 12,
-        padding: 20,
-        boxShadow: '0 20px 50px rgba(0,0,0,0.2)',
-      }}
-    >
-      <h3 style={{ marginTop: 0, marginBottom: 8 }}>Registrar cliente express</h3>
-      <p style={{ marginTop: 0, marginBottom: 16, color: '#555' }}>
-        Captura solo el nombre. El sistema lo registrará automáticamente para presupuesto.
-      </p>
-
-      <div className="pres-field">
-        <label>Nombre del cliente</label>
-        <input
-          type="text"
-          value={clienteExpressNombre}
-          onChange={(e) => setClienteExpressNombre(e.target.value)}
-          placeholder="Ej. Juan Pérez"
-          autoFocus
-        />
-      </div>
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
-        <button
-          type="button"
-          className="pres-btn"
-          onClick={() => {
-            setOpenClienteExpress(false);
-            setClienteExpressNombre('');
-          }}
-          disabled={savingClienteExpress}
-        >
-          Cancelar
-        </button>
-
-        <button
-          type="button"
-          className="pres-btn-primary"
-          onClick={handleCrearClienteExpress}
-          disabled={savingClienteExpress}
-        >
-          {savingClienteExpress ? 'Guardando...' : 'Guardar cliente'}
-        </button>
-      </div>
-    </div>
-  </div>
-)}
+      <Ventana
+        abierta={openClienteExpress}
+        onCerrar={() => { if (!savingClienteExpress) setOpenClienteExpress(false); }}
+        ancho="xs"
+        Icono={PersonAddAltOutlinedIcon}
+        titulo="Registrar cliente express"
+        subtitulo="Se registra para presupuesto, a tu nombre."
+        acciones={(
+          <Boton tipo="primario" grande onClick={handleCrearClienteExpress} ocupado={savingClienteExpress}>Guardar cliente</Boton>
+        )}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <CampoTexto
+            label="Nombre(s) *" placeholder="Ej. Juan Carlos" autoFocus value={express.nombres}
+            onChange={(v) => { setExpress((p) => ({ ...p, nombres: v })); setErrorExpress(''); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!savingClienteExpress) handleCrearClienteExpress(); } }}
+          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <CampoTexto
+            label="Apellido paterno *" placeholder="Ej. Pérez" value={express.paterno}
+            onChange={(v) => { setExpress((p) => ({ ...p, paterno: v })); setErrorExpress(''); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!savingClienteExpress) handleCrearClienteExpress(); } }}
+          />
+          <CampoTexto
+            label="Apellido materno *" placeholder="Ej. López" value={express.materno}
+            onChange={(v) => { setExpress((p) => ({ ...p, materno: v })); setErrorExpress(''); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!savingClienteExpress) handleCrearClienteExpress(); } }}
+          />
+          </div>
+          {errorExpress && (
+            <div role="alert" style={{ padding: '8px 12px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', fontSize: 13 }}>{errorExpress}</div>
+          )}
+        </div>
+      </Ventana>
     </div>
   );
 }

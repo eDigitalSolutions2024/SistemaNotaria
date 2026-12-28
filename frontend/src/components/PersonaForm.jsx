@@ -1,13 +1,16 @@
 // frontend/src/components/PersonaForm.jsx
-// Captura del expediente de identificación de UNA persona (Anexo 3: física,
-// Anexo 4: moral). Lo usan "Registrar datos generales" y la edición desde
+// Captura del expediente de identificación de UNA persona (Anexos 3 y 5:
+// física, 4 y 6: moral, 8: fideicomiso). Lo usan "Registrar datos generales" y la edición desde
 // "Consultar datos generales". La validación definitiva la hace el backend
 // (Backend/utils/expedienteIdentificacion.js).
 import React from "react";
 import "../css/RegistrarGenerales.css";
 import { useGeo, CampoLista, esMexico as esPaisMexico, estadosMx, municipiosMx, localidadesMx, ciudadesDeEstado } from "./GeoCampos";
+import CalendarioForm from './ui/CalendarioForm';
+import SelectorForm from './ui/SelectorForm';
 import RiesgoSeccion, { RIESGO_VACIO } from "./RiesgoSeccion";
 import FotoIdentificacion from "./FotoIdentificacion";
+import { confirmar } from './ui/dialogos';
 
 export const TIPOS_ACTO = [
   "Compraventa de inmueble",
@@ -75,6 +78,10 @@ const REPRESENTANTE_VACIO = {
 export function crearPersonaVacia() {
   return {
     tipo_persona: "FISICA",
+    condicion_estancia: "",
+    tiene_documento_migratorio: false,
+    num_identificacion_fiscal: "",
+    fideicomiso_numero: "",
     nombre_completo: "",
     nombres: "",
     primer_apellido: "",
@@ -141,18 +148,21 @@ const CAMPOS_COMPLEMENTO = [
   "actua_como_apoderado", "conoce_beneficiario_controlador",
   "beneficiarios_controladores", "bc_procedimiento", "bc_excepcion", "bc_clave_pizarra",
   "pep_mexicana", "pep_cargo", "pep_ingresos", "motivo_operar_mexico", "grado_riesgo", "justificacion_riesgo",
-  "pep_extranjera", "consultas_listas", "riesgo_alto",
+  "pep_extranjera", "consultas_listas", "riesgo_alto", "tiene_documento_migratorio",
 ];
-const SOLO_FISICA = ["identificacion_nombre", "identificacion_autoridad", "identificacion_numero", "domicilio_coincide_id", "actua_como_apoderado", "conoce_beneficiario_controlador"];
+const SOLO_FISICA = ["identificacion_nombre", "identificacion_autoridad", "identificacion_numero", "domicilio_coincide_id", "actua_como_apoderado", "conoce_beneficiario_controlador", "tiene_documento_migratorio"];
 const SOLO_MORAL = ["representante", "poderes_en_acta"];
 
 export const datosBasicos = (p) =>
   Object.fromEntries(Object.entries(p).filter(([campo]) => !CAMPOS_COMPLEMENTO.includes(campo)));
 
 export function datosComplemento(p) {
-  const ajenos = p.tipo_persona === "MORAL" ? SOLO_FISICA : SOLO_MORAL;
+  const ajenos = esEntidad(p) ? SOLO_FISICA : SOLO_MORAL;
   return Object.fromEntries(CAMPOS_COMPLEMENTO.filter((c) => !ajenos.includes(c)).map((c) => [c, p[c]]));
 }
+
+// Persona moral o fideicomiso: actúan por medio de un representante
+const esEntidad = (p) => p.tipo_persona === "MORAL" || p.tipo_persona === "FIDEICOMISO";
 
 const soloFecha = (v) => (v ? String(v).slice(0, 10) : "");
 
@@ -174,6 +184,9 @@ export function personaDesdeRegistro(r) {
     if (r[campo] !== undefined && r[campo] !== null) p[campo] = r[campo];
   }
   p.tipo_persona = r.tipo_persona || "FISICA";
+  // solo para mostrar: el servidor los calcula y los ignora al guardar
+  p.grado_efectivo = r.grado_efectivo || "";
+  p.riesgo_calculado = r.riesgo_calculado || null;
   // sin identificación capturada todavía: se propone la más común
   if (!p.identificacion_nombre) Object.assign(p, elegirIdentificacion(INE));
   p.fecha_nacimiento = soloFecha(r.fecha_nacimiento);
@@ -200,7 +213,11 @@ export function personaDesdeRegistro(r) {
 const sinAcentos = (v) => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toUpperCase();
 const esMexico = (pais) => ["", "MEXICO", "MX"].includes(sinAcentos(pais));
 
-function Campo({ label, value, onChange, required = false, type = "text", ...rest }) {
+function Campo(props) {
+  return props.type === 'date' ? <CalendarioForm {...props} /> : <CampoDeTexto {...props} />;
+}
+
+function CampoDeTexto({ label, value, onChange, required = false, type = "text", ...rest }) {
   return (
     <div className="form-group">
       <label>{label}{required ? " *" : ""}</label>
@@ -211,16 +228,13 @@ function Campo({ label, value, onChange, required = false, type = "text", ...res
 
 function Lista({ label, value, onChange, opciones, required = false }) {
   return (
-    <div className="form-group">
-      <label>{label}{required ? " *" : ""}</label>
-      <select value={value || ""} onChange={(e) => onChange(e.target.value)} required={required}>
-        <option value="">Selecciona...</option>
-        {opciones.map((o) => {
-          const [v, t] = Array.isArray(o) ? o : [o, o];
-          return <option key={v} value={v}>{t}</option>;
-        })}
-      </select>
-    </div>
+    <SelectorForm
+      label={label} value={value} onChange={onChange} required={required}
+      opciones={opciones.map((o) => {
+        const [v, t] = Array.isArray(o) ? o : [o, o];
+        return { valor: v, texto: t };
+      })}
+    />
   );
 }
 
@@ -235,7 +249,7 @@ function Casilla({ label, checked, onChange }) {
 
 // onChange recibe solo los campos que cambian. Al cambiar un nivel se limpian
 // los que dependen de él.
-function Domicilio({ valor, onChange, geo, conPais = false, required = true }) {
+function Domicilio({ valor, onChange, geo, conPais = false, required = true, regionOpcional = false }) {
   const c = (campo) => (v) => onChange({ [campo]: v });
   const enMexico = !conPais || esPaisMexico(valor.pais_domicilio);
   const hijos = { entidad_federativa: "", municipio: "", ciudad: "" };
@@ -268,8 +282,8 @@ function Domicilio({ valor, onChange, geo, conPais = false, required = true }) {
           </>
         ) : (
           <>
-            <Campo label="Estado o provincia" value={valor.entidad_federativa} onChange={c("entidad_federativa")} required={required} />
-            <Campo label="Municipio o demarcación" value={valor.municipio} onChange={c("municipio")} required={required} />
+            <Campo label="Estado o provincia" value={valor.entidad_federativa} onChange={c("entidad_federativa")} required={required && !regionOpcional} />
+            <Campo label="Municipio o demarcación" value={valor.municipio} onChange={c("municipio")} required={required && !regionOpcional} />
             <Campo label="Ciudad o población" value={valor.ciudad} onChange={c("ciudad")} required={required} />
           </>
         )}
@@ -303,26 +317,29 @@ function Identificacion({ valor, onChange, required = true }) {
 // Ningún campo es obligatorio: lo que falte se avisa en el expediente sin
 // impedir el guardado.
 function Beneficiarios({ persona: p, onChange, geo, conFoto }) {
-  const moral = p.tipo_persona === "MORAL";
+  const moral = esEntidad(p);
+  const fideicomiso = p.tipo_persona === "FIDEICOMISO";
   const lista = p.beneficiarios_controladores || [];
   const set = (campo) => (v) => onChange({ [campo]: v });
   const cambiar = (i, cambios) => onChange({ beneficiarios_controladores: lista.map((b, j) => (j === i ? { ...b, ...cambios } : b)) });
-  const quitar = (i) => {
-    if (window.confirm("¿Quitar este Beneficiario Controlador? Al guardar quedará registrado en el historial.")) {
+  const quitar = async (i) => {
+    if (await confirmar("¿Quitar este Beneficiario Controlador? Al guardar quedará registrado en el historial.")) {
       onChange({ beneficiarios_controladores: lista.filter((_, j) => j !== i) });
     }
   };
-  const exceptuado = moral && !!p.bc_excepcion;
+  const exceptuado = moral && !fideicomiso && !!p.bc_excepcion;
 
   return (
     <>
       <h4 className="pf-titulo">Beneficiario Controlador</h4>
       <p className="help-text">
-        {moral
+        {fideicomiso
+          ? "Persona(s) física(s) que se benefician del fideicomiso o lo controlan."
+          : moral
           ? "Persona(s) física(s) detrás de la empresa, en este orden: quien tenga 25 % o más del capital; si no, quien la controle por otros medios; en su defecto, el administrador o directivo de mayor grado."
           : "Persona que realmente se beneficia de la operación o decide sobre ella. Capture los datos con los que cuente."}
       </p>
-      {moral && (
+      {moral && !fideicomiso && (
         <div className="form-row">
           <Lista
             label="Excepción (no se recaba)" value={p.bc_excepcion} onChange={set("bc_excepcion")}
@@ -391,7 +408,7 @@ function Beneficiarios({ persona: p, onChange, geo, conFoto }) {
 }
 
 // parte: "basica" (recepción), "complemento" (abogado) o sin indicar (todo).
-export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [], riesgo = false, parte, seccion, fotosBC = false }) {
+export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [], riesgo = false, parte, seccion, fotosBC = false, sinFideicomiso = false }) {
   // seccion: dentro del complemento, muestra solo ese paso
   const ver = (s) => !seccion || seccion === s;
   const verBasica = parte !== "complemento";
@@ -411,8 +428,18 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
       ...(v === "Casado/a" ? {} : { estado_civil_con_quien: "", estado_civil_lugar_fecha: "", estado_civil_regimen: "" }),
     });
 
-  const moral = p.tipo_persona === "MORAL";
+  const fideicomiso = p.tipo_persona === "FIDEICOMISO";
+  const moral = esEntidad(p);
   const resideFuera = !esMexico(p.pais_domicilio);
+  const extranjero = !esPaisMexico(p.pais_nacionalidad) && !!p.pais_nacionalidad;
+  const visitante = !moral && extranjero && p.condicion_estancia === "VISITANTE";
+  const moralExtranjera = p.tipo_persona === "MORAL" && extranjero;
+  const setEstancia = (v) => {
+    const actual = p.identificacion_nombre;
+    const sugerida = v === "VISITANTE" ? "Pasaporte extranjero" : TARJETA_RESIDENTE;
+    const reemplazar = !actual || [INE, TARJETA_RESIDENTE, "Pasaporte extranjero"].includes(actual);
+    setVarios({ condicion_estancia: v, ...(reemplazar && actual !== sugerida ? elegirIdentificacion(sugerida) : {}) });
+  };
 
   return (
     <>
@@ -420,8 +447,10 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
       <>
       <div className="form-row">
         <Lista
-          label="Tipo de persona" value={p.tipo_persona} onChange={set("tipo_persona")} required
-          opciones={[["FISICA", "Persona física (mexicana o extranjera residente)"], ["MORAL", "Persona moral mexicana"]]}
+          label="Tipo de persona" value={p.tipo_persona} required
+          // el fideicomiso no lleva domicilio propio (Anexo 8): se quitan los valores propuestos
+          onChange={(v) => setVarios({ tipo_persona: v, ...(v === "FIDEICOMISO" ? { municipio: "", ciudad: "", entidad_federativa: "", pais_domicilio: "" } : {}) })}
+          opciones={[["FISICA", "Persona física"], ["MORAL", "Persona moral (empresa o asociación)"], ...(sinFideicomiso ? [] : [["FIDEICOMISO", "Fideicomiso"]])]}
         />
         {rolesDisponibles.length > 0 && (
           <div className="form-group">
@@ -438,7 +467,16 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
         )}
       </div>
 
-      {moral ? (
+      {fideicomiso ? (
+        <>
+          <h4 className="pf-titulo">Datos del fideicomiso</h4>
+          <div className="form-row">
+            <Campo label="Denominación o razón social del fiduciario" value={p.denominacion} onChange={set("denominacion")} required />
+            <Campo label="Número o identificador del fideicomiso" value={p.fideicomiso_numero} onChange={set("fideicomiso_numero")} required />
+            <Campo label="RFC del fideicomiso (si cuenta con él)" value={p.rfc} onChange={(v) => setCampo("rfc", v.toUpperCase())} maxLength={13} />
+          </div>
+        </>
+      ) : moral ? (
         <>
           <h4 className="pf-titulo">Datos de la persona moral</h4>
           <div className="form-row">
@@ -449,6 +487,7 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
           <div className="form-row">
             <Campo label="Actividad, giro u objeto social" value={p.ocupacion} onChange={set("ocupacion")} required />
             <Campo label="RFC (si cuenta con él)" value={p.rfc} onChange={(v) => setCampo("rfc", v.toUpperCase())} maxLength={13} />
+            {moralExtranjera && <Campo label="Número fiscal de su país (si cuenta con él)" value={p.num_identificacion_fiscal} onChange={set("num_identificacion_fiscal")} />}
           </div>
         </>
       ) : (
@@ -467,8 +506,14 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
             />
             <CampoLista
               label="País de nacionalidad" value={p.pais_nacionalidad} opciones={geo.paises} required
-              onChange={(v) => setVarios({ pais_nacionalidad: v, ...sugerirIdentificacion(p, v) })}
+              onChange={(v) => setVarios({ pais_nacionalidad: v, ...(esPaisMexico(v) ? { condicion_estancia: "" } : {}), ...sugerirIdentificacion(p, v) })}
             />
+            {extranjero && (
+              <Lista
+                label="Condición de estancia en México" value={p.condicion_estancia} onChange={setEstancia} required
+                opciones={[["RESIDENTE", "Residente temporal o permanente"], ["VISITANTE", "Visitante u otra estancia"]]}
+              />
+            )}
           </div>
           <div className="form-row">
             {esPaisMexico(p.pais_nacimiento) ? (
@@ -509,8 +554,12 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
         </>
       )}
 
-      <h4 className="pf-titulo">Domicilio</h4>
-      <Domicilio valor={p} onChange={setVarios} geo={geo} conPais />
+      {!fideicomiso && (
+        <>
+          <h4 className="pf-titulo">Domicilio</h4>
+          <Domicilio valor={p} onChange={setVarios} geo={geo} conPais regionOpcional={visitante || moralExtranjera} />
+        </>
+      )}
       {!moral && resideFuera && (
         <>
           <h4 className="pf-titulo">Domicilio en México (solo si tiene uno para recibir correspondencia)</h4>
@@ -520,7 +569,7 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
 
       <h4 className="pf-titulo">Contacto</h4>
       <div className="form-row">
-        <Campo label={moral ? "Teléfono del domicilio" : "Teléfono principal"} value={p.telefono_principal} onChange={set("telefono_principal")} required />
+        <Campo label={moral && !fideicomiso ? "Teléfono del domicilio" : "Teléfono principal"} value={p.telefono_principal} onChange={set("telefono_principal")} />
         <Campo label="Teléfono secundario" value={p.telefono_secundario} onChange={set("telefono_secundario")} />
         <Campo label="Correo electrónico (si cuenta con él)" type="email" value={p.correo_electronico} onChange={set("correo_electronico")} />
       </div>
@@ -550,7 +599,7 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
         <>
           {ver("identificacion") && (
           <>
-          <h4 className="pf-titulo">Representante, apoderado o quien realiza el acto</h4>
+          <h4 className="pf-titulo">{fideicomiso ? "Delegado fiduciario o apoderado legal" : "Representante, apoderado o quien realiza el acto"}</h4>
           <div className="form-row">
             <Campo label="Nombre(s)" value={p.representante.nombres} onChange={(v) => setRep("nombres", v)} required={exigir} />
             <Campo label="Primer apellido" value={p.representante.primer_apellido} onChange={(v) => setRep("primer_apellido", v)} required={exigir} />
@@ -558,11 +607,11 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
           </div>
           <div className="form-row">
             <Campo label="Fecha de nacimiento" type="date" value={p.representante.fecha_nacimiento} onChange={(v) => setRep("fecha_nacimiento", v)} required={exigir} />
-            <Campo label="RFC (RFC o CURP)" value={p.representante.rfc} onChange={(v) => setRep("rfc", v.toUpperCase())} maxLength={13} required={exigir && !p.representante.curp} />
-            <Campo label="CURP (RFC o CURP)" value={p.representante.curp} onChange={(v) => setRep("curp", v.toUpperCase())} maxLength={18} required={exigir && !p.representante.rfc} />
+            <Campo label="RFC (RFC o CURP)" value={p.representante.rfc} onChange={(v) => setRep("rfc", v.toUpperCase())} maxLength={13} required={exigir && !moralExtranjera && !p.representante.curp} />
+            <Campo label="CURP (RFC o CURP)" value={p.representante.curp} onChange={(v) => setRep("curp", v.toUpperCase())} maxLength={18} required={exigir && !moralExtranjera && !p.representante.rfc} />
           </div>
           <Identificacion valor={p.representante} onChange={setRepVarios} required={exigir} />
-          <Casilla label="Los poderes del representante constan en el acta constitutiva" checked={p.poderes_en_acta} onChange={set("poderes_en_acta")} />
+          <Casilla label={fideicomiso ? "Los poderes constan en el instrumento del fideicomiso" : "Los poderes del representante constan en el acta constitutiva"} checked={p.poderes_en_acta} onChange={set("poderes_en_acta")} />
           </>
           )}
           {ver("beneficiario") && <Beneficiarios persona={p} onChange={setVarios} geo={geo} conFoto={fotosBC} />}
@@ -574,6 +623,7 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
           <h4 className="pf-titulo">Identificación presentada</h4>
           <Identificacion valor={p} onChange={setVarios} required={exigir} />
           <Casilla label="El domicilio declarado coincide con el de la identificación (si no, se requiere comprobante)" checked={p.domicilio_coincide_id} onChange={set("domicilio_coincide_id")} />
+          {visitante && <Casilla label="Cuenta con documento del Instituto Nacional de Migración" checked={p.tiene_documento_migratorio} onChange={set("tiene_documento_migratorio")} />}
           <Casilla label="Actúa como apoderado de otra persona (se requiere carta poder o poder notarial)" checked={p.actua_como_apoderado} onChange={set("actua_como_apoderado")} />
           </>
           )}

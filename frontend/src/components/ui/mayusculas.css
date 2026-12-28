@@ -1,0 +1,3 @@
+/* mostrar en mayúsculas los datos oficiales (ver mayusculas.js); no cambia lo guardado */
+td[data-may], .ui-may,
+.MuiDataGrid-cell[data-field*="cliente" i], .MuiDataGrid-cell[data-field*="nombre" i], .MuiDataGrid-cell[data-field*="abogado" i] { text-transform: uppercase; }

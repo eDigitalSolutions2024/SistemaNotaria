@@ -4,20 +4,68 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
-import {
-  TextField, Button, MenuItem, Select, FormControl,
-  Chip, CircularProgress, ToggleButtonGroup, ToggleButton, Checkbox, ListItemText, OutlinedInput,
-} from '@mui/material';
+import CampaignIcon from '@mui/icons-material/Campaign';
+import HistoryIcon from '@mui/icons-material/History';
+import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
+import PriorityHighIcon from '@mui/icons-material/PriorityHigh';
+import GroupsIcon from '@mui/icons-material/Groups';
+import PersonSearchIcon from '@mui/icons-material/PersonSearch';
+import SendIcon from '@mui/icons-material/Send';
+import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import { Chip } from '@mui/material';
+import Ventana, { Datos, Seccion } from '../ui/Ventana';
+import Boton from '../ui/Boton';
+import { notificar } from '../ui/flotantes';
+import siluetas from '../ui/Siluetas';
+import Buscador from '../ui/Buscador';
+import coincide from '../ui/coincide';
+import Selector from '../ui/Selector';
+import Calendario from '../ui/Calendario';
+import CalendarioMensual, { diaISO } from '../ui/CalendarioMensual';
+import CampoTexto from '../ui/CampoTexto';
+import Encabezado from '../ui/Encabezado';
+import Opciones from '../ui/Opciones';
+import Paginacion from '../ui/Paginacion';
+import Tarjeta from '../ui/Tarjeta';
+import useAltoDisponible from '../ui/useAltoDisponible';
+import SelectorMultiple from '../ui/SelectorMultiple';
+import usePreferencia from '../ui/usePreferencia';
+import useDireccion from '../ui/useDireccion';
+import AnuncioImagenes from './AnuncioImagenes';
+import '../ui/base.css';
 import { useAuth } from '../../auth/AuthContext';
 import { fmtFechaHora, ROLES } from './anunciosConstants';
+import { confirmar } from '../ui/dialogos';
 import './anuncios.css';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
 const MAX_IMAGENES = 4;
 const MAX_MB = 5;
 
+const alternar = (lista, v) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
+const destinatarios = (a) => [...(a.destinatarioRoles || []), ...(a.destinatarios || []).map((d) => d.usuarioNombre)];
+
+// horas cada 15 minutos, de 6:00 a 22:00
+const HORAS = Array.from({ length: 65 }, (_, i) => {
+  const m = 360 + i * 15;
+  const valor = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  return { valor, texto: `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'a.m.' : 'p.m.'}` };
+});
+const PESTANAS = [
+  { id: 'nuevo', texto: 'Nuevo anuncio', Icono: CampaignIcon },
+  { id: 'calendario', texto: 'Programados', Icono: CalendarMonthIcon },
+  { id: 'historial', texto: 'Historial', Icono: HistoryIcon },
+];
+const DETALLE = {
+  nuevo: 'Redacta un aviso y envíalo en vivo o prográmalo.',
+  calendario: 'Avisos programados y enviados, día por día.',
+  historial: 'Lo que se ha enviado y quién lo ha visto.',
+};
+
 export default function AnunciosAdmin() {
   const { token } = useAuth();
+  const [refPantalla, alto] = useAltoDisponible();
   const authCfg = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
 
   const [titulo, setTitulo] = useState('');
@@ -75,7 +123,20 @@ export default function AnunciosAdmin() {
 
   const [historial, setHistorial] = useState([]);
   const [cargando, setCargando] = useState(false);
-  const [expandidoId, setExpandidoId] = useState(null);
+  const [enviados, setEnviados] = useState(0);
+  const [expandidoId, setExpandidoId] = useState(null); // anuncio abierto en detalle
+  const [vista, setVista] = usePreferencia('anuncios.pestana', 'nuevo', ['nuevo', 'calendario', 'historial']);
+  const anim = useDireccion(['nuevo', 'calendario', 'historial'].indexOf(vista));
+  const [limit, setLimit] = usePreferencia('anuncios.porPagina', 10, [10, 15]);
+  const [page, setPage] = useState(1);
+  const [busqueda, setBusqueda] = useState('');
+  const [filtroUrgencia, setFiltroUrgencia] = useState('');
+  const [filtroEstado, setFiltroEstado] = useState('');
+  const [cuando, setCuando] = useState('AHORA');
+  const [fecha, setFecha] = useState('');
+  const [hora, setHora] = useState('09:00');
+  const [diaElegido, setDiaElegido] = useState(() => diaISO(new Date()));
+  useEffect(() => setPage(1), [busqueda, filtroUrgencia, filtroEstado, limit]);
 
   useEffect(() => {
     axios.get(`${API}/abogados`, authCfg)
@@ -87,7 +148,7 @@ export default function AnunciosAdmin() {
   const cargarHistorial = useCallback(async () => {
     setCargando(true);
     try {
-      const { data } = await axios.get(`${API}/anuncios`, authCfg);
+      const { data } = await axios.get(`${API}/anuncios`, { ...authCfg, params: { limit: 100 } });
       setHistorial(data?.data?.items || []);
     } catch {
       // deja el historial como estaba
@@ -110,6 +171,15 @@ export default function AnunciosAdmin() {
       setError('Elige al menos un rol o un usuario para un anuncio segmentado.');
       return;
     }
+    let programadoPara = null;
+    if (cuando === 'PROGRAMADO') {
+      const d = fecha && new Date(`${fecha}T${hora}:00`);
+      if (!d || d <= new Date()) {
+        setError('Elige una fecha y hora futuras.');
+        return;
+      }
+      programadoPara = d.toISOString();
+    }
     setEnviando(true);
     try {
       const fd = new FormData();
@@ -119,6 +189,7 @@ export default function AnunciosAdmin() {
       fd.append('alcance', alcance);
       fd.append('destinatarioRoles', JSON.stringify(alcance === 'SEGMENTO' ? rolesElegidos : []));
       fd.append('destinatarioIds', JSON.stringify(alcance === 'SEGMENTO' ? usuariosElegidos : []));
+      if (programadoPara) fd.append('programadoPara', programadoPara);
       imagenes.forEach((im) => fd.append('imagenes', im.file, im.file.name || 'captura.png'));
       await axios.post(`${API}/anuncios`, fd, authCfg);
       imagenes.forEach((im) => URL.revokeObjectURL(im.url));
@@ -129,7 +200,15 @@ export default function AnunciosAdmin() {
       setAlcance('TODOS');
       setRolesElegidos([]);
       setUsuariosElegidos([]);
+      setCuando('AHORA');
+      setFecha('');
       cargarHistorial();
+      notificar(programadoPara ? 'Aviso programado.' : 'Anuncio enviado.');
+      setEnviados((n) => n + 1);
+      if (programadoPara) {
+        setDiaElegido(diaISO(new Date(programadoPara)));
+        setVista('calendario');
+      }
     } catch (err) {
       setError(err?.response?.data?.msg || 'Error enviando el anuncio.');
     } finally {
@@ -137,39 +216,46 @@ export default function AnunciosAdmin() {
     }
   };
 
-  const desactivar = async (id) => {
+  const desactivar = async (id, programado) => {
+    const pregunta = programado ? '¿Cancelar este aviso programado? No se enviará.' : '¿Desactivar este anuncio? Dejará de mostrarse a los usuarios.';
+    if (!(await confirmar(pregunta))) return;
     try {
       await axios.patch(`${API}/anuncios/${id}/desactivar`, {}, authCfg);
+      notificar(programado ? 'Aviso cancelado.' : 'Anuncio desactivado.');
       cargarHistorial();
     } catch {
       // silencioso
     }
   };
 
+  const estadoDe = (a) => (!a.activo ? 'INACTIVO' : a.pendienteEnvio ? 'PROGRAMADO' : 'ACTIVO');
+  const fechaDe = (a) => new Date(a.programadoPara || a.createdAt);
+  const eventos = historial.map((a) => ({
+    id: a._id, fecha: fechaDe(a), texto: a.titulo,
+    tono: !a.activo ? 'gris' : a.urgencia === 'URGENTE' ? 'rojo' : 'azul',
+  }));
+  const delDia = historial.filter((a) => diaISO(fechaDe(a)) === diaElegido).sort((a, b) => fechaDe(a) - fechaDe(b));
+  const programarDia = () => { setCuando('PROGRAMADO'); setFecha(diaElegido); setVista('nuevo'); };
+  const texto = busqueda.trim().toLowerCase();
+  const filtrados = historial.filter((a) => (!texto || coincide(texto, a.titulo, a.mensaje, a.creadoPorNombre, estadoDe(a), a.urgencia, fechaDe(a) ? new Date(fechaDe(a)).toLocaleDateString('es-MX') : ''))
+    && (!filtroUrgencia || (a.urgencia === 'URGENTE' ? 'URGENTE' : 'NORMAL') === filtroUrgencia)
+    && (!filtroEstado || estadoDe(a) === filtroEstado));
+  const totalPages = Math.max(1, Math.ceil(filtrados.length / limit));
+  const pagina = filtrados.slice((page - 1) * limit, page * limit);
+  const abierto = historial.find((a) => a._id === expandidoId);
+
+  const nombresElegidos = abogados.filter((a) => usuariosElegidos.includes(a._id)).map((a) => a.nombre);
+  const paraQuien = alcance === 'TODOS' ? 'Todos los usuarios' : [...rolesElegidos, ...nombresElegidos].join(', ') || 'Aún no eliges a nadie';
+
   return (
-    <div className="anuncios-admin">
-      <h2>Anuncios</h2>
+    <div ref={refPantalla} className="ui-pantalla ui-llena anuncios-admin" style={{ height: alto }}>
+      <Encabezado titulo="Anuncios" Icono={CampaignIcon} detalle={DETALLE[vista]} pestanas={PESTANAS} activa={vista} onCambiar={setVista} />
 
-      <form className="anuncios-form" onSubmit={enviar} onPaste={onPegar}>
-        <div className="anuncios-form-grid">
-          <div className="anuncios-form-fields">
-            <TextField
-              label="Título"
-              value={titulo}
-              onChange={(e) => setTitulo(e.target.value)}
-              fullWidth
-              size="small"
-            />
-            <TextField
-              label="Mensaje"
-              value={mensaje}
-              onChange={(e) => setMensaje(e.target.value)}
-              fullWidth
-              multiline
-              minRows={6}
-              size="small"
-            />
-
+      {vista === 'nuevo' && (
+        <form key="nuevo" className={`anuncios-nuevo ui-cuerpo ${anim}`} onSubmit={enviar} onPaste={onPegar}>
+          <Tarjeta titulo="Contenido">
+            <CampoTexto label="Título" value={titulo} onChange={setTitulo} />
+            <CampoTexto label="Mensaje" value={mensaje} onChange={setMensaje} renglones={6} />
             <div
               className={`anuncios-drop${arrastrando ? ' is-over' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
@@ -177,29 +263,17 @@ export default function AnunciosAdmin() {
               onDrop={(e) => { e.preventDefault(); setArrastrando(false); agregarImagenes(e.dataTransfer.files); }}
             >
               <input
-                ref={inputFileRef}
-                type="file"
-                accept="image/png,image/jpeg,image/gif,image/webp"
-                multiple
-                hidden
+                ref={inputFileRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden
                 onChange={(e) => { agregarImagenes(e.target.files); e.target.value = ''; }}
               />
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={<ImageOutlinedIcon />}
-                onClick={() => inputFileRef.current?.click()}
-                disabled={imagenes.length >= MAX_IMAGENES}
-              >
+              <Boton tipo="borde" startIcon={<ImageOutlinedIcon />} onClick={() => inputFileRef.current?.click()} disabled={imagenes.length >= MAX_IMAGENES}>
                 Adjuntar captura
-              </Button>
-              <span className="anuncios-drop-hint">
-                o pega con Ctrl+V / arrastra aquí (máx. {MAX_IMAGENES}, {MAX_MB} MB c/u)
-              </span>
+              </Boton>
+              <span className="anuncios-drop-hint">o Ctrl+V / arrastrar (máx. {MAX_IMAGENES}, {MAX_MB} MB)</span>
               {imagenes.length > 0 && (
                 <div className="anuncios-thumbs">
                   {imagenes.map((im, i) => (
-                    <div className="anuncios-thumb" key={im.url}>
+                    <div className="anuncios-thumb datos-entrada" key={im.url}>
                       <img src={im.url} alt={`Captura ${i + 1}`} />
                       <button type="button" title="Quitar" onClick={() => quitarImagen(i)}>×</button>
                     </div>
@@ -207,217 +281,172 @@ export default function AnunciosAdmin() {
                 </div>
               )}
             </div>
-          </div>
+          </Tarjeta>
 
-          <div className="anuncios-form-options">
-            <div className="anuncios-field">
-              <span className="anuncios-field-label">Urgencia</span>
-              <FormControl size="small" fullWidth>
-                <Select
-                  value={urgencia}
-                  onChange={(e) => setUrgencia(e.target.value)}
-                >
-                  <MenuItem value="NORMAL">Normal (aviso, no bloquea)</MenuItem>
-                  <MenuItem value="URGENTE">Urgente (ventana bloqueante)</MenuItem>
-                </Select>
-              </FormControl>
-            </div>
-
-            <div className="anuncios-field">
-              <span className="anuncios-field-label">Destinatarios</span>
-              <ToggleButtonGroup
-                size="small"
-                exclusive
-                fullWidth
-                value={alcance}
-                onChange={(_e, v) => v && setAlcance(v)}
-              >
-                <ToggleButton value="TODOS">Todos</ToggleButton>
-                <ToggleButton value="SEGMENTO">Específicos</ToggleButton>
-              </ToggleButtonGroup>
-            </div>
-          </div>
-        </div>
-
-        {alcance === 'SEGMENTO' && (
-          <div className="anuncios-segmento-box">
-            <div className="anuncios-segmento-title">¿A quién va dirigido este anuncio?</div>
-            <div className="anuncios-segmento-hint">
-              Llega a quien cumpla al menos una condición: estar en un rol elegido o ser uno de los usuarios elegidos.
-            </div>
-            <div className="anuncios-form-row">
-              <div className="anuncios-field anuncios-field-grow">
-                <span className="anuncios-field-label">Por rol</span>
-                <FormControl size="small" fullWidth>
-                  <Select
-                    multiple
-                    displayEmpty
-                    value={rolesElegidos}
-                    onChange={(e) => setRolesElegidos(e.target.value)}
-                    input={<OutlinedInput />}
-                    renderValue={(selected) => selected.join(', ') || 'Ningún rol'}
-                  >
-                    {ROLES.map((r) => (
-                      <MenuItem key={r} value={r}>
-                        <Checkbox checked={rolesElegidos.includes(r)} size="small" />
-                        <ListItemText primary={r} />
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+          <Tarjeta titulo="Envío">
+            <Opciones value={urgencia} onChange={setUrgencia} opciones={[
+              { valor: 'NORMAL', titulo: 'Normal', detalle: 'No bloquea', Icono: NotificationsNoneIcon },
+              { valor: 'URGENTE', titulo: 'Urgente', detalle: 'Bloquea la pantalla', Icono: PriorityHighIcon, tono: 'rojo' },
+            ]} />
+            <Opciones value={alcance} onChange={setAlcance} opciones={[
+              { valor: 'TODOS', titulo: 'Todos', detalle: 'Todo el equipo', Icono: GroupsIcon },
+              { valor: 'SEGMENTO', titulo: 'Específicos', detalle: 'Rol o persona', Icono: PersonSearchIcon },
+            ]} />
+            {alcance === 'SEGMENTO' && (
+              <div className="anuncios-segmento anim-subseccion">
+                <SelectorMultiple
+                  label="Por rol" textoVacio="Ningún rol" values={rolesElegidos}
+                  opciones={ROLES.map((r) => ({ valor: r, texto: r }))}
+                  onToggle={(r) => setRolesElegidos((prev) => alternar(prev, r))}
+                />
+                <SelectorMultiple
+                  label="O usuarios específicos" textoVacio="Ningún usuario" values={usuariosElegidos}
+                  opciones={abogados.map((a) => ({ valor: a._id, texto: `${a.nombre} (${a.role})` }))}
+                  onToggle={(id) => setUsuariosElegidos((prev) => alternar(prev, id))}
+                />
               </div>
-
-              <div className="anuncios-field anuncios-field-grow">
-                <span className="anuncios-field-label">Usuarios específicos</span>
-                <FormControl size="small" fullWidth>
-                  <Select
-                    multiple
-                    displayEmpty
-                    value={usuariosElegidos}
-                    onChange={(e) => setUsuariosElegidos(e.target.value)}
-                    input={<OutlinedInput />}
-                    renderValue={(selected) => {
-                      const nombres = abogados.filter((a) => selected.includes(a._id)).map((a) => a.nombre);
-                      return nombres.join(', ') || 'Ningún usuario';
-                    }}
-                  >
-                    {abogados.map((a) => (
-                      <MenuItem key={a._id} value={a._id}>
-                        <Checkbox checked={usuariosElegidos.includes(a._id)} size="small" />
-                        <ListItemText primary={`${a.nombre} (${a.role})`} />
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+            )}
+            <Opciones value={cuando} onChange={setCuando} opciones={[
+              { valor: 'AHORA', titulo: 'Ahora', detalle: 'Se envía al instante', Icono: SendIcon },
+              { valor: 'PROGRAMADO', titulo: 'Programar', detalle: 'Fecha y hora', Icono: ScheduleIcon },
+            ]} />
+            {cuando === 'PROGRAMADO' && (
+              <div className="anuncios-cuando anim-subseccion">
+                <Calendario label="Fecha" value={fecha} onChange={setFecha} min={diaISO(new Date())} sx={{ width: 'auto' }} />
+                <Selector label="Hora" value={hora} onChange={setHora} opciones={HORAS} sx={{ minWidth: 0 }} />
               </div>
+            )}
+          </Tarjeta>
+
+          <Tarjeta titulo="Vista previa" className="anuncios-previa">
+            <div className={`anuncios-muestra${urgencia === 'URGENTE' ? ' urgente' : ''}`}>
+              <span className="anuncios-muestra-tipo">{urgencia === 'URGENTE' ? 'Urgente' : 'Aviso'}</span>
+              <strong>{titulo || 'Título del anuncio'}</strong>
+              <p>{mensaje || 'Aquí aparecerá el mensaje.'}</p>
+              {imagenes.length > 0 && <div className="anuncios-thumbs">{imagenes.map((im) => <img key={im.url} src={im.url} alt="" />)}</div>}
             </div>
-          </div>
-        )}
+            <div className="anuncios-para"><span>Para</span>{paraQuien}</div>
+            {cuando === 'PROGRAMADO' && <div className="anuncios-para"><span>Cuándo</span>{fecha ? fmtFechaHora(new Date(`${fecha}T${hora}:00`)) : 'Elige la fecha'}</div>}
+            {error && <div className="anuncios-error">{error}</div>}
+            <Boton type="submit" tipo="primario" grande fullWidth listo={enviados} startIcon={cuando === 'PROGRAMADO' ? <ScheduleIcon /> : <SendIcon />} disabled={enviando}>
+              {enviando ? 'Guardando…' : cuando === 'PROGRAMADO' ? 'Programar aviso' : alcance === 'SEGMENTO' ? 'Enviar a segmento' : 'Enviar a todos'}
+            </Boton>
+          </Tarjeta>
+        </form>
+      )}
 
-        <div className="anuncios-form-footer">
-          {error && <div className="anuncios-error">{error}</div>}
-          <Button type="submit" variant="contained" size="large" disabled={enviando}>
-            {enviando ? 'Enviando…' : alcance === 'SEGMENTO' ? 'Enviar a segmento' : 'Enviar a todos'}
-          </Button>
+      {vista === 'calendario' && (
+        <div key="calendario" className={`anuncios-agenda ui-cuerpo ${anim}`}>
+          <Tarjeta className="anuncios-mes">
+            <CalendarioMensual eventos={eventos} elegido={diaElegido} onElegir={setDiaElegido} />
+          </Tarjeta>
+          <Tarjeta titulo={new Date(`${diaElegido}T00:00:00`).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })} className="anuncios-dia">
+            <div className="anuncios-dia-lista">
+              {delDia.length === 0 && <span className="ui-conteo">No hay avisos este día.</span>}
+              {delDia.map((a) => (
+                <button type="button" key={a._id} className="anuncios-dia-aviso datos-entrada" onClick={() => setExpandidoId(a._id)}>
+                  <span>{fechaDe(a).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' })}</span>
+                  <strong>{a.titulo}</strong>
+                  <small>{{ INACTIVO: a.pendienteEnvio ? 'Cancelado' : 'Desactivado', PROGRAMADO: 'Programado', ACTIVO: 'Enviado' }[estadoDe(a)]}</small>
+                </button>
+              ))}
+            </div>
+            <Boton
+              tipo="primario" grande fullWidth startIcon={<ScheduleIcon />} onClick={programarDia}
+              disabled={diaElegido < diaISO(new Date())}
+            >
+              {diaElegido < diaISO(new Date()) ? 'Ese día ya pasó' : 'Programar para este día'}
+            </Boton>
+          </Tarjeta>
         </div>
-      </form>
+      )}
 
-      <div className="anuncios-historial-card">
-        <h3 className="anuncios-historial-title">Historial</h3>
-        {cargando ? (
-          <CircularProgress size={24} />
-        ) : historial.length === 0 ? (
-          <div className="anuncios-empty">Todavía no se ha enviado ningún anuncio.</div>
-        ) : (
-          <div className="anuncios-table-wrap">
-            <table className="anuncios-table">
+      {vista === 'historial' && (
+        <div key="historial" className={`ui-cuerpo ui-columna ${anim}`}>
+          <div className="ui-toolbar ui-filtros">
+            <Buscador label="Buscar" placeholder="Ej. junta, urgente, programado…" value={busqueda} onChange={setBusqueda} sx={{ flex: 1, minWidth: 240 }} />
+            <Selector label="Urgencia" textoVacio="Todas" value={filtroUrgencia} onChange={setFiltroUrgencia} opciones={[{ valor: 'NORMAL', texto: 'Normal' }, { valor: 'URGENTE', texto: 'Urgente' }]} />
+            <Selector label="Estado" textoVacio="Todos" value={filtroEstado} onChange={setFiltroEstado} opciones={[{ valor: 'ACTIVO', texto: 'Enviados' }, { valor: 'PROGRAMADO', texto: 'Programados' }, { valor: 'INACTIVO', texto: 'Desactivados' }]} />
+          </div>
+
+          <div className="ui-table-wrap">
+            <table className="ui-table ui-bitacora">
               <colgroup>
-                <col style={{ width: '10%' }} />
-                <col style={{ width: '20%' }} />
-                <col style={{ width: '9%' }} />
-                <col style={{ width: '9%' }} />
-                <col style={{ width: '22%' }} />
-                <col style={{ width: '11%' }} />
-                <col style={{ width: '10%' }} />
-                <col style={{ width: '8%' }} />
+                <col style={{ width: '15%' }} /><col style={{ width: '15%' }} /><col style={{ width: '12%' }} /><col style={{ width: '9%' }} /><col style={{ width: '13%' }} /><col style={{ width: '13%' }} /><col style={{ width: '8%' }} /><col style={{ width: '15%' }} />
               </colgroup>
               <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Título</th>
-                  <th>Tipo</th>
-                  <th>Urgencia</th>
-                  <th>Dirigido a</th>
-                  <th>Enviado por</th>
-                  <th>Vistos</th>
-                  <th></th>
-                </tr>
+                <tr><th>Fecha</th><th>Título</th><th>Tipo</th><th>Urgencia</th><th>Dirigido a</th><th>Enviado por</th><th>Vistos</th><th></th></tr>
               </thead>
-            <tbody>
-              {historial.map((a) => (
-                <React.Fragment key={a._id}>
-                  <tr>
-                    <td>{fmtFechaHora(a.createdAt)}</td>
-                    <td>
-                      {a.titulo}
-                      {(a.imagenes || []).length > 0 && (
-                        <span title={`${a.imagenes.length} captura(s) adjunta(s)`}> 📎{a.imagenes.length}</span>
-                      )}
-                    </td>
-                    <td>
-                      <Chip
-                        size="small"
-                        variant={a.tipo === 'AUTOMATICO' ? 'filled' : 'outlined'}
-                        color={a.tipo === 'AUTOMATICO' ? 'info' : 'default'}
-                        label={a.tipo === 'AUTOMATICO' ? 'Automático' : 'Manual'}
-                      />
-                    </td>
-                    <td>
-                      <Chip
-                        size="small"
-                        label={a.urgencia === 'URGENTE' ? 'Urgente' : 'Normal'}
-                        color={a.urgencia === 'URGENTE' ? 'error' : 'default'}
-                      />
-                      {!a.activo && <Chip size="small" label="Desactivado" sx={{ ml: 1 }} />}
-                    </td>
-                    <td>
-                      {a.alcance !== 'SEGMENTO' ? (
-                        'Todos'
-                      ) : (
-                        <>
-                          {(a.destinatarioRoles || []).map((r) => (
-                            <Chip key={r} size="small" label={r} sx={{ mr: 0.5, mb: 0.5 }} />
-                          ))}
-                          {(a.destinatarios || []).map((d) => (
-                            <Chip key={d.usuarioId} size="small" variant="outlined" label={d.usuarioNombre} sx={{ mr: 0.5, mb: 0.5 }} />
-                          ))}
-                        </>
-                      )}
-                    </td>
-                    <td>{a.creadoPorNombre || '—'}</td>
-                    <td>
-                      <button
-                        className="anuncios-vistos-btn"
-                        onClick={() => setExpandidoId(expandidoId === a._id ? null : a._id)}
-                      >
-                        {a.vistoCount} / {a.totalObjetivo}
-                      </button>
-                    </td>
-                    <td>
-                      {a.activo && (
-                        <button className="anuncios-desactivar-btn" onClick={() => desactivar(a._id)}>
-                          Desactivar
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                  {expandidoId === a._id && (
-                    <tr>
-                      <td colSpan={8}>
-                        <div className="anuncios-vistos-detalle">
-                          {(a.vistoPor || []).length === 0 ? (
-                            <span>Nadie lo ha visto todavía.</span>
-                          ) : (
-                            (a.vistoPor || [])
-                              .slice()
-                              .sort((x, y) => new Date(x.vistoEn) - new Date(y.vistoEn))
-                              .map((v) => (
-                                <span key={v.usuarioId} className="anuncios-visto-pill">
-                                  {v.usuarioNombre || v.usuarioId} — {fmtFechaHora(v.vistoEn)}
-                                </span>
-                              ))
-                          )}
-                        </div>
+              <tbody key={`${page}-${limit}`}>
+                {pagina.map((a) => {
+                  const para = a.alcance !== 'SEGMENTO' ? [] : destinatarios(a);
+                  return (
+                    <tr key={a._id} className={`clic${a.activo ? '' : ' apagado'}`} tabIndex={0} title="Ver detalle" onClick={() => setExpandidoId(a._id)} onKeyDown={(e) => e.key === 'Enter' && setExpandidoId(a._id)}>
+                      <td title={a.pendienteEnvio ? 'Programado' : undefined}>{a.pendienteEnvio ? '🕒 ' : ''}{fmtFechaHora(fechaDe(a))}</td>
+                      <td><strong>{a.titulo}</strong>{(a.imagenes || []).length > 0 && <span title={`${a.imagenes.length} captura(s) adjunta(s)`}> 📎{a.imagenes.length}</span>}</td>
+                      <td><span className="ui-accion">{a.tipo === 'AUTOMATICO' ? 'Automático' : 'Manual'}</span></td>
+                      <td><span className={`ui-accion${a.urgencia === 'URGENTE' ? ' alerta' : ''}`}>{a.urgencia === 'URGENTE' ? 'Urgente' : 'Normal'}</span></td>
+                      <td title={para.join(', ')}>{a.alcance !== 'SEGMENTO' ? 'Todos' : `${para[0] || '—'}${para.length > 1 ? ` +${para.length - 1}` : ''}`}</td>
+                      <td>{a.creadoPorNombre || '—'}</td>
+                      <td><strong>{a.vistoCount} / {a.totalObjetivo}</strong></td>
+                      <td>
+                        {a.activo
+                          ? <Boton tipo="peligro" onClick={(e) => { e.stopPropagation(); desactivar(a._id, a.pendienteEnvio); }}>{a.pendienteEnvio ? 'Cancelar' : 'Desactivar'}</Boton>
+                          : <span className="ui-estado">{a.pendienteEnvio ? 'Cancelado' : 'Desactivado'}</span>}
                       </td>
                     </tr>
-                  )}
-                </React.Fragment>
-              ))}
-            </tbody>
+                  );
+                })}
+                {cargando && !pagina.length ? siluetas(limit, 8) : Array.from({ length: Math.max(0, limit - pagina.length) }, (_, i) => (
+                  <tr key={`vacio${i}`} className="vacio">
+                    <td colSpan={8}>{i === 0 && pagina.length === 0 ? (cargando ? 'Cargando…' : historial.length ? 'Ningún anuncio coincide.' : 'Todavía no se ha enviado ningún anuncio.') : '\u00a0'}</td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
           </div>
+
+          <Paginacion total={filtrados.length} nombre="anuncios" pagina={page} paginas={totalPages} onPagina={setPage} porPagina={limit} onPorPagina={setLimit} />
+        </div>
+      )}
+
+      <Ventana
+        abierta={!!abierto} onCerrar={() => setExpandidoId(null)}
+        titulo={abierto?.titulo || ''}
+        subtitulo={abierto ? `${abierto.pendienteEnvio ? 'Programado para' : 'Enviado el'} ${fmtFechaHora(fechaDe(abierto))}` : ''}
+        Icono={abierto?.urgencia === 'URGENTE' ? PriorityHighIcon : CampaignIcon}
+        tono={abierto?.urgencia === 'URGENTE' ? 'rojo' : 'azul'}
+        acciones={abierto?.activo && <Boton tipo="peligro" onClick={() => desactivar(abierto._id, abierto.pendienteEnvio)}>{abierto.pendienteEnvio ? 'Cancelar envío' : 'Desactivar'}</Boton>}
+      >
+        {abierto && (
+          <>
+            <Datos filas={[
+              ['Creado por', abierto.creadoPorNombre || '—'],
+              ['Urgencia', abierto.urgencia === 'URGENTE' ? 'Urgente' : 'Normal'],
+              ['Estado', { INACTIVO: abierto.pendienteEnvio ? 'Cancelado' : 'Desactivado', PROGRAMADO: 'Programado', ACTIVO: 'Enviado' }[estadoDe(abierto)]],
+              ['Tipo', abierto.tipo === 'AUTOMATICO' ? 'Automático' : 'Manual'],
+            ]} />
+            <Seccion titulo="Mensaje">
+              <p className="ui-texto">{abierto.mensaje}</p>
+              <AnuncioImagenes anuncio={abierto} />
+            </Seccion>
+            <Seccion titulo="Dirigido a">
+              <div className="anuncios-chips">
+                {abierto.alcance !== 'SEGMENTO' ? <Chip size="small" label="Todos" /> : destinatarios(abierto).map((n) => <Chip key={n} size="small" label={n} />)}
+              </div>
+            </Seccion>
+            <Seccion titulo={`Visto por ${abierto.vistoCount} de ${abierto.totalObjetivo}`}>
+              <div className="anuncios-chips">
+                {(abierto.vistoPor || []).length === 0 ? <span className="ui-conteo">Nadie lo ha visto todavía.</span> : (
+                  abierto.vistoPor.slice().sort((x, y) => new Date(x.vistoEn) - new Date(y.vistoEn)).map((v) => (
+                    <Chip key={v.usuarioId} size="small" variant="outlined" label={`${v.usuarioNombre || v.usuarioId} — ${fmtFechaHora(v.vistoEn)}`} />
+                  ))
+                )}
+              </div>
+            </Seccion>
+          </>
         )}
-      </div>
+      </Ventana>
     </div>
   );
 }

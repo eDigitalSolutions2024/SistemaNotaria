@@ -1,5 +1,20 @@
 import React, { useState, useEffect } from 'react';
+import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import '../css/estilos.css';
+import { Switch } from '@mui/material';
+import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import RequestQuoteOutlinedIcon from '@mui/icons-material/RequestQuoteOutlined';
+import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
+import AgendarCita from './AgendarCita';
+import CitaDeHoy, { SIN_EVENTO } from './CitaDeHoy';
+import { confirmar } from './ui/dialogos';
+import Boton from './ui/Boton';
+import CampoTexto from './ui/CampoTexto';
+import Opciones from './ui/Opciones';
+import SelectorForm from './ui/SelectorForm';
+import Tarjeta from './ui/Tarjeta';
+import '../css/RegistrarCliente.css';
 import API_URL from '../api';
 import { useAuth } from '../auth/AuthContext';
 
@@ -10,7 +25,16 @@ export default function FormCliente({ onCreado }) {
   // RECEPCION/ADMIN sí pueden repartir a cualquiera del equipo.
   const bloqueadoASiMismo = rolNorm === 'ABOGADO' || rolNorm === 'ASISTENTE';
 
-  const [nombre, setNombre] = useState('');
+  const [nombres, setNombres] = useState('');
+  const [paterno, setPaterno] = useState('');
+  const [materno, setMaterno] = useState('');
+  const [sinMaterno, setSinMaterno] = useState(false);
+  const [cita, setCita] = useState(null); // datos de partida de la ventana de cita
+  const [llegada, setLlegada] = useState({ eventoId: '', salaId: null }); // cita con la que llega y sala (null = sin decidir)
+  const [haySalas, setHaySalas] = useState(false);
+  const [calendarioLeido, setCalendarioLeido] = useState(true);
+  const nombre = [nombres, paterno, sinMaterno ? '' : materno].map((x) => x.trim()).filter(Boolean).join(' ');
+  const esCita = (servicio) => servicio === 'Cita';
   const [telefono, setTelefono] = useState('');               // se enviará como numero_telefono
   const [tipoServicio, setTipoServicio] = useState('');       // obligatorio
   const [tieneCita, setTieneCita] = useState(false);          // ocultamos "Sin cita"; solo mostramos "Con cita"
@@ -19,7 +43,7 @@ export default function FormCliente({ onCreado }) {
   const [abogados, setAbogados] = useState([]);
 
   // errores de validación por campo
-  const [errors, setErrors] = useState({ nombre: '', telefono: '', tipoServicio: '', abogado: '' });
+  const [errors, setErrors] = useState({ nombre: '', nombres: '', paterno: '', materno: '', telefono: '', tipoServicio: '', abogado: '' });
 
 
 
@@ -67,7 +91,10 @@ const hasLowVariety = (full) => {
 
 
   const validate = () => {
-  const newErrors = { nombre: '', telefono: '', tipoServicio: '', abogado: '' };
+  const newErrors = { nombre: '', nombres: '', paterno: '', materno: '', telefono: '', tipoServicio: '', abogado: '' };
+  if (!nombres.trim()) newErrors.nombres = 'Capture el nombre.';
+  if (!paterno.trim()) newErrors.paterno = 'Capture el apellido paterno.';
+  if (!sinMaterno && !materno.trim()) newErrors.materno = 'Capture el apellido materno.';
 
   // ✅ NOMBRE (super blindado)
   const n = (nombre || '').trim().replace(/\s+/g, ' ');
@@ -75,13 +102,21 @@ const hasLowVariety = (full) => {
 
   if (!n) {
     newErrors.nombre = 'Por favor ingresa el nombre del cliente.';
-  } else if (!/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]+$/.test(n)) {
+  } else if (!/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'. -]+$/.test(n)) {
     newErrors.nombre = 'El nombre solo puede contener letras, espacios, guion y apóstrofe.';
   } else if (n.length < 8) {
     newErrors.nombre = 'Captura el nombre completo (mínimo 8 caracteres).';
   } else {
     const parts = n.split(' ').filter(Boolean);
-    if (parts.length < 2) {
+    // MA. (María) y J. (José) sí vienen así en las identificaciones
+    const abreviado = /^(ma|j)\.?$/i;
+    const rara = parts.find((p) => {
+      const x = stripAccents(p).toLowerCase().replace(/[^a-zñ]/g, '');
+      return (p.includes('.') && !abreviado.test(p)) || (x.length >= 3 && !/[aeiouy]/.test(x)) || /(.)\1\1/.test(x);
+    });
+    if (rara || abreviado.test(parts[parts.length - 1])) {
+      newErrors.nombre = rara ? `"${rara}" no parece un nombre. Escríbalo completo, como en su identificación.` : 'Falta el apellido.';
+    } else if (parts.length < 2) {
       newErrors.nombre = 'Captura Nombre y Apellido.';
     } else {
       const banned = /\b(cliente|test|prueba|demo|asdf|qwerty|desconocido|sin nombre)\b/i;
@@ -99,7 +134,7 @@ const hasLowVariety = (full) => {
           .map(p => stripAccents(p).toLowerCase().replace(/[^a-zñ]/g, ''))
           .filter(Boolean);
 
-        if (tokens[1] && /^[a-zñ]$/.test(tokens[1])) {
+        if (tokens[1] && /^[a-zñ]$/.test(tokens[1]) && tokens[1] !== 'j') {
           newErrors.nombre = 'Captura el apellido real (no se permite "X").';
         }
       }
@@ -126,12 +161,36 @@ if (!abogadoPreferido) {
 }
 
 
-  setErrors(newErrors);
+  // con cita hay que decir cuál (o que no está en el calendario)
+  const faltaCita = tieneCita && !['Cita', 'Presupuesto'].includes(tipoServicio) && calendarioLeido && !llegada.eventoId;
+  const faltaSala = haySalas && !['Cita', 'Presupuesto'].includes(tipoServicio) && llegada.salaId === null;
+  setErrors({ ...newErrors, cita: faltaCita ? 'Elija su cita.' : faltaSala ? 'Elija la sala o «Sin sala por ahora».' : '' });
+  if (faltaCita || faltaSala) return false;
 
-  return !newErrors.nombre && !newErrors.telefono && !newErrors.tipoServicio && !newErrors.abogado;
+  return !newErrors.nombres && !newErrors.paterno && !newErrors.materno && !newErrors.nombre && !newErrors.telefono && !newErrors.tipoServicio && !newErrors.abogado;
 
 };
 
+
+  // para que no se use como atajo: se confirma contra la identificación
+  const marcarSinMaterno = async () => {
+    if (sinMaterno) return setSinMaterno(false);
+    if (await confirmar('¿Revisó su identificación y de verdad no tiene apellido materno? Si aún no la ha visto, pídasela antes de continuar.')) {
+      setSinMaterno(true);
+      setMaterno('');
+    }
+    return undefined;
+  };
+
+  const limpiarNombre = () => { setNombres(''); setPaterno(''); setMaterno(''); setSinMaterno(false); };
+
+  const citaCreada = () => {
+    setMensaje(`Cita agendada para ${nombre}.`);
+    limpiarNombre();
+    setTelefono('');
+    setTipoServicio('');
+    setAbogadoPreferido(bloqueadoASiMismo && user?.id != null ? String(user.id) : '');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -139,17 +198,29 @@ if (!abogadoPreferido) {
 
     if (!validate()) return;
 
+    // Agendar cita: no registra llegada ni ocupa abogado; solo se guarda en el calendario
+    if (esCita(tipoServicio)) {
+      const atiende = abogados.find((a) => String(a._id) === String(abogadoPreferido))?.nombre || user?.nombre || '';
+      setCita({ subject: nombre, atiende, atiendeId: Number(abogadoPreferido), pideSala: true, body: `Cliente: ${nombre}\nTeléfono: ${telefono}\nAtiende: ${atiende}` });
+      return;
+    }
+
     try {
       const abogadoAsignadoNum = abogadoPreferido !== '' ? Number(abogadoPreferido) : null;
 
 
       const payload = {
         nombre,
+        nombres: nombres.trim(),
+        primer_apellido: paterno.trim(),
+        segundo_apellido: sinMaterno ? '' : materno.trim(),
         numero_telefono: telefono.trim(),
         servicio: tipoServicio,                 // obligatorio
         tieneCita: Boolean(tieneCita),
         abogado_preferido: abogadoAsignadoNum,
         abogado_asignado: abogadoAsignadoNum,
+        citaEventoId: tieneCita && llegada.eventoId !== SIN_EVENTO ? llegada.eventoId : '',
+        citaSalaId: llegada.salaId || '',
       };
 
       const token = localStorage.getItem('token');
@@ -170,17 +241,20 @@ if (!abogadoPreferido) {
             ? `Cliente registrado con ID ${data.cliente?._id} y asignado al abogado ${data.abogado?.nombre || ''}`
             : `Cliente registrado con ID ${data.cliente?._id}`
         );
+        if (data?.sala) setMensaje((m) => `${m}. Pasa a ${data.sala}.`);
+        if (data?.avisoSala) setMensaje((m) => `${m}. Sin sala: ${data.avisoSala}`);
+        setLlegada({ eventoId: '', salaId: null });
 
         onCreado && onCreado(data.cliente);
 
         // reset (si el rol está bloqueado a sí mismo, se re-fija en vez de
         // dejarlo en blanco, ya que no puede elegir a nadie más de todos modos)
-        setNombre('');
+        limpiarNombre();
         setTelefono('');
         setTipoServicio('');
         setTieneCita(false);
         setAbogadoPreferido(bloqueadoASiMismo && user?.id != null ? String(user.id) : '');
-        setErrors({ nombre:'', telefono: '', tipoServicio: '', abogado: '' });
+        setErrors({});
 
       } else {
         setMensaje('Error: ' + (data?.mensaje || 'No se pudo registrar'));
@@ -190,141 +264,98 @@ if (!abogadoPreferido) {
     }
   };
 
+  const bien = mensaje.startsWith('Cliente registrado') || mensaje.startsWith('Cita agendada');
+
   return (
-    <div className="container mt-4">
-      <h2>Formulario para registrar cliente</h2>
-      <form onSubmit={handleSubmit} noValidate>
-        <div className="mb-3">
-          <label>Nombre del cliente:</label>
-          <input
-            type="text"
-            className={`form-control ${errors.nombre ? 'is-invalid' : ''}`}
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            required
-          />
-          {errors.nombre && <div className="invalid-feedback">{errors.nombre}</div>}
+    <Tarjeta titulo="Nuevo cliente" Icono={PersonAddIcon}>
+      <AgendarCita inicial={cita} onCerrar={() => setCita(null)} onCreada={citaCreada} />
+      <form className="rcl-form" onSubmit={handleSubmit} noValidate>
+        <div className="rcl-nombre">
+          <CampoTexto label="Nombre(s) *" value={nombres} onChange={setNombres} error={!!(errors.nombres || errors.nombre)} helperText={errors.nombres || errors.nombre} />
+          <CampoTexto label="Apellido paterno *" value={paterno} onChange={setPaterno} error={!!errors.paterno} helperText={errors.paterno} />
+          <CampoTexto label={sinMaterno ? 'Apellido materno' : 'Apellido materno *'} value={sinMaterno ? '' : materno} onChange={setMaterno} disabled={sinMaterno} error={!!errors.materno} helperText={errors.materno} />
         </div>
-
-        {/* Teléfono obligatorio con mínimo 10 dígitos */}
-        <div className="mb-3">
-          <label>Número de teléfono:</label>
-          <input
-            type="tel"
-            className={`form-control ${errors.telefono ? 'is-invalid' : ''}`}
-            placeholder="Ej. 6560000000"
-            value={telefono}
-            onChange={(e) => {
+        <div className="rcl-par">
+          <CampoTexto
+            label="Número de teléfono *" type="tel" placeholder="Ej. 6560000000" value={telefono}
+            error={!!errors.telefono} helperText={errors.telefono}
+            onChange={(valor) => {
               // permitir solo dígitos y un '+' inicial; limitar a 20 caracteres
-              let v = e.target.value.replace(/[^\d+]/g, '');
-              if (v.includes('+')) {
-                // permitir '+' solo al inicio
-                v = '+' + v.replace(/\+/g, '').replace(/[^\d]/g, '');
-              }
-              v = v.slice(0, 20);
-              setTelefono(v);
+              let v = valor.replace(/[^\d+]/g, '');
+              if (v.includes('+')) v = '+' + v.replace(/\+/g, '').replace(/[^\d]/g, '');
+              setTelefono(v.slice(0, 20));
             }}
-            required
           />
-          {errors.telefono && <div className="invalid-feedback">{errors.telefono}</div>}
-          
         </div>
 
-        {/* Fila combinada */}
-        <div className="form-group-inline">
-          <div className="form-group">
-            <label>Tipo de servicio <span style={{color:'#d00'}}>*</span></label>
-            <div className="checkbox-group">
-              {/* Usa radio-like checkboxes; obligatorio */}
-              <input
-                type="checkbox"
-                checked={tipoServicio === 'Asesoría'}
-                onChange={() => setTipoServicio('Asesoría')}
-              />
-              <label>Asesoría</label>
-
-              <input
-                type="checkbox"
-                checked={tipoServicio === 'Trámite'}
-                onChange={() => setTipoServicio('Trámite')}
-              />
-              <label>Trámite</label>
-
-              <input
-                type="checkbox"
-                checked={tipoServicio === 'Presupuesto'}
-                onChange={() => setTipoServicio('Presupuesto')}
-              />
-              <label>Presupuesto</label>
-
-
-            </div>
-            {errors.tipoServicio && (
-              <div style={{ color: '#d00', fontSize: 12, marginTop: 4 }}>
-                {errors.tipoServicio}
-              </div>
-            )}
-          </div>
-
-          <div className="form-group">
-            <label>¿Tiene cita?</label>
-            <div className="checkbox-group">
-              {/* Ocultamos la opción "Sin cita". Solo mostramos "Con cita" */}
-              <input
-                type="checkbox"
-                checked={tieneCita === true}
-                onChange={() => setTieneCita((prev) => !prev)}
-              />
-              <label>Con cita</label>
-            </div>
-          </div>
-
-          <div className="form-group mt-2">
-  <label>
-    {tieneCita ? 'Abogado con el que tiene cita' : 'Selecciona abogado'}{' '}
-    <span style={{ color: '#d00' }}>*</span>
-  </label>
-
-  {bloqueadoASiMismo ? (
-    // ABOGADO/ASISTENTE no pueden asignar el cliente a alguien más — se
-    // muestra fijo con su propio nombre (el backend igual lo fuerza).
-    <input
-      type="text"
-      className="form-control"
-      value={user?.nombre || 'Tú'}
-      disabled
-      readOnly
-      title="Solo puedes registrar clientes asignados a ti mismo"
-    />
-  ) : (
-    <select
-      className={`form-control ${errors.abogado ? 'is-invalid' : ''}`}
-      value={abogadoPreferido}
-      onChange={(e) => setAbogadoPreferido(e.target.value)}
-    >
-      <option value="">-- Selecciona un abogado --</option>
-      {(abogados || [])
-        .filter(a => {
-          const r = String(a.role || '').toLowerCase();
-          return r === 'abogado' || r === 'asistente';
-        })
-        .map((abogado) => (
-          <option key={abogado._id} value={abogado._id}>
-            {abogado.nombre}
-          </option>
-        ))}
-    </select>
-  )}
-
-  {errors.abogado && <div className="invalid-feedback">{errors.abogado}</div>}
-</div>
-
+        <div>
+          <span className="rcl-rotulo">¿A qué viene? *</span>
+          <Opciones
+            value={tipoServicio} onChange={setTipoServicio}
+            opciones={[
+              { valor: 'Asesoría', titulo: 'Asesoría', Icono: ForumOutlinedIcon },
+              { valor: 'Trámite', titulo: 'Trámite', Icono: DescriptionOutlinedIcon },
+              { valor: 'Presupuesto', titulo: 'Presupuesto', Icono: RequestQuoteOutlinedIcon },
+              { valor: 'Cita', titulo: 'Agendar cita', Icono: EventOutlinedIcon },
+            ]}
+          />
+          {errors.tipoServicio && <small className="rcl-error">{errors.tipoServicio}</small>}
         </div>
 
-        <button type="submit" className="btn btn-primary">Registrar cliente</button>
+        <div className="rcl-marcas">
+          {!esCita(tipoServicio) && (
+            <label className="rcl-cita">
+              <Switch size="small" checked={tieneCita} onChange={() => setTieneCita((prev) => !prev)} />
+              <span>Viene con cita</span>
+            </label>
+          )}
+          <label className="rcl-cita">
+            <Switch size="small" checked={sinMaterno} onChange={marcarSinMaterno} />
+            <span>No tiene apellido materno</span>
+          </label>
+        </div>
+
+        <div>
+          {bloqueadoASiMismo ? (
+            // ABOGADO/ASISTENTE no pueden asignar el cliente a alguien más (el backend igual lo fuerza)
+            <CampoTexto label="Abogado" value={user?.nombre || 'Tú'} onChange={() => {}} disabled title="Solo puedes registrar clientes asignados a ti mismo" />
+          ) : (
+            <SelectorForm
+              label={tieneCita ? 'Abogado con el que tiene cita *' : 'Abogado que lo atiende *'}
+              value={abogadoPreferido} onChange={setAbogadoPreferido} placeholder="Busque por nombre" sinBusqueda={false}
+              opciones={(abogados || [])
+                .filter((a) => ['abogado', 'asistente'].includes(String(a.role || '').toLowerCase()))
+                .map((a) => ({ valor: String(a._id), texto: a.nombre }))}
+            />
+          )}
+          {errors.abogado && <small className="rcl-error">{errors.abogado}</small>}
+        </div>
+
+        {!['Cita', 'Presupuesto'].includes(tipoServicio) && (
+          <div>
+            <CitaDeHoy
+              conCita={tieneCita} onSalas={setHaySalas}
+              eventoId={llegada.eventoId} salaId={llegada.salaId}
+              onSinCalendario={() => setCalendarioLeido(false)}
+              onElegir={({ eventoId, salaId, cita: elegida }) => {
+                setLlegada({ eventoId, salaId });
+                // el calendario dice con quién es: se propone ese abogado
+                const palabras = String(elegida?.calendario || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/).filter((x) => x.length > 2);
+                const suyo = !abogadoPreferido && palabras.length > 1 && abogados.find((a) => {
+                  const n = String(a.nombre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+                  return palabras.every((x) => n.includes(x));
+                });
+                if (suyo) setAbogadoPreferido(String(suyo._id));
+              }}
+            />
+            {errors.cita && <small className="rcl-error">{errors.cita}</small>}
+          </div>
+        )}
+
+        {mensaje && <p className={`rcl-aviso ${bien ? 'ok' : ''}`} role="status">{mensaje.replace(/^⚠️\s*/u, '')}</p>}
+
+        <Boton tipo="primario" grande fullWidth type="submit">{esCita(tipoServicio) ? 'Elegir fecha y hora' : 'Registrar cliente'}</Boton>
       </form>
-
-      {mensaje && <p className="mt-3">{mensaje}</p>}
-    </div>
+    </Tarjeta>
   );
 }

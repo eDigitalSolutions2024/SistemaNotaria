@@ -40,7 +40,8 @@ const { revisionPendiente } = require('../utils/historialExpediente');
 const { puedeEditarExpediente } = require('../utils/accesoExpediente');
 const { movimientosDeCliente } = require('../utils/movimientosExpediente');
 const AlertaCliente = require('../models/AlertaCliente');
-const { norm: normLista } = require('../utils/consolidado');
+const { norm: normLista, cargarPersonas } = require('../utils/consolidado');
+const { ACTIVIDADES_PLD } = require('../pld/umbrales');
 
 const DIR = path.join(__dirname, '..', 'ExpedientesDigitales');
 const MAX_BYTES = 30 * 1024 * 1024; // 30 MB por archivo
@@ -48,7 +49,7 @@ const MAX_ARCHIVOS = 20;            // por lote
 
 const CATEGORIAS = [
   'Escrituras (antecedente)', 'Identificación', 'CURP', 'Acta de nacimiento',
-  'Acta de matrimonio', 'Const. Sit. Fiscal', 'Plano y avalúo', 'Zonificación',
+  'Acta de matrimonio', 'Const. Sit. Fiscal', 'Contrato de fideicomiso', 'Documento migratorio', 'Plano y avalúo', 'Zonificación',
   'Predial', 'Agua', 'Luz', 'Poder', 'Constancias judiciales', 'Subdivisión',
   'Oficial', 'Comprobante de domicilio', 'Acta constitutiva',
   'Constancia Beneficiario Controlador', 'Soporte Beneficiario Controlador',
@@ -354,6 +355,10 @@ async function cargarClienteAutorizado(req, res) {
 }
 
 /* GET /clientes?q= — clientes de Trámite (aunque aún no tomen número) o con escritura/protocolito */
+router.get('/tipos-acto', (_req, res) => res.json({
+  tipos: [...ACTIVIDADES_PLD.map((a) => ({ id: a.id, nombre: a.nombre })), { id: 'OTROS', nombre: 'Otros actos (no vulnerables)' }],
+}));
+
 router.get('/clientes', async (req, res) => {
   try {
     const user = getUser(req);
@@ -372,7 +377,25 @@ router.get('/clientes', async (req, res) => {
     } else {
       filtro = { nombre: new RegExp(escapeRegex(q), 'i') };
     }
-    const candidatos = await Cliente.find(filtro).sort({ _id: -1 }).limit(60).lean();
+    // Fracc. I, c: también se consulta por tipo de acto y por monto del acto
+    const acto = String(req.query.acto || '');
+    const desde = Number(req.query.montoDesde) || 0;
+    const hasta = Number(req.query.montoHasta) || 0;
+    if (acto || desde || hasta) {
+      const { personas } = await cargarPersonas();
+      const ids = new Set();
+      for (const p of personas) {
+        for (const a of p.actos) {
+          if (a.cancelado) continue;
+          if (acto && (acto === 'OTROS' ? a.inciso : a.inciso !== acto)) continue;
+          if ((desde || hasta) && (!a.monto || a.monto < desde || (hasta && a.monto > hasta))) continue;
+          for (const id of a.clienteId != null ? [a.clienteId] : p.clienteIds) ids.add(Number(id));
+        }
+      }
+      const porActo = { _id: { $in: [...ids] } };
+      filtro = q ? { $and: [filtro, porActo] } : porActo;
+    }
+    const candidatos = await Cliente.find(filtro).sort({ _id: -1 }).limit(acto || desde || hasta ? 300 : 60).lean();
     if (!candidatos.length) return res.json({ ok: true, clientes: [] });
 
     const ids = candidatos.map((c) => c._id);

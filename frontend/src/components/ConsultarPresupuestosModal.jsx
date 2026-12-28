@@ -1,4 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
+import SearchIcon from '@mui/icons-material/RequestQuoteOutlined';
+import LockIcon from '@mui/icons-material/LockOutlined';
+import HistoryIcon from '@mui/icons-material/History';
+import Boton from './ui/Boton';
+import Buscador from './ui/Buscador';
+import CampoTexto from './ui/CampoTexto';
+import Nota from './ui/Nota';
+import Paginacion from './ui/Paginacion';
+import Ventana from './ui/Ventana';
+import usePreferencia from './ui/usePreferencia';
 
 export default function ConsultarPresupuestosModal({
   open,
@@ -14,6 +24,7 @@ export default function ConsultarPresupuestosModal({
   const [debouncedQ, setDebouncedQ] = useState("");
   const [items, setItems] = useState([]);
   const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(undefined);
 
   // Popup password
   const [askPwd, setAskPwd] = useState(false);
@@ -26,7 +37,7 @@ export default function ConsultarPresupuestosModal({
   const [historyPresupuesto, setHistoryPresupuesto] = useState(null);
   const [historyItems, setHistoryItems] = useState([]);
 
-  const limit = 15;
+  const [limit, setLimit] = usePreferencia('presupuestos.porPagina', 10, [10, 15]);
   const baseURL = useMemo(() => api.defaults.baseURL.replace(/\/$/, ""), [api.defaults.baseURL]);
 
   const fetchData = async () => {
@@ -48,6 +59,7 @@ export default function ConsultarPresupuestosModal({
       // soporta ambos formatos: {items: []} o []
       const data = res.data?.items || res.data || [];
       setItems(Array.isArray(data) ? data : []);
+      setTotal(Number.isFinite(res.data?.total) ? res.data.total : undefined);
     } catch (e) {
       console.error(e);
       setErr("No se pudieron cargar los presupuestos");
@@ -72,15 +84,13 @@ export default function ConsultarPresupuestosModal({
     if (!open) return;
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, page, debouncedQ]);
+  }, [open, page, debouncedQ, limit]);
 
   // Enter en el campo de búsqueda: dispara al instante, sin esperar el debounce
   const searchNow = () => {
     setDebouncedQ(q);
     setPage(1);
   };
-
-  if (!open) return null;
 
   const openPasswordPrompt = (p) => {
     setPendingPick(p);
@@ -123,288 +133,94 @@ export default function ConsultarPresupuestosModal({
     }
   };
 
+  const abrirPdf = (ruta) => window.open(`${baseURL}/presupuestos/${ruta}`, "_blank");
+
   return (
-    <div className="pres-modal-backdrop" onMouseDown={onClose}>
-      <div className="pres-modal" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="pres-modal-header">
-          <h3>Consultar presupuestos</h3>
-          <button type="button" className="pres-btn" onClick={onClose}>
-            Cerrar
-          </button>
+    <>
+      <Ventana
+        abierta={open} onCerrar={onClose} ancho="lg" Icono={SearchIcon}
+        titulo="Consultar presupuestos" subtitulo="Abra el PDF o cargue uno para editarlo."
+      >
+        <div onKeyDown={(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") searchNow(); }}>
+          <Buscador principal placeholder="Buscar por cliente, número de cliente, trámite o ID…" value={q} onChange={setQ} sx={{ width: '100%' }} />
         </div>
-
-        <div className="pres-modal-toolbar">
-          <input
-            type="text"
-            placeholder="Buscar por cliente, idCliente, trámite o ID..."
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") searchNow();
-            }}
-          />
-          <button
-            type="button"
-            className="pres-btn"
-            onClick={searchNow}
-            disabled={loading}
-          >
-            {loading ? "Buscando..." : "Buscar"}
-          </button>
-        </div>
-
-        {err && <div className="pres-alert pres-alert-error">{err}</div>}
-
-        <div className="pres-modal-body">
-          <table className="pres-table">
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Cliente</th>
-                <th>Trámite</th>
-                <th>Creado por</th>
-                <th>Total</th>
-                <th style={{ width: 240 }}>Acciones</th>
-              </tr>
-            </thead>
+        {err && <Nota tono="error">{err}</Nota>}
+        <div className="pres-lista-caja">
+          <table className="ui-table gestion-mini pres-lista">
+            <colgroup>
+              {[11, 27, 14, 17, 13, 18].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}
+            </colgroup>
+            <thead><tr>{['Fecha', 'Cliente', 'Trámite', 'Creado por', 'Total', 'Acciones'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={6}>Cargando...</td>
-                </tr>
-              ) : items.length ? (
-                items.map((p) => (
+              {(loading || !items.length) && (
+                <tr><td colSpan={6} className="gestion-hueco">{loading ? "Cargando…" : "No hay presupuestos."}</td></tr>
+              )}
+              {!loading && items.map((p) => {
+                const cliente = `${p.cliente?.idCliente ? `${p.cliente.idCliente} - ` : ""}${p.cliente?.nombre || p.nombreCliente || "(sin nombre)"}`;
+                return (
                   <tr key={p._id}>
                     <td>{new Date(p.createdAt || p.fecha).toLocaleDateString("es-MX")}</td>
+                    <td title={cliente}><b>{cliente}</b></td>
+                    <td title={p.tipoTramite}>{p.tipoTramite || "-"}</td>
+                    <td title={p.responsable}>{p.responsable || "-"}</td>
+                    <td>{(Number(p.totalPresupuesto) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" })}</td>
                     <td>
-                      {p.cliente?.idCliente ? `${p.cliente.idCliente} - ` : ""}
-                      {p.cliente?.nombre || p.nombreCliente || "(sin nombre)"}
-                    </td>
-                    <td>{p.tipoTramite || "-"}</td>
-                    <td>{p.responsable || "-"}</td>
-                    <td>
-                      {(Number(p.totalPresupuesto) || 0).toLocaleString("es-MX", {
-                        style: "currency",
-                        currency: "MXN",
-                      })}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="pres-btn"
-                        onClick={() => verPdf(p)}
-                      >
-                        Ver PDF
-                      </button>
-
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          className="pres-btn-primary"
-                          onClick={() => openPasswordPrompt(p)}
-                          style={{ marginLeft: 8 }}
-                          title="Editar este presupuesto (requiere contraseña)"
-                        >
-                          Cargar
-                        </button>
-                      )}
+                      <div className="gestion-botones">
+                        <Boton tipo="borde" onClick={() => verPdf(p)}>Ver PDF</Boton>
+                        {isAdmin && <Boton title="Editar este presupuesto (requiere contraseña)" onClick={() => openPasswordPrompt(p)}>Cargar</Boton>}
+                      </div>
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={6}>No hay presupuestos.</td>
-                </tr>
-              )}
+                );
+              })}
             </tbody>
           </table>
         </div>
+        <Paginacion
+          total={total} nombre="presupuestos" porPagina={limit} pagina={page}
+          paginas={total === undefined ? undefined : Math.ceil(total / limit)}
+          haySiguiente={!loading && (total === undefined ? items.length === limit : page * limit < total)}
+          onPagina={setPage} onPorPagina={(n) => { setLimit(n); setPage(1); }}
+        />
+      </Ventana>
 
-        <div className="pres-modal-footer">
-          <button
-            type="button"
-            className="pres-btn"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page <= 1 || loading}
-          >
-            ◀
-          </button>
-          <span>Página {page}</span>
-          <button
-            type="button"
-            className="pres-btn"
-            onClick={() => setPage((p) => p + 1)}
-            disabled={loading}
-          >
-            ▶
-          </button>
+      <Ventana
+        abierta={askPwd} onCerrar={() => setAskPwd(false)} ancho="xs" Icono={LockIcon}
+        titulo="Confirmación" subtitulo="Para cargar este presupuesto al formulario, ingresa la contraseña."
+        acciones={<Boton tipo="primario" onClick={confirmPasswordAndPick} disabled={!pwd}>Confirmar</Boton>}
+      >
+        <div className="gestion-forma">
+          <CampoTexto
+            label="Contraseña" type="password" value={pwd} onChange={setPwd} autoFocus
+            onKeyDown={(e) => { if (e.key === "Enter") confirmPasswordAndPick(); }}
+            inputProps={{ 'aria-label': 'Contraseña', 'data-sin-mayusculas': true, autoComplete: 'new-password' }}
+          />
+          {pwdErr && <Nota tono="error">{pwdErr}</Nota>}
         </div>
+      </Ventana>
 
-        {/* ✅ Popup Password */}
-        {askPwd && (
-          <div
-            className="pres-modal-backdrop"
-            onMouseDown={() => setAskPwd(false)}
-            style={{ zIndex: 10000 }}
-          >
-            <div
-              className="pres-modal"
-              onMouseDown={(e) => e.stopPropagation()}
-              style={{ width: "min(520px, 95vw)" }}
-            >
-              <div className="pres-modal-header">
-                <h3>Confirmación</h3>
-                <button type="button" className="pres-btn" onClick={() => setAskPwd(false)}>
-                  Cerrar
-                </button>
-              </div>
-
-              <div style={{ padding: 12 }}>
-                <p style={{ marginTop: 0 }}>
-                  Para <b>Cargar</b> este presupuesto al formulario, ingresa la contraseña.
-                </p>
-
-                <div className="pres-field" style={{ maxWidth: 420 }}>
-                  <label>Contraseña</label>
-                  <input
-                    type="password"
-                    value={pwd}
-                    onChange={(e) => setPwd(e.target.value)}
-                    placeholder="********"
-                    autoFocus
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") confirmPasswordAndPick();
-                    }}
-                  />
-                </div>
-
-                {pwdErr && (
-                  <div className="pres-alert pres-alert-error" style={{ marginTop: 10 }}>
-                    {pwdErr}
-                  </div>
-                )}
-
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 12 }}>
-                  <button type="button" className="pres-btn" onClick={() => setAskPwd(false)}>
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    className="pres-btn-primary"
-                    onClick={confirmPasswordAndPick}
-                    disabled={!pwd}
-                  >
-                    Confirmar
-                  </button>
-                </div>
+      {/* Historial de versiones — solo aparece si el presupuesto ya se editó */}
+      <Ventana abierta={historyOpen} onCerrar={() => setHistoryOpen(false)} Icono={HistoryIcon} titulo="Historial de cambios">
+        <div className="gestion-forma">
+          <div className="gestion-soporte">
+            <div><b>Versión actual</b></div>
+            <Boton onClick={() => abrirPdf(`${historyPresupuesto._id}/pdf`)}>Ver PDF</Boton>
+          </div>
+          {historyItems.map((v) => (
+            <div key={v._id} className="pres-version">
+              <small>{new Date(v.fecha || v.createdAt).toLocaleString("es-MX")}</small>
+              <div><b>Motivo:</b> {v.motivo || "-"}</div>
+              <small>Solicitado por: <b>{v.solicitanteNombre || "-"}</b> · Modificado por: <b>{v.modificadoPorNombre || "-"}</b></small>
+              <div className="gestion-botones">
+                <Boton tipo="borde" onClick={() => abrirPdf(`${historyPresupuesto._id}/versiones/${v._id}/pdf?tipo=anterior`)}>Ver antes</Boton>
+                {v.versionNueva
+                  ? <Boton tipo="borde" onClick={() => abrirPdf(`${historyPresupuesto._id}/versiones/${v._id}/pdf?tipo=nueva`)}>Ver después</Boton>
+                  : <span style={{ fontSize: 13, color: '#b91c1c' }}>Eliminado</span>}
               </div>
             </div>
-          </div>
-        )}
-
-        {/* 📜 Historial de versiones — solo aparece si el presupuesto ya se editó */}
-        {historyOpen && (
-          <div
-            className="pres-modal-backdrop"
-            onMouseDown={() => setHistoryOpen(false)}
-            style={{ zIndex: 10000 }}
-          >
-            <div
-              className="pres-modal"
-              onMouseDown={(e) => e.stopPropagation()}
-              style={{ width: "min(680px, 95vw)" }}
-            >
-              <div className="pres-modal-header">
-                <h3>Historial de cambios</h3>
-                <button type="button" className="pres-btn" onClick={() => setHistoryOpen(false)}>
-                  Cerrar
-                </button>
-              </div>
-
-              <div style={{ padding: 12, maxHeight: "70vh", overflowY: "auto" }}>
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    padding: "10px 12px",
-                    border: "1px solid #ddd",
-                    borderRadius: 8,
-                    marginBottom: 10,
-                  }}
-                >
-                  <span><b>Versión actual</b></span>
-                  <button
-                    type="button"
-                    className="pres-btn"
-                    onClick={() =>
-                      window.open(`${baseURL}/presupuestos/${historyPresupuesto._id}/pdf`, "_blank")
-                    }
-                  >
-                    Ver PDF
-                  </button>
-                </div>
-
-                {historyItems.map((v) => (
-                  <div
-                    key={v._id}
-                    style={{
-                      padding: "10px 12px",
-                      border: "1px solid #eee",
-                      borderRadius: 8,
-                      marginBottom: 8,
-                    }}
-                  >
-                    <div style={{ fontSize: 13, color: "#555", marginBottom: 4 }}>
-                      {new Date(v.fecha || v.createdAt).toLocaleString("es-MX")}
-                    </div>
-                    <div style={{ marginBottom: 4 }}>
-                      <b>Motivo:</b> {v.motivo || "-"}
-                    </div>
-                    <div style={{ fontSize: 13, color: "#555", marginBottom: 8 }}>
-                      Solicitado por: <b>{v.solicitanteNombre || "-"}</b> · Modificado por:{" "}
-                      <b>{v.modificadoPorNombre || "-"}</b>
-                    </div>
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <button
-                        type="button"
-                        className="pres-btn"
-                        onClick={() =>
-                          window.open(
-                            `${baseURL}/presupuestos/${historyPresupuesto._id}/versiones/${v._id}/pdf?tipo=anterior`,
-                            "_blank"
-                          )
-                        }
-                      >
-                        Ver antes
-                      </button>
-                      {v.versionNueva ? (
-                        <button
-                          type="button"
-                          className="pres-btn"
-                          onClick={() =>
-                            window.open(
-                              `${baseURL}/presupuestos/${historyPresupuesto._id}/versiones/${v._id}/pdf?tipo=nueva`,
-                              "_blank"
-                            )
-                          }
-                        >
-                          Ver después
-                        </button>
-                      ) : (
-                        <span style={{ fontSize: 13, color: "#a00", alignSelf: "center" }}>
-                          Eliminado
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-      </div>
-    </div>
+          ))}
+        </div>
+      </Ventana>
+    </>
   );
 }

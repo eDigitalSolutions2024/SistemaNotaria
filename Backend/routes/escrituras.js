@@ -156,6 +156,11 @@ router.get('/config', async (req, res) => {
   }
 });
 
+// La operación recién guardada actualiza alertas y grado de riesgo.
+// Un error aquí no impide guardar la escritura.
+const evaluarRiesgo = () => require('../utils/consolidado').sincronizarAlertas()
+  .catch((e) => console.error('Evaluación de riesgo:', e.message));
+
 router.patch('/config', auth, async (req, res) => {
   try {
     const role = String(req.user?.role || req.user?.rol || '').toUpperCase();
@@ -1852,6 +1857,7 @@ if (base.presupuestoId) {
 }
 
 await pldService.processEscritura(created._id, getUserNameFromReq(req));
+await evaluarRiesgo();
 
 // Tiempo real: cualquier pantalla de Escrituras abierta actualiza su
 // contador de folios al instante (mismo patrón que Protocolito).
@@ -2437,6 +2443,7 @@ console.log('PUT merged.fecha:', merged.fecha);
 
     const updated = await Escritura.findById(req.params.id).lean();
     await pldService.processEscritura(updated._id, getUserNameFromReq(req));
+    await evaluarRiesgo();
 
     await registrar(req, {
       accion: 'EDITAR_ESCRITURA',
@@ -2576,6 +2583,14 @@ router.delete('/:id', auth, bloquearSiDeshabilitado, async (req, res) => {
   try {
     const it = await Escritura.findById(req.params.id);
     if (!it) return res.status(404).json({ mensaje: 'No encontrado' });
+    // con aviso generado o presentado, la operación debe poder reconstruirse (art. 18, fr. IV)
+    const conAviso = await require('../models/AvisoPLD').exists({
+      escrituraId: it._id,
+      $or: [{ estado: 'PRESENTADO' }, { acusePdfPath: { $exists: true } }, { 'versionesXML.0': { $exists: true } }],
+    });
+    if (conAviso) {
+      return res.status(409).json({ mensaje: 'No se puede eliminar: la escritura tiene un aviso PLD generado o presentado. Si los folios quedaron inutilizados, márquelos como cancelados.' });
+    }
     await Escritura.deleteOne({ _id: req.params.id });
     await pldService.cancelByEscritura(it._id, getUserNameFromReq(req));
 
@@ -2613,7 +2628,7 @@ router.get('/:id/entrega-info', async (req, res) => {
         }
       } else {
         // si viene nombre, buscar por nombre
-        const c = await Cliente.findOne({ nombre: raw }).lean();
+        const c = await Cliente.findOne({ nombre: raw }).collation({ locale: 'es', strength: 2 }).lean();
         if (c) {
           clienteNombre = c.nombre || clienteNombre;
           telefono = c.numero_telefono || '—';

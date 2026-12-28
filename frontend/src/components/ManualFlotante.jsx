@@ -13,8 +13,8 @@ import CloseIcon from '@mui/icons-material/Close';
 import DownloadIcon from '@mui/icons-material/Download';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
-const POS_KEY = 'manualFab.pos';
-const FAB = 56; // diámetro del botón
+const POS_KEY = 'manualFab.pos2';
+const FAB = 44; // diámetro del botón
 
 // Mismo orden e ids que las secciones <section id="..."> de
 // Backend/pdf-templates/manualSistema.js — si se agrega/renombra una
@@ -22,17 +22,21 @@ const FAB = 56; // diámetro del botón
 const SECCIONES = [
   { id: 'bienvenida', label: 'Bienvenida' },
   { id: 'registrar-cliente', label: 'Registrar Cliente' },
+  { id: 'salas', label: 'Citas y salas' },
   { id: 'generales', label: 'Generales' },
   { id: 'registrar-abogado', label: 'Registrar Abogado' },
   { id: 'protocolito', label: 'Protocolito' },
   { id: 'escrituras', label: 'Escrituras' },
   { id: 'ia-poderes', label: 'IA para validar Poderes' },
-  { id: 'pld', label: 'Expedientes PLD' },
+  { id: 'expedientes', label: 'Expedientes digitales' },
   { id: 'custodia', label: 'Custodia de documentos' },
   { id: 'presupuestos', label: 'Presupuesto' },
   { id: 'recibos', label: 'Recibos' },
   { id: 'gestiones-especiales', label: 'Gestiones especiales' },
+  { id: 'consolidado', label: 'Consolidado y alertas' },
+  { id: 'metodologia', label: 'Metodología de riesgos' },
   { id: 'calendario', label: 'Calendario y Anuncios' },
+  { id: 'admin', label: 'Administrador y bitácora' },
   { id: 'glosario', label: 'Glosario' },
 ];
 
@@ -82,7 +86,8 @@ const ManualFlotante = forwardRef(function ManualFlotante(_props, ref) {
   const huboArrastreRef = useRef(false);
 
   const limitar = (p) => ({
-    r: Math.min(Math.max(0, p.r), Math.max(0, window.innerWidth - FAB)),
+    // el tope izquierdo es el menú: el botón nunca queda encima de él
+    r: Math.min(Math.max(0, p.r), Math.max(0, window.innerWidth - FAB - (document.querySelector('.sidebar')?.offsetWidth || 0) - 8)),
     b: Math.min(Math.max(0, p.b), Math.max(0, window.innerHeight - FAB)),
   });
 
@@ -172,6 +177,7 @@ const ManualFlotante = forwardRef(function ManualFlotante(_props, ref) {
     <>
       <Tooltip title="Manual de usuario (arrastra para mover · doble clic para restablecer)" placement="left">
         <Fab
+          size="medium"
           color="primary"
           onClick={onClickFab}
           onDoubleClick={restablecerPos}
@@ -179,8 +185,13 @@ const ManualFlotante = forwardRef(function ManualFlotante(_props, ref) {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
+          aria-label="Manual de usuario"
           style={{
             position: 'fixed',
+            width: FAB,
+            height: FAB,
+            minHeight: 0,
+            boxShadow: '0 6px 16px rgba(37, 99, 235, .35)',
             right: pos.r,
             bottom: pos.b,
             zIndex: 1250,
@@ -188,7 +199,7 @@ const ManualFlotante = forwardRef(function ManualFlotante(_props, ref) {
             cursor: dragRef.current ? 'grabbing' : 'grab',
           }}
         >
-          <MenuBookIcon />
+          <MenuBookIcon sx={{ fontSize: 22 }} />
         </Fab>
       </Tooltip>
 
@@ -197,10 +208,12 @@ const ManualFlotante = forwardRef(function ManualFlotante(_props, ref) {
         onClose={() => setAbierto(false)}
         maxWidth="xl"
         fullWidth
-        PaperProps={{ style: { height: '92vh' } }}
+        PaperProps={{ style: { height: '92vh', borderRadius: 18 } }}
       >
         <DialogTitle style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e3e7ee' }}>
-          <span>Manual de usuario del sistema</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 12, fontWeight: 700 }}>
+            <span className="titulo-icono"><MenuBookIcon /></span>Manual de usuario del sistema
+          </span>
           <div>
             <Button
               size="small"
@@ -208,7 +221,7 @@ const ManualFlotante = forwardRef(function ManualFlotante(_props, ref) {
               startIcon={descargando ? <CircularProgress size={14} color="inherit" /> : <DownloadIcon />}
               onClick={descargarPDF}
               disabled={descargando}
-              style={{ marginRight: 8 }}
+              style={{ marginRight: 8, textTransform: 'none', borderRadius: 10, fontWeight: 600 }}
             >
               {descargando ? 'Generando…' : 'Descargar PDF'}
             </Button>

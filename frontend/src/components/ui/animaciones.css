@@ -1,0 +1,54 @@
+/* components/ui/animaciones.css — movimiento discreto, igual en todo el sistema. */
+
+/* cambio de sección del menú (Panel, Anuncios, Expedientes…): entra desde la derecha */
+.anim-seccion { animation: anim-seccion .3s cubic-bezier(.2, .7, .3, 1); }
+@keyframes anim-seccion { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+
+/* pestañas dentro de una sección: sube ligeramente (la misma del panel) */
+.anim-subseccion { animation: anim-subseccion .22s ease-out; }
+@keyframes anim-subseccion { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-seccion, .anim-subseccion { animation: none; }
+}
+
+/* los datos aparecen igual en todo el sistema: renglones y tarjetas, uno tras otro */
+.contenido tbody tr, .MuiDialog-paper tbody tr, .contenido .MuiDataGrid-row,
+.contenido .MuiPaper-root, .datos-entrada { animation: anim-datos .35s ease-out backwards; }
+.contenido tbody tr:nth-child(2) { animation-delay: .03s; }
+.contenido tbody tr:nth-child(3) { animation-delay: .06s; }
+.contenido tbody tr:nth-child(4) { animation-delay: .09s; }
+.contenido tbody tr:nth-child(5) { animation-delay: .12s; }
+.contenido tbody tr:nth-child(6) { animation-delay: .15s; }
+.contenido tbody tr:nth-child(n+7) { animation-delay: .18s; }
+@keyframes anim-datos { from { opacity: 0; } }
+
+/* ventanas emergentes (las de Material UI y las hechas a mano) */
+@keyframes anim-ventana { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+.cal-overlay, .pres-modal-backdrop, .ui-velo { animation: anim-datos .18s ease-out; }
+.cal-overlay > *, .pres-modal-backdrop > *, .ui-velo > * { animation: anim-ventana .22s cubic-bezier(.2, .7, .3, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .contenido tbody tr, .contenido .MuiDataGrid-row, .contenido .MuiPaper-root, .datos-entrada,
+  .MuiDialog-paper, .cal-overlay, .pres-modal-backdrop, .ui-velo, .cal-overlay > *, .pres-modal-backdrop > *, .ui-velo > * { animation: none !important; }
+}
+
+/* cambio de pestaña: entra por el lado hacia donde se avanzó (ver useDireccion) */
+.anim-derecha { animation: anim-derecha .3s cubic-bezier(.2, .7, .3, 1); }
+.anim-izquierda { animation: anim-izquierda .3s cubic-bezier(.2, .7, .3, 1); }
+@keyframes anim-derecha { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes anim-izquierda { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .anim-derecha, .anim-izquierda { animation: none; } }
+
+/* rayita azul en el renglón donde está el cursor, en todas las tablas */
+.contenido tbody tr > td:first-child, .MuiDialog-paper tbody tr > td:first-child { transition: box-shadow .15s; }
+.contenido tbody tr:not(.vacio):hover > td:first-child, .MuiDialog-paper tbody tr:not(.vacio):hover > td:first-child { box-shadow: inset 3px 0 0 #2563eb; }
+
+/* al cerrar (ver Presencia.jsx): el mismo movimiento, de regreso */
+.ui-presencia { display: contents; }
+.ui-saliendo { pointer-events: none; }
+@keyframes anim-velo-fuera { to { opacity: 0; } }
+@keyframes anim-ventana-fuera { to { opacity: 0; transform: translateY(10px) scale(.97); } }
+.ui-saliendo .ui-velo, .ui-saliendo .cal-overlay, .ui-saliendo .pres-modal-backdrop { animation: anim-velo-fuera .22s ease-in forwards; }
+.ui-saliendo .ui-velo > *, .ui-saliendo .cal-overlay > *, .ui-saliendo .pres-modal-backdrop > * { animation: anim-ventana-fuera .2s ease-in forwards; }
+@media (prefers-reduced-motion: reduce) { .ui-saliendo * { animation: none !important; } }

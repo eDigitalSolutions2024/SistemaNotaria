@@ -1,7 +1,8 @@
 // src/components/ResumenExpediente.jsx
 // Pestaña "Resumen" del expediente: de un vistazo, qué falta de cada persona.
 import React from 'react';
-import { Button, Chip } from '@mui/material';
+import { Chip } from '@mui/material';
+import Boton from './ui/Boton';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
@@ -39,7 +40,7 @@ function Persona({ p, puedeEditar, onCompletar, onSubir, onHistorial }) {
         )}
         {p.revisionPendiente && <Chip size="small" color="warning" label="Revisión anual pendiente" />}
         {puedeEditar && (
-          <Button size="small" startIcon={<HistoryIcon />} onClick={onHistorial} title={textoUltimoCambio(p.ultimaActualizacion)}>Historial generales</Button>
+          <Boton tipo="borde" startIcon={<HistoryIcon />} onClick={onHistorial} title={textoUltimoCambio(p.ultimaActualizacion)}>Historial generales</Boton>
         )}
       </div>
 
@@ -54,9 +55,9 @@ function Persona({ p, puedeEditar, onCompletar, onSubir, onHistorial }) {
           ))}
           {!faltan.length && <div className="exp-item ok"><CheckCircleIcon fontSize="small" /><span>No falta ningún dato</span></div>}
           {puedeEditar && (
-            <Button size="small" variant={faltan.length ? 'contained' : 'outlined'} onClick={onCompletar} sx={{ mt: 1 }}>
+            <Boton tipo={faltan.length ? 'primario' : 'borde'} onClick={onCompletar} sx={{ mt: 1 }}>
               {faltan.length ? 'Completar datos' : 'Editar datos'}
-            </Button>
+            </Boton>
           )}
         </div>
 
@@ -72,7 +73,7 @@ function Persona({ p, puedeEditar, onCompletar, onSubir, onHistorial }) {
               <Documentos lista={b.documentos} />
             </div>
           ))}
-          <Button size="small" variant="outlined" onClick={onSubir} sx={{ mt: 1 }}>Subir documento</Button>
+          <Boton onClick={onSubir} sx={{ mt: 1 }}>Subir documento</Boton>
         </div>
       </div>
     </div>
@@ -107,9 +108,9 @@ function Presupuestos({ lista }) {
                   <td style={{ padding: '6px 8px' }}>{p.responsable || '—'}</td>
                   <td style={{ padding: '6px 8px' }}>{p.usadoEnEscritura ? 'Usado en escritura' : 'Sin usar'}</td>
                   <td style={{ padding: '6px 8px' }}>
-                    <Button size="small" variant="outlined" onClick={() => window.open(`${API}/presupuestos/${p._id}/pdf`, '_blank')}>
+                    <Boton tipo="borde" onClick={() => window.open(`${API}/presupuestos/${p._id}/pdf`, '_blank')}>
                       Ver PDF
-                    </Button>
+                    </Boton>
                   </td>
                 </tr>
               ))}
@@ -121,11 +122,43 @@ function Presupuestos({ lista }) {
   );
 }
 
-export default function ResumenExpediente({ exp, puedeEditar, onCompletar, onSubir, onHistorial, etiquetaTramite }) {
+// Documentos pendientes de todas las personas del expediente, con nombre y papel.
+function documentosFaltantes(exp) {
+  const todos = [
+    ...exp.personas.flatMap((p) => [
+      { ...p, papel: p.rol || 'Cliente' },
+      ...(p.beneficiarios || []).map((b) => ({ ...b, papel: 'Beneficiario Controlador' })),
+    ]),
+    ...(exp.beneficiarios || []).map((b) => ({ ...b, papel: 'Beneficiario designado' })),
+  ];
+  return todos
+    .map((p) => ({ id: p.id, nombre: p.nombre, papel: p.papel, faltan: (p.documentos || []).filter((d) => !d.ok).map((d) => d.etiqueta) }))
+    .filter((p) => p.faltan.length);
+}
+
+export default function ResumenExpediente({ exp, puedeEditar, onCompletar, onSubir, onHistorial, onRegistrar, etiquetaTramite }) {
   return (
     <>
       {!exp.personas.length && (
-        <div className="exp-card exp-tenue">Este cliente todavía no tiene datos generales registrados.</div>
+        <div className="exp-card exp-sin-datos">
+          <span className="exp-tenue">Este cliente todavía no tiene datos generales registrados.</span>
+          {puedeEditar && onRegistrar && <Boton tipo="primario" grande onClick={onRegistrar}>Registrar sus datos generales</Boton>}
+        </div>
+      )}
+
+      {documentosFaltantes(exp).length > 0 && (
+        <div className="exp-card">
+          <div className="exp-bloque-titulo"><span>Documentos que faltan</span></div>
+          {documentosFaltantes(exp).map((p) => (
+            <div key={p.id} style={{ marginBottom: 8 }}>
+              <div style={{ fontSize: 14 }}><b>{p.nombre}</b> <span className="exp-tenue">· {p.papel}</span></div>
+              {p.faltan.map((f) => (
+                <div key={f} className="exp-item falta"><ErrorOutlineIcon fontSize="small" /><span>{f}</span></div>
+              ))}
+            </div>
+          ))}
+          {puedeEditar && <Boton tipo="primario" onClick={onSubir}>Subir documento</Boton>}
+        </div>
       )}
 
       {exp.personas.map((p) => (
@@ -135,6 +168,19 @@ export default function ResumenExpediente({ exp, puedeEditar, onCompletar, onSub
           onHistorial={() => onHistorial({ _id: p.id, nombre_completo: p.nombre })}
         />
       ))}
+
+      {exp.beneficiarios?.length > 0 && (
+        <div className="exp-card">
+          <div className="exp-bloque-titulo"><span>Beneficiarios designados</span></div>
+          {exp.beneficiarios.map((b) => (
+            <div key={b.id} style={{ marginBottom: 8 }}>
+              <div style={{ fontSize: 14 }}><b>{b.nombre}</b> <span className="exp-tenue">· {b.presentado ? 'Se presentó' : 'Pendiente de presentarse'}</span></div>
+              <Documentos lista={b.documentos} />
+            </div>
+          ))}
+          <Boton onClick={onSubir} sx={{ mt: 1 }}>Subir documento</Boton>
+        </div>
+      )}
 
       <div className="exp-dos">
         {exp.solicitante && (
@@ -164,17 +210,6 @@ export default function ResumenExpediente({ exp, puedeEditar, onCompletar, onSub
 
       <Presupuestos lista={exp.presupuestos || []} />
 
-      {exp.beneficiarios?.length > 0 && (
-        <div className="exp-card">
-          <div className="exp-bloque-titulo"><span>Beneficiarios designados</span></div>
-          {exp.beneficiarios.map((b) => (
-            <div key={b.id} style={{ marginBottom: 8 }}>
-              <div style={{ fontSize: 14 }}><b>{b.nombre}</b> <span className="exp-tenue">· {b.presentado ? 'Se presentó' : 'Pendiente de presentarse'}</span></div>
-              <Documentos lista={b.documentos} />
-            </div>
-          ))}
-        </div>
-      )}
     </>
   );
 }

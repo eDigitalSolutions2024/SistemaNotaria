@@ -13,6 +13,7 @@ const entradaSchema = new mongoose.Schema(
     curp: [String],
     situacion: { type: String, default: '' },
     detalle: { type: String, default: '' },
+    datos: [{ _id: false, nombre: String, valor: String }], // fechas, oficios, nacionalidad…
   },
   { versionKey: false },
 );

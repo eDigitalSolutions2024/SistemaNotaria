@@ -89,6 +89,9 @@ const BANNED_TOKENS = new Set([
 // Conectores permitidos dentro de nombres/apellidos compuestos
 const CONNECTORS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'mc', 'mac']);
 
+// Abreviaturas que sí aparecen así en actas e identificaciones (MA. = María, J. = José)
+const ABREVIADO = /^(ma|j)\.?$/i;
+
 // Títulos/prefijos a ignorar al tokenizar el nombre de un abogado del staff
 const TITLE_TOKENS = new Set([
   'lic', 'licda', 'licenciado', 'licenciada',
@@ -183,7 +186,7 @@ function validateRealClientNameSync(nombre = '', abogadoTokenSets = []) {
   }
 
   // Solo letras (con acentos), espacios, guion y apóstrofe
-  const allowed = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' -]+$/;
+  const allowed = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ'. -]+$/;
   if (!allowed.test(original)) {
     return { ok: false, mensaje: 'El nombre solo puede contener letras, espacios, guion y apóstrofe.' };
   }
@@ -193,6 +196,9 @@ function validateRealClientNameSync(nombre = '', abogadoTokenSets = []) {
   }
 
   const parts = original.split(' ').filter(Boolean);
+  if (parts.some((p) => p.includes('.') && !ABREVIADO.test(p)) || ABREVIADO.test(parts[parts.length - 1])) {
+    return { ok: false, mensaje: 'Escriba el nombre completo; solo se admiten las abreviaturas MA. y J. antes del apellido.' };
+  }
   if (parts.length < 2) {
     return { ok: false, mensaje: 'Captura Nombre y Apellido del cliente.' };
   }
@@ -230,7 +236,11 @@ function validateRealClientNameSync(nombre = '', abogadoTokenSets = []) {
     const pNorm = stripAccents(p).toLowerCase().replace(/[^a-zñ]/g, '');
     if (!pNorm) continue;
 
-    if (!CONNECTORS.has(pNorm) && pNorm.length < 2) {
+    if ((pNorm.length >= 3 && !/[aeiouy]/.test(pNorm)) || /(.)\1\1/.test(pNorm)) {
+      return { ok: false, mensaje: `"${p}" no parece un nombre. Escríbalo completo, como en su identificación.` };
+    }
+
+    if (!CONNECTORS.has(pNorm) && !ABREVIADO.test(p) && pNorm.length < 2) {
       return { ok: false, mensaje: 'Cada parte del nombre debe tener al menos 2 letras (Nombre y Apellido reales).' };
     }
 

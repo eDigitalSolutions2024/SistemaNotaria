@@ -1,8 +1,19 @@
 // frontend/src/components/ReciboNotaria17.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
+import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import DescriptionIcon from '@mui/icons-material/Description';
 import axios from "axios";
 import "../css/ReciboNotaria17.css";
 import { useAuth } from "../auth/AuthContext";
+import { avisar } from './ui/dialogos';
+import Boton from './ui/Boton';
+import Selector from './ui/Selector';
+import CampoTexto from './ui/CampoTexto';
+import Calendario from './ui/Calendario';
+import Tarjeta from './ui/Tarjeta';
+import Ventana from './ui/Ventana';
 
 const FORMAS_PAGO = [["EFECTIVO", "Efectivo"], ["TRANSFERENCIA", "Transferencia"], ["CHEQUE", "Cheque"], ["TARJETA", "Tarjeta"], ["OTRO", "Otro"]];
 
@@ -56,6 +67,10 @@ export default function ReciboNotaria17({ row }) {
 
   const hoy = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [showPrev, setShowPrev] = useState(false);
+  // los avisos en rojo salen al dejar un campo o al intentar guardar
+  const [tocados, setTocados] = useState({});
+  const [intentado, setIntentado] = useState(false);
+  const [preciosOpen, setPreciosOpen] = useState(false);
 
   const [f, setF] = useState({
     fecha: hoy,
@@ -401,7 +416,7 @@ export default function ReciboNotaria17({ row }) {
       await loadProtocolitoPendiente(numero);
       await loadProtocolitoHistorial(numero);
     } catch (e) {
-      alert(e.response?.data?.msg || e.message || "Error");
+      avisar(e.response?.data?.msg || e.message || "Error");
     }
   }
 
@@ -558,6 +573,7 @@ export default function ReciboNotaria17({ row }) {
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    setIntentado(true);
     if (Object.keys(errors).length) return;
 
     try {
@@ -659,444 +675,212 @@ export default function ReciboNotaria17({ row }) {
     await loadEscrituraHistorial();
   };
 
+  const ver = (campo) => (intentado || tocados[campo] ? errors[campo] : undefined);
+  const tocar = (campo) => () => setTocados((p) => (p[campo] ? p : { ...p, [campo]: true }));
+  const conError = (campo) => ({ error: !!ver(campo), helperText: ver(campo), onBlur: tocar(campo) });
+
+  const cambiarTipo = (next) => {
+    setF((prev) => resetFormForType(next, prev.fecha));
+    setNumeroSel("");
+    setEscNumeroSel("");
+    setConceptoTouched(false);
+    setSavedId("");
+    setSaveError("");
+    setAbogadoId("");
+    setEscSugs([]);
+    setHist(null);
+    setTocados({});
+    setIntentado(false);
+  };
+
+  const describir = (numero, x) => [`#${numero} — ${x.cliente ?? "Sin cliente"}`, x.abogado, x.tipoTramite].filter(Boolean).join(" · ");
+  const pesos = (v) => `$${Number(v || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  // datos del historial (los mismos que ya traía el panel)
+  const hTotal = Number(hist?.totalTramite ?? hist?.totalTramiteBase ?? 0);
+  const hPagado = Number(hist?.pagadoAcum || 0);
+  const liquidado = Number(hist?.restante || 0) <= 0 && hTotal > 0;
+  const hPct = hTotal > 0 ? Math.min(100, (hPagado / hTotal) * 100) : 0;
+  const hItems = Array.isArray(hist?.items) ? hist.items : [];
+
   return (
     <div className="rn17">
-      <div className="recibo-wrap">
-        <h1>Recibo Notaría 17</h1>
-
-        <form className="card" onSubmit={onSubmit}>
-          <div className="grid-2">
-            <Field label="Fecha *" error={errors.fecha}>
-              <input
-                type="date"
-                value={f.fecha}
-                onChange={(e) => setF({ ...f, fecha: e.target.value })}
+      <form className="rec" onSubmit={onSubmit} noValidate>
+        <div className="rec-datos">
+          <Tarjeta titulo="Trámite" Icono={DescriptionIcon}>
+            <div className="rec-rejilla cuatro">
+              <Calendario label="Fecha *" nombre="Fecha" escribir required value={f.fecha} onChange={(v) => setF({ ...f, fecha: v })} sx={{ width: "100%" }} />
+              <Selector
+                label="Tipo de trámite" value={f.tipoTramite} onChange={cambiarTipo}
+                opciones={["Protocolito", "Escritura", "Contrato", "Otro"].map((t) => ({ valor: t, texto: t }))}
               />
-            </Field>
-
-            <Field label="Tipo de trámite">
-              <select
-                value={f.tipoTramite}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setF((prev) => resetFormForType(next, prev.fecha));
-                  setNumeroSel("");
-                  setEscNumeroSel("");
-                  setConceptoTouched(false);
-                  setSavedId("");
-                  setSaveError("");
-                  setAbogadoId("");
-                  setEscSugs([]);
-                  setHist(null);
-                }}
-              >
-                <option value="Protocolito">Protocolito</option>
-                <option value="Escritura">Escritura</option>
-                <option value="Contrato">Contrato</option>
-                <option value="Otro">Otro</option>
-              </select>
-            </Field>
-
-            {/* ======= SELECT: Protocolito ======= */}
-            {f.tipoTramite === "Protocolito" && (
-              <Field label="Número de Protocolito" className="span-2">
-                <select
-                  value={numeroSel}
-                  onChange={(e) => handleSelectNumero(e.target.value)}
-                >
-                  <option value="">
-                    {numsLoading ? "Cargando..." : "Selecciona..."}
-                  </option>
-                  {protocolitos.map((p) => (
-                    <option key={p.numeroTramite} value={p.numeroTramite}>
-                      #{p.numeroTramite} — {p.cliente ?? "Sin cliente"}
-                      {p.abogado ? ` · ${p.abogado}` : ""}
-                      {p.tipoTramite ? ` · ${p.tipoTramite}` : ""}
-                    </option>
-                  ))}
-                </select>
-                {numsError && (
-                  <small style={{ color: "#ff6b6b" }}>{numsError}</small>
-                )}
-              </Field>
-            )}
-
-            {/* ======= SELECT: Escritura (nuevo, igual que Protocolito) ======= */}
-            {f.tipoTramite === "Escritura" && (
-              <Field label="Número de Escritura" className="span-2">
-                <select
-                  value={escNumeroSel}
-                  onChange={(e) => handleSelectEscritura(e.target.value)}
-                >
-                  <option value="">
-                    {escLoading ? "Cargando..." : "Selecciona..."}
-                  </option>
-                  {escrituras.map((e1) => (
-                    <option key={e1.numeroControl} value={e1.numeroControl}>
-                      #{e1.numeroControl} — {e1.cliente ?? "Sin cliente"}
-                      {e1.abogado ? ` · ${e1.abogado}` : ""}
-                      {e1.tipoTramite ? ` · ${e1.tipoTramite}` : ""}
-                    </option>
-                  ))}
-                </select>
-                {escError && (
-                  <small style={{ color: "#ff6b6b" }}>{escError}</small>
-                )}
-              </Field>
-            )}
-
-            <Field label="Recibí de *" error={errors.recibiDe} className="span-2">
-              <input
-                value={f.recibiDe}
-                onChange={(e) => setF({ ...f, recibiDe: e.target.value })}
-              />
-            </Field>
-
-            <Field label="Abogado Responsable">
-              <select
-                value={abogadoId}
-                disabled={cameFromTramite}
-                title={cameFromTramite ? "El abogado del trámite no se puede cambiar aquí" : undefined}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  setAbogadoId(id);
-                  const found = catalogAbogados.find(
-                    (a) => String(a.id) === String(id)
-                  );
-                  setF((prev) => ({ ...prev, abogado: found ? found.nombre : "" }));
-                }}
-              >
-                <option value="">
-                  {loadingAbogados ? "Cargando…" : "Selecciona…"}
-                </option>
-                {catalogAbogados.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.nombre} {a.role === "ASISTENTE" ? "· Asistente" : ""}
-                    {a.disponible === false ? " (no disponible)" : ""}
-                  </option>
-                ))}
-              </select>
-              {cameFromTramite && (
-                <small style={{ display: "block", marginTop: 4, opacity: 0.75 }}>
-                  Fijo al abogado del trámite #{row?.control}.
-                </small>
+              {isProto && (
+                <Selector
+                  label="Buscar en la lista" value={String(numeroSel)} onChange={handleSelectNumero} maximo={60}
+                  placeholder={numsLoading ? "Cargando…" : "Número o cliente"} pie="Escriba para ver más"
+                  opciones={protocolitos.map((p) => ({ valor: String(p.numeroTramite), texto: describir(p.numeroTramite, p) }))}
+                />
               )}
-            </Field>
-
-            <Field label="Concepto" className="span-2">
-              <input
-                value={f.concepto}
-                onChange={(e) => {
-                  setConceptoTouched(true);
-                  setF({ ...f, concepto: e.target.value });
-                }}
-              />
-            </Field>
-
-            {/* Campo manual (se mantiene); con datalist y blur para cargar hist */}
-            <Field label={controlLabel} error={errors.control}>
-              <input
-                value={f.control}
-                onChange={(e) => setF({ ...f, control: e.target.value })}
-                onBlur={onBlurControlEscritura}
-                placeholder={controlPlaceholder}
-                list={isEscritura ? "escrituras-suggest" : undefined}
+              {isEscritura && (
+                <Selector
+                  label="Buscar en la lista" value={String(escNumeroSel)} onChange={handleSelectEscritura} maximo={60}
+                  placeholder={escLoading ? "Cargando…" : "Número o cliente"} pie="Escriba para ver más"
+                  opciones={escrituras.map((x) => ({ valor: String(x.numeroControl), texto: describir(x.numeroControl, x) }))}
+                />
+              )}
+              {/* Campo manual (se mantiene); con sugerencias y al salir carga el historial */}
+              <CampoTexto
+                label={isProto || isEscritura ? `O escriba el ${controlLabel.replace(" *", "")} *` : controlLabel}
+                value={f.control} placeholder={controlPlaceholder}
+                onChange={(v) => setF({ ...f, control: v })}
+                error={!!ver("control")} helperText={ver("control")}
+                onBlur={() => { tocar("control")(); onBlurControlEscritura(); }}
+                inputProps={{ "aria-label": controlLabel, list: isEscritura ? "escrituras-suggest" : undefined }}
               />
               {isEscritura && (
                 <datalist id="escrituras-suggest">
-                  {escSugs.map((s) => (
-                    <option key={s} value={s} />
-                  ))}
+                  {escSugs.map((s) => <option key={s} value={s} />)}
                 </datalist>
               )}
-            </Field>
+            </div>
+            {(numsError && isProto) || (escError && isEscritura) ? <small className="rec-error">{isProto ? numsError : escError}</small> : null}
+          </Tarjeta>
 
-            {usaAbono && hist && (
-              <div className="span-2 historial-panel">
-                {(() => {
-                  const total = Number(hist.totalTramite ?? hist.totalTramiteBase ?? 0);
-                  const pagado = Number(hist.pagadoAcum || 0);
-                  const restante = Number(hist.restante || 0);
-                  const liquidado = restante <= 0 && total > 0;
-                  const pct = total > 0 ? Math.min(100, (pagado / total) * 100) : 0;
-                  const items = Array.isArray(hist.items) ? hist.items : [];
-
-                  return (
-                    <>
-                      <div className="historial-header">
-                        <span className="historial-title">
-                          Historial de pagos · {isEscritura ? "Escritura" : "Protocolito"} #{f.control}
-                        </span>
-                        <span className={`historial-badge ${liquidado ? "ok" : "pending"}`}>
-                          {liquidado ? "Liquidado" : "Pendiente de pago"}
-                        </span>
-                      </div>
-
-                      <div className="historial-stats">
-                        <div className="stat">
-                          <span className="stat-label">Total del trámite</span>
-                          <span className="stat-value">${fmtMoney(total)}</span>
-                        </div>
-                        <div className="stat">
-                          <span className="stat-label">Pagado</span>
-                          <span className="stat-value ok">${fmtMoney(pagado)}</span>
-                        </div>
-                        <div className="stat">
-                          <span className="stat-label">Restante</span>
-                          <span className={`stat-value ${liquidado ? "ok" : "pending"}`}>
-                            ${fmtMoney(restante)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="historial-progress" title={`${pct.toFixed(0)}% pagado`}>
-                        <div
-                          className={`historial-progress-bar ${liquidado ? "ok" : ""}`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-
-                      {items.length > 0 ? (
-                        <table className="historial-table">
-                          <thead>
-                            <tr>
-                              <th>Recibo</th>
-                              <th>Fecha</th>
-                              <th>Abonado</th>
-                              <th>Origen</th>
-                              <th></th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {items.map((r) => (
-                              <tr key={r._id}>
-                                <td>#{r.numeroRecibo}</td>
-                                <td>{fmtFecha(r.fecha)}</td>
-                                <td>${fmtMoney(r.totalPagado)}</td>
-                                <td>
-                                  {r.vinculado ? (
-                                    <span
-                                      className="tag-vinculado"
-                                      title="Este recibo se creó para otro número de trámite y fue adjuntado a este"
-                                    >
-                                      Vinculado
-                                    </span>
-                                  ) : (
-                                    <span className="tag-directo">Directo</span>
-                                  )}
-                                </td>
-                                <td>
-                                  <a
-                                    href={`${API}${r.pdfUrl}`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    title="Abrir PDF del recibo"
-                                  >
-                                    Ver PDF
-                                  </a>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      ) : (
-                        <p className="historial-empty">
-                          Todavía no hay recibos registrados para este trámite.
-                        </p>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            )}
-
-            {sociedad && (
-              <div
-                className="span-2"
-                style={{
-                  border: "1px solid #c7d2fe", background: "#f5f7ff", borderRadius: 8,
-                  padding: 12, fontSize: 13,
-                }}
-              >
-                <div style={{ fontWeight: 700, marginBottom: 6 }}>
-                  Sociedad {sociedad.tipo} · el total del trámite debe ser mínimo{" "}
-                  ${sociedad.minimo.toLocaleString("es-MX", { minimumFractionDigits: 2 })}{" "}
-                  <span style={{ fontWeight: 400 }}>(más impuestos)</span>
-                </div>
-                {TABLA_SOCIEDADES.filter((s) => s.aplica.includes(sociedad.tipo)).map((s) => (
-                  <table key={s.seccion} style={{ width: "100%", borderCollapse: "collapse" }}>
-                    <thead>
-                      <tr>
-                        <th colSpan={2} style={{ textAlign: "left", paddingBottom: 4 }}>{s.seccion}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {s.filas.map(([concepto, monto]) => (
-                        <tr key={concepto}>
-                          <td style={{ padding: "2px 0" }}>{concepto}</td>
-                          <td style={{ textAlign: "right" }}>
-                            ${monto.toLocaleString("es-MX", { minimumFractionDigits: 2 })}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ))}
-              </div>
-            )}
-
-            <Field label="Total del Trámite *" error={errors.totalTramite}>
-              <MoneyInput
-                value={f.totalTramite}
-                onChange={(v) => setF({ ...f, totalTramite: v })}
-                readOnly={usaAbono && hasPrevPago} // ← BLOQUEA desde el 2º recibo
-              />
-            </Field>
-
-            {/* Escritura / Protocolito: acumulado (readOnly) + Abono */}
-            {usaAbono ? (
-              <>
-                <Field label="Total Pagado (acumulado)">
-                  <MoneyInput value={f.totalPagado} onChange={() => {}} readOnly />
-                </Field>
-
-                <Field label="Abono (este recibo) *" error={errors.abono}>
-                  <MoneyInput
-                    value={f.abono}
-                    onChange={(v) => {
-                      const n = toNum(v);
-                      const clamped = Math.min(n, maxAbono);
-                      setF({ ...f, abono: String(clamped) });
-                    }}
-                  />
-                  <small style={{ display: "block", marginTop: 4, opacity: 0.75 }}>
-                    Máximo permitido: $
-                    {maxAbono.toLocaleString("es-MX", { minimumFractionDigits: 2 })}
-                  </small>
-                </Field>
-              </>
-            ) : (
-              // Otros tipos
-              <Field label="Total Pagado *" error={errors.totalPagado}>
-                <MoneyInput
-                  value={f.totalPagado}
-                  onChange={(v) => {
-                    const n = toNum(v);
-                    const clamped = Math.min(n, toNum(f.totalTramite));
-                    setF({ ...f, totalPagado: String(clamped) });
+          <Tarjeta titulo="Quién paga" Icono={PersonOutlineIcon}>
+            <div className="rec-rejilla">
+              <CampoTexto label="Recibí de *" value={f.recibiDe} onChange={(v) => setF({ ...f, recibiDe: v })} {...conError("recibiDe")} />
+              <div title={cameFromTramite ? "El abogado del trámite no se puede cambiar aquí" : undefined}>
+                <Selector
+                  label="Abogado responsable" value={String(abogadoId)} disabled={cameFromTramite} textoVacio="Sin abogado" sx={{ width: "100%" }}
+                  placeholder={loadingAbogados ? "Cargando…" : ""}
+                  opciones={catalogAbogados.map((a) => ({
+                    valor: String(a.id),
+                    texto: `${a.nombre}${a.role === "ASISTENTE" ? " · Asistente" : ""}${a.disponible === false ? " (no disponible)" : ""}`,
+                  }))}
+                  onChange={(id) => {
+                    setAbogadoId(id);
+                    const found = catalogAbogados.find((a) => String(a.id) === String(id));
+                    setF((prev) => ({ ...prev, abogado: found ? found.nombre : "" }));
                   }}
                 />
-              </Field>
-            )}
-
-            <Field label="Forma de pago *" error={errors.pagos} className="span-2">
-              {pagos.map((x, i) => (
-                <div key={i} style={{ display: "flex", gap: 8, marginBottom: 6, alignItems: "center" }}>
-                  <select value={x.forma} onChange={(e) => cambiarPago(i, { forma: e.target.value })} style={{ flex: 1 }}>
-                    <option value="">Selecciona…</option>
-                    {FORMAS_PAGO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                  </select>
-                  {pagos.length > 1 && (
-                    <>
-                      <input placeholder="Monto" inputMode="decimal" value={x.monto} onChange={(e) => cambiarPago(i, { monto: e.target.value })} style={{ width: 140 }} />
-                      <button type="button" onClick={() => setF({ ...f, pagos: pagos.filter((_, j) => j !== i) })} style={{ background: "none", border: "none", color: "#2563eb", padding: 0, width: "auto", alignSelf: "flex-start", cursor: "pointer", textDecoration: "underline", boxShadow: "none" }}>Quitar</button>
-                    </>
-                  )}
-                </div>
-              ))}
-              <button type="button" onClick={() => setF({ ...f, pagos: [...pagos, { forma: "", monto: "" }] })} style={{ background: "none", border: "none", color: "#2563eb", padding: 0, width: "auto", alignSelf: "flex-start", cursor: "pointer", textDecoration: "underline", boxShadow: "none" }}>+ Pagó con más de una forma</button>
-            </Field>
-
-            <Field label="Restante (auto)">
-              <input
-                value={restante.toLocaleString("es-MX", {
-                  minimumFractionDigits: 2,
-                })}
-                readOnly
-              />
-            </Field>
-
-            {/* Campos “sistema” solo para Escritura (como tenías) 
-            {!["Protocolito", "Contrato", "Otro"].includes(f.tipoTramite) && (
-              <>
-                <Field label="Total Impuestos (sistema)">
-                  <MoneyInput
-                    value={f.totalImpuestos}
-                    onChange={(v) => setF({ ...f, totalImpuestos: v })}
-                  />
-                </Field>
-
-                <Field label="Valor Avalúo (sistema)">
-                  <MoneyInput
-                    value={f.valorAvaluo}
-                    onChange={(v) => setF({ ...f, valorAvaluo: v })}
-                  />
-                </Field>
-
-                <Field label="Total Gastos Extra (sistema)">
-                  <MoneyInput
-                    value={f.totalGastosExtra}
-                    onChange={(v) => setF({ ...f, totalGastosExtra: v })}
-                  />
-                </Field>
-
-                <Field label="Total Honorarios (sistema)">
-                  <MoneyInput
-                    value={f.totalHonorarios}
-                    onChange={(v) => setF({ ...f, totalHonorarios: v })}
-                  />
-                </Field>
-              </>
-            )}*/}
-          </div>
-
-          {saveError && (
-            <div className="alert-err" style={{ marginTop: 10 }}>
-              {saveError}
+                {cameFromTramite && <small className="rec-nota">Fijo al abogado del trámite #{row?.control}.</small>}
+              </div>
+              <div style={{ gridColumn: "1 / -1" }}><CampoTexto label="Concepto" value={f.concepto} onChange={(v) => { setConceptoTouched(true); setF({ ...f, concepto: v }); }} /></div>
             </div>
+          </Tarjeta>
+
+          <Tarjeta titulo="Pago" Icono={PaymentsOutlinedIcon}>
+            <div className="rec-rejilla tres">
+              <MoneyInput
+                label="Total del trámite *" value={f.totalTramite} onChange={(v) => setF({ ...f, totalTramite: v })}
+                readOnly={usaAbono && hasPrevPago} error={ver("totalTramite")} onTocar={tocar("totalTramite")}
+              />
+              {usaAbono ? (
+                <MoneyInput
+                  label="Abono (este recibo) *" value={f.abono} error={ver("abono")} onTocar={tocar("abono")}
+                  nota={`Máximo: ${pesos(maxAbono)}`}
+                  onChange={(v) => setF({ ...f, abono: String(Math.min(toNum(v), maxAbono)) })}
+                />
+              ) : (
+                <MoneyInput
+                  label="Total pagado *" value={f.totalPagado} error={ver("totalPagado")} onTocar={tocar("totalPagado")}
+                  onChange={(v) => setF({ ...f, totalPagado: String(Math.min(toNum(v), toNum(f.totalTramite))) })}
+                />
+              )}
+<div className="rec-formas">
+            {pagos.map((x, i) => (
+              <div key={i} className="rec-forma">
+                <Selector
+                  label={i === 0 ? "Forma de pago *" : undefined} value={x.forma} onChange={(v) => cambiarPago(i, { forma: v })}
+                  opciones={FORMAS_PAGO.map(([valor, texto]) => ({ valor, texto }))} sx={{ flex: 1 }}
+                />
+                {pagos.length > 1 && (
+                  <>
+                    <CampoTexto label={i === 0 ? "Monto" : undefined} placeholder="Monto" value={x.monto} onChange={(v) => cambiarPago(i, { monto: v })} sx={{ width: 150 }} />
+                    <button type="button" className="rec-quitar" title="Quitar esta forma" aria-label="Quitar esta forma" onClick={() => setF({ ...f, pagos: pagos.filter((_, j) => j !== i) })}>×</button>
+                  </>
+                )}
+              </div>
+            ))}
+            {ver("pagos") && <small className="rec-error">{ver("pagos")}</small>}
+            <button type="button" className="rec-enlace" onClick={() => setF({ ...f, pagos: [...pagos, { forma: "", monto: "" }] })}>+ Pagó con más de una forma</button>
+              </div>
+            </div>
+          </Tarjeta>
+        </div>
+
+        <aside className="rec-lado">
+          <Tarjeta titulo="Resumen" Icono={ReceiptLongIcon}>
+            <dl className="rec-cuenta">
+              <div><dt>Total del trámite</dt><dd>{pesos(toNum(f.totalTramite))}</dd></div>
+              {usaAbono && <div><dt>Ya pagado</dt><dd>{pesos(pagadoAcum)}</dd></div>}
+              <div><dt>{usaAbono ? "Este abono" : "Este pago"}</dt><dd>{pesos(pagoActual)}</dd></div>
+              <div className="restante"><dt>Restante</dt><dd>{pesos(restante)}</dd></div>
+            </dl>
+            {saveError && <div className="rec-aviso" role="alert">{saveError}</div>}
+            {intentado && Object.keys(errors).length > 0 && <div className="rec-aviso" role="alert">Revise los campos marcados.</div>}
+            <Boton tipo="primario" grande fullWidth type="submit" ocupado={saving}>{saving ? "Guardando…" : "Guardar y generar PDF"}</Boton>
+          </Tarjeta>
+
+          {sociedad && (
+            <Tarjeta titulo={`Sociedad ${sociedad.tipo}`}>
+              <p className="rec-nota">El total debe ser mínimo <b>{pesos(sociedad.minimo)}</b> (más impuestos).</p>
+              <Boton tipo="borde" onClick={() => setPreciosOpen(true)}>Ver precios de referencia</Boton>
+            </Tarjeta>
           )}
 
-          <div className="actions">
-            <button className="btn primary" type="submit" disabled={saving}>
-              {saving ? "Guardando…" : "Guardar y generar PDF"}
-            </button>
-          </div>
-        </form>
+          {usaAbono && hist && (
+            <Tarjeta titulo={`Pagos ${isEscritura ? "de la escritura" : "del protocolito"} #${f.control}`}>
+              <div className={`rec-estado ${liquidado ? "ok" : ""}`}><i />{liquidado ? "Liquidado" : "Pendiente de pago"}</div>
+              <div className="rec-barra" title={`${hPct.toFixed(0)}% pagado`}><span className={liquidado ? "ok" : ""} style={{ width: `${hPct}%` }} /></div>
+              {hItems.length ? (
+                <ul className="rec-lista">
+                  {hItems.map((x) => (
+                    <li key={x._id}>
+                      <span><b>#{x.numeroRecibo}</b><small>{fmtFecha(x.fecha)}{x.vinculado ? " · Vinculado" : ""}</small></span>
+                      <span>{pesos(x.totalPagado)}</span>
+                      <a href={`${API}${x.pdfUrl}`} target="_blank" rel="noreferrer">Ver PDF</a>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="rec-nota">Todavía no hay recibos registrados para este trámite.</p>}
+            </Tarjeta>
+          )}
+        </aside>
+      </form>
 
-        {showPrev && (
-          <Preview
-            onClose={() => setShowPrev(false)}
-            data={{ ...f, restante, savedId }}
-          />
-        )}
-      </div>
+      <Ventana abierta={preciosOpen && !!sociedad} onCerrar={() => setPreciosOpen(false)} titulo="Precios de referencia" subtitulo="Honorarios, sin impuestos">
+        {TABLA_SOCIEDADES.filter((s) => sociedad && s.aplica.includes(sociedad.tipo)).map((s) => (
+          <div key={s.seccion}>
+            <p className="rec-nota"><b>{s.seccion}</b></p>
+            <ul className="rec-lista">
+              {s.filas.map(([concepto, monto]) => <li key={concepto}><span>{concepto}</span><span>{pesos(monto)}</span></li>)}
+            </ul>
+          </div>
+        ))}
+      </Ventana>
+
+      {showPrev && (
+        <Preview
+          onClose={() => setShowPrev(false)}
+          data={{ ...f, restante, savedId }}
+        />
+      )}
     </div>
   );
 }
 
 /* ---------- Subcomponentes ---------- */
 
-function Field({ label, error, children, className }) {
-  return (
-    <div className={`field ${error ? "err" : ""} ${className || ""}`}>
-      <label>{label}</label>
-      {children}
-      {error && <small>{error}</small>}
-    </div>
-  );
-}
-
-function MoneyInput({ value, onChange, readOnly }) {
+function MoneyInput({ label, value, onChange, readOnly, error, nota, onTocar }) {
   const raw = String(value ?? "");
   const num = raw === "" ? "" : Number(raw.replace(/[^0-9.]/g, "")) || "";
   return (
-    <input
-      inputMode="decimal"
-      value={raw}
-      onChange={(e) => onChange(e.target.value)}
-      onBlur={() => onChange(num === "" ? "" : num.toFixed(2))}
-      placeholder="0.00"
-      readOnly={readOnly}
+    <CampoTexto
+      label={label} value={raw} onChange={onChange} placeholder="0.00"
+      error={!!error} helperText={error || nota}
+      onBlur={() => { onTocar?.(); onChange(num === "" ? "" : num.toFixed(2)); }}
+      inputProps={{ "aria-label": label, inputMode: "decimal", readOnly }}
     />
   );
 }
@@ -1114,7 +898,7 @@ function Preview({ onClose, data }) {
       : "Control:";
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop ui-velo" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         {bloques.map((copia, i) => (
           <div className="recibo" key={i}>

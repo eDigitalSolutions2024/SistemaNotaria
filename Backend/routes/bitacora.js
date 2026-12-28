@@ -41,13 +41,16 @@ router.get('/', async (req, res) => {
 
     if (desde || hasta) {
       filter.createdAt = {};
-      if (desde) filter.createdAt.$gte = new Date(`${desde}T00:00:00.000Z`);
-      if (hasta) filter.createdAt.$lte = new Date(`${hasta}T23:59:59.999Z`);
+      if (desde) filter.createdAt.$gte = new Date(`${desde}T00:00:00.000`);
+      if (hasta) filter.createdAt.$lte = new Date(`${hasta}T23:59:59.999`);
     }
 
     if (q && String(q).trim()) {
       const rx = new RegExp(escapeRegex(String(q).trim()), 'i');
-      filter.$or = [{ detalle: rx }, { entidad: rx }, { usuarioNombre: rx }, { ip: rx }];
+      const texto = String(q).trim();
+      // las acciones se guardan como CREAR_RECIBO: "crear recibo" también las encuentra
+      filter.$or = [{ detalle: rx }, { entidad: rx }, { entidadId: rx }, { usuarioNombre: rx }, { ip: rx },
+        { accion: new RegExp(escapeRegex(texto).replace(/\s+/g, '_'), 'i') }, ...(/^\d+$/.test(texto) ? [{ usuarioId: Number(texto) }] : [])];
     }
 
     const [items, total] = await Promise.all([

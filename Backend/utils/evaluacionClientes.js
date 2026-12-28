@@ -23,19 +23,20 @@ async function contexto(hoy = new Date()) {
 
 const clavesDe = (p) => [p.clave, p.curp && `CURP:${p.curp}`, p.rfc && `RFC:${p.rfc}`].filter(Boolean);
 const perfilDe = (p) => ({ montoMensual: p.perfil ?? null, actosMensuales: p.perfilActos ?? null, origen: p.origen || '', destino: p.destino || '' });
-const firma = (e) => JSON.stringify([e.grado, e.completo, e.obligatorio, e.ajusteManual, perfilDe2(e.perfil)]);
+// Cada operación nueva o cambio de puntaje deja su evaluación, aunque el grado no cambie.
+const firma = (e) => JSON.stringify([e.grado, e.completo, e.obligatorio, e.ajusteManual, perfilDe2(e.perfil), e.operaciones || 0, e.puntaje ?? null]);
 const perfilDe2 = (x = {}) => [x.montoMensual ?? null, x.actosMensuales ?? null, x.origen || '', x.destino || ''];
 
 const renglon = (persona, r, ctx, extra) => ({
   persona: persona.clave, nombre: persona.nombre, grado: r.grado, calculado: r.calculado, puntaje: r.puntaje,
   completo: r.completo, obligatorio: r.obligatorio, ajusteManual: r.ajusteManual, justificacion: r.justificacion,
-  factores: r.factores, perfil: perfilDe(persona), versionModelo: ctx.config.version || 0, ...extra,
+  factores: r.factores, perfil: perfilDe(persona), minimos: r.minimos, operaciones: (persona.actos || []).length, versionModelo: ctx.config.version || 0, ...extra,
 });
 
 // Devuelve Map clave → { ...resultado, base } (base: fecha de la última evaluación).
 async function evaluarClientes(personas, hoy = new Date()) {
   const ctx = await contexto(hoy);
-  const historial = await EvaluacionRiesgo.find({}).select('persona grado completo obligatorio ajusteManual perfil motivo createdAt').sort({ createdAt: 1 }).lean();
+  const historial = await EvaluacionRiesgo.find({}).select('persona grado puntaje completo obligatorio ajusteManual perfil operaciones motivo createdAt').sort({ createdAt: 1 }).lean();
   const porPersona = new Map();
   for (const h of historial) porPersona.set(h.persona, [...(porPersona.get(h.persona) || []), h]);
 
@@ -54,8 +55,12 @@ async function evaluarClientes(personas, hoy = new Date()) {
 
     for (const g of p.registros) {
       const c = g.riesgo_calculado || {};
-      if ((c.efectivo || '') !== r.grado || !!c.obligatorio !== r.obligatorio || (c.puntaje ?? null) !== r.puntaje) {
-        const nuevo = { efectivo: r.grado, calculado: r.calculado, puntaje: r.puntaje, obligatorio: r.obligatorio, completo: r.completo };
+      // factores, faltantes y mínimos se guardan para explicar el grado en pantalla
+      const nuevo = { efectivo: r.grado, calculado: r.calculado, puntaje: r.puntaje, obligatorio: r.obligatorio, completo: r.completo,
+        faltan: r.faltan, minimos: r.minimos, factores: r.factores.map(({ nombre, peso, valor, detalle }) => ({ nombre, peso, valor, detalle })) };
+      const resumen = (x) => JSON.stringify([x.efectivo || '', x.calculado || '', x.puntaje ?? null, !!x.obligatorio, x.faltan || [], x.minimos || [],
+        (x.factores || []).map((f) => [f.nombre, f.peso, f.valor, f.detalle])]);
+      if (resumen(c) !== resumen(nuevo)) {
         cambios.push({ updateOne: { filter: { _id: g._id }, update: { $set: { riesgo_calculado: nuevo } } } });
       }
     }
@@ -81,6 +86,32 @@ function alertaReevaluacion(persona, r, hoy = new Date()) {
   };
 }
 
+// Art. 23 Bis 3: avisa cuando una PEP mexicana opera más de lo que explican sus ingresos.
+function alertaPep(persona, r) {
+  if (!r?.pepExcede) return null;
+  const dinero = (n) => `$${Number(n).toLocaleString('es-MX')}`;
+  return {
+    persona: persona.clave, nombre: persona.nombre, porConfirmar: !persona.identificado,
+    tipo: 'PEP_INGRESOS',
+    llave: `PEPING|${persona.clave}|${new Date().getUTCFullYear()}`,
+    monto: r.pepExcede.operado, umbral: r.pepExcede.anual, actos: [],
+    mensaje: `Persona políticamente expuesta mexicana: operó ${dinero(r.pepExcede.operado)} en 12 meses y sus ingresos anuales aproximados son ${dinero(r.pepExcede.anual)}. Revise si corresponde con sus funciones y el origen de los recursos.`,
+  };
+}
+
+// Fracc. V: una alerta por cada acto de un cliente de riesgo alto, PEP, listado o de país de riesgo.
+function alertasSeguimiento(persona, r, desde) {
+  if (!r?.seguimiento?.length) return [];
+  const constancia = r.grado === 'ALTO' && r.seguimiento.some((m) => m.includes('políticamente'));
+  return persona.actos.filter((a) => !a.cancelado && new Date(a.fecha) >= desde).map((a) => ({
+    persona: persona.clave, nombre: persona.nombre, porConfirmar: !persona.identificado,
+    tipo: 'SEGUIMIENTO',
+    llave: `SEGUI|${persona.clave}|${a.key}`,
+    monto: a.monto, umbral: null, actos: [a.key],
+    mensaje: `${a.tipo} ${a.control} (${a.tramite || a.actividad}): seguimiento reforzado por ${r.seguimiento.join('; ')}. Pida el cuestionario de origen y destino de los recursos y revise la operación${constancia ? '; además se requiere la constancia de aprobación' : ''}.`,
+  }));
+}
+
 // Deja constancia de una reevaluación hecha por una persona.
 async function registrarReevaluacion(persona, usuario, nota) {
   const ctx = await contexto();
@@ -89,4 +120,4 @@ async function registrarReevaluacion(persona, usuario, nota) {
 
 const historialDe = (persona) => EvaluacionRiesgo.find({ persona: { $in: clavesDe(persona) } }).sort({ createdAt: -1 }).limit(100).lean();
 
-module.exports = { evaluarClientes, alertaReevaluacion, registrarReevaluacion, historialDe };
+module.exports = { clavesDe, alertaPep, alertasSeguimiento, evaluarClientes, alertaReevaluacion, registrarReevaluacion, historialDe };

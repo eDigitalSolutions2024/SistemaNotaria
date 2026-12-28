@@ -22,6 +22,9 @@ const PASOS = [
   { key: 'historial', label: 'Historial' },
 ];
 
+// Estos pasos se hacen en Expedientes digitales cuando el expediente PLD se abre desde Escrituras.
+export const PASOS_PRESENTACION = ['xml', 'acuse', 'historial'];
+
 function pasoCompleto(key, completitud, aviso) {
   switch (key) {
     case 'datosGenerales':
@@ -39,12 +42,13 @@ function pasoCompleto(key, completitud, aviso) {
   }
 }
 
-export default function ExpedientePLDStepper({ tabActivo, onChange, completitud, aviso }) {
-  const activeIndex = Math.max(0, PASOS.findIndex((p) => p.key === tabActivo));
+export default function ExpedientePLDStepper({ tabActivo, onChange, completitud, aviso, sinPresentacion }) {
+  const pasos = sinPresentacion ? PASOS.filter((p) => !PASOS_PRESENTACION.includes(p.key)) : PASOS;
+  const activeIndex = Math.max(0, pasos.findIndex((p) => p.key === tabActivo));
 
   return (
     <Stepper nonLinear activeStep={activeIndex} alternativeLabel sx={{ mb: 2 }}>
-      {PASOS.map((p) => (
+      {pasos.map((p) => (
         <Step key={p.key} completed={pasoCompleto(p.key, completitud, aviso)}>
           <StepButton onClick={() => onChange(p.key)}>{p.label}</StepButton>
         </Step>

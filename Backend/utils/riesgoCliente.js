@@ -36,8 +36,11 @@ function pendientesRiesgo(p = {}) {
   if (p.tipo_persona === 'MORAL') {
     if (!(a.accionistas || []).length) faltan.push('Principales accionistas o socios');
     if (!txt(a.se_fecha)) faltan.push('Verificación en la Secretaría de Economía');
-  } else if (!(a.familiares || []).length && !a.sin_familiares) {
+  } else if (p.tipo_persona !== 'FIDEICOMISO' && !(a.familiares || []).length && !a.sin_familiares) {
     faltan.push('Cónyuge y dependientes económicos');
+  }
+  if ((p.pep_mexicana || p.pep_extranjera) && !(txt(a.aprobacion_motivos) && txt(a.aprobacion_nombre) && txt(a.aprobacion_fecha))) {
+    faltan.push('Constancia de aprobación (PEP de riesgo alto)');
   }
   return faltan;
 }

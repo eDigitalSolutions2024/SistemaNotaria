@@ -184,13 +184,13 @@ router.get('/estado-actual', async (req, res) => {
     );
 
     // Orden por # de trámite (más reciente primero), igual criterio que las
-    // listas de Escrituras/Protocolito — antes se ordenaba por
-    // custodia.actualizadoEn, que es null para trámites sin movimientos y
-    // hacía que la lista se viera "desordenada".
-    const items = resultados
-      .flat()
-      .sort((a, b) => (b.control || 0) - (a.control || 0) || a.tipoTramite.localeCompare(b.tipoTramite))
-      .slice(0, LIMITE);
+    // listas de Escrituras/Protocolito. Con los dos tipos se intercalan: cada uno
+    // lleva su propia numeración y, ordenados juntos, el de números más altos
+    // taparía al otro.
+    const items = [];
+    for (let i = 0; i < Math.max(...resultados.map((r) => r.length)); i += 1) {
+      resultados.forEach((r) => { if (r[i]) items.push(r[i]); });
+    }
 
     res.json({ ok: true, data: items });
   } catch (e) {
@@ -206,7 +206,7 @@ router.get('/estado-actual', async (req, res) => {
 router.get('/eventos', async (req, res) => {
   try {
     const user = getUser(req);
-    const { tipoTramite, control, accion, desde, hasta } = req.query;
+    const { tipoTramite, control, accion, desde, hasta, q } = req.query;
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
 
@@ -237,6 +237,21 @@ router.get('/eventos', async (req, res) => {
       );
       filtro.$or = propios.map(({ tipo, controles }) => ({ tipoTramite: tipo, control: { $in: controles } }));
       delete filtro.tipoTramite; // ya va implícito en cada rama del $or
+    }
+
+    // buscador general: número, personas, notas, acción o cliente del trámite
+    const texto = String(q || '').trim();
+    if (texto) {
+      const rx = new RegExp(escapeRegex(texto), 'i');
+      const porCliente = await Promise.all(['Escritura', 'Protocolito'].map(async (tipo) => ({
+        tipoTramite: tipo,
+        control: { $in: (await MODELOS[tipo].find({ cliente: rx }).select(CAMPO_CONTROL[tipo]).limit(500).lean()).map((d) => d[CAMPO_CONTROL[tipo]]) },
+      })));
+      filtro.$and = [{ $or: [
+        { deUsuarioNombre: rx }, { paraUsuarioNombre: rx }, { notas: rx }, { tipoTramite: rx },
+        { accion: new RegExp(escapeRegex(texto).replace(/\s+/g, '_'), 'i') },
+        ...(/^\d+$/.test(texto) ? [{ control: Number(texto) }] : []), ...porCliente,
+      ] }];
     }
 
     const [items, total] = await Promise.all([

@@ -13,9 +13,15 @@ const auth = require('../middleware/auth');
 const { registrar } = require('../utils/bitacora');
 const { equipoDe } = require('../utils/equipo');
 const { clientesVisibles } = require('../utils/accesoExpediente');
+const { recibirCita } = require('../utils/reservasSalas');
 
 function getRole(req) {
   return String(req.user?.role || req.user?.rol || '').toUpperCase();
+}
+
+function partesNombre(body = {}) {
+  const limpio = (v) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  return { nombres: limpio(body.nombres), primer_apellido: limpio(body.primer_apellido), segundo_apellido: limpio(body.segundo_apellido) };
 }
 
 function stripAccents(s = '') {
@@ -24,6 +30,9 @@ function stripAccents(s = '') {
 
 router.post('/', auth, async (req, res) => {
   try {
+    const partes = partesNombre(req.body);
+    const citaEventoId = String(req.body.citaEventoId || '').slice(0, 600);
+    const citaSalaId = /^[a-f0-9]{24}$/i.test(req.body.citaSalaId || '') ? req.body.citaSalaId : null;
     // ⬇️ Compatibilidad de nombres + teléfono
     const nombre           = req.body.nombre;
     const tipoServicio     = req.body.tipoServicio ?? req.body.servicio ?? '';
@@ -92,6 +101,7 @@ if (String(tipoServicio).toLowerCase() === 'presupuesto') {
   const nuevoCliente = new Cliente({
     _id: nuevoId,
     nombre: nombreFinal,
+    ...partes,
     numero_telefono,
     servicio: tipoServicio,
 
@@ -153,9 +163,12 @@ if (String(tipoServicio).toLowerCase() === 'presupuesto') {
         const nuevoCliente = new Cliente({
           _id: nuevoId,
           nombre: nombreFinal,
+          ...partes,
           numero_telefono,                 // ← guarda teléfono
           servicio: tipoServicio,
           tieneCita,
+          citaEventoId,
+          salaElegida: citaSalaId || '',
           estado: 'En espera',
           en_espera: true,
           abogado_asignado: null,
@@ -196,9 +209,12 @@ if (String(tipoServicio).toLowerCase() === 'presupuesto') {
     const nuevoCliente = new Cliente({
       _id: nuevoId,
       nombre: nombreFinal,
+      ...partes,
       numero_telefono,                     // ← guarda teléfono
       servicio: tipoServicio,
       tieneCita,
+      citaEventoId,
+      salaElegida: citaSalaId || '',
       estado: abogadoAsignado ? 'Asignado' : 'En espera',
       en_espera: !abogadoAsignado,
       abogado_asignado: abogadoAsignado ? abogadoAsignado._id : null,
@@ -207,8 +223,14 @@ if (String(tipoServicio).toLowerCase() === 'presupuesto') {
 
     await nuevoCliente.save();
 
+    // el abogado entra de una vez a la sala elegida (o a la apartada para la cita)
+    const enSala = (tieneCita || citaSalaId) && abogadoAsignado
+      ? await recibirCita({ abogado: abogadoAsignado, eventoId: citaEventoId, salaId: citaSalaId }).catch((e) => { console.error('Sala de la cita:', e); return {}; })
+      : {};
+
     const io = req.app.get('io');
     io.emit('clienteActualizado');
+    if (enSala.sala) io.emit('Sala Actualizada');
 
     await registrar(req, {
       accion: 'CREAR_CLIENTE',
@@ -222,6 +244,8 @@ if (String(tipoServicio).toLowerCase() === 'presupuesto') {
         ? 'Cliente registrado y abogado asignado'
         : 'Cliente registrado en lista de espera',
       cliente: nuevoCliente,
+      sala: enSala.sala || '',
+      avisoSala: enSala.aviso || '',
       abogado: abogadoAsignado
         ? { id: abogadoAsignado._id, nombre: abogadoAsignado.nombre }
         : null
@@ -276,6 +300,9 @@ async function conNombreAbogado(clientes) {
       return {
         id: cliente._id,
         nombre: cliente.nombre,
+        nombres: cliente.nombres || '',
+        primer_apellido: cliente.primer_apellido || '',
+        segundo_apellido: cliente.segundo_apellido || '',
         numero_telefono: cliente.numero_telefono || '',  // ← NUEVO
         abogado: abogadoNombre,
         abogado_id: asignado || cliente.abogado_preferido || null,

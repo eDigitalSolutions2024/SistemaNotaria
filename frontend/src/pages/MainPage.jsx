@@ -5,7 +5,6 @@ import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, M
 import './MainPage.css';
 
 // MUI Icons
-import GavelIcon          from '@mui/icons-material/Gavel';
 import PeopleAltIcon      from '@mui/icons-material/PeopleAlt';
 import PersonAddIcon      from '@mui/icons-material/PersonAdd';
 import LibraryBooksIcon   from '@mui/icons-material/LibraryBooks';
@@ -62,6 +61,10 @@ import ActualizacionVersion from '../components/ActualizacionVersion';
 import VistaAdminSwitcher from '../components/VistaAdminSwitcher';
 import ControlCerveceria  from '../components/ControlCerveceria';
 import PanelAdministrador from '../components/admin/PanelAdministrador';
+import '../components/ui/animaciones.css';
+import Encabezado from '../components/ui/Encabezado';
+import { transicion } from '../components/ui/Transicion';
+import '../css/pantallas.css';
 
 import { useAuth } from '../auth/AuthContext';
 import Login from '../components/Login';
@@ -82,11 +85,31 @@ const SECTION_LABELS = {
   'calendario':          'Calendario',
   'ExpedientesPLD':      'Expedientes PLD',
   'custodia':            'Custodia de Documentos',
-  'expedientes':         'Expedientes',
+  'expedientes':         'Expedientes digitales',
   'consolidado':         'Consolidado y alertas',
   'metodologia':         'Metodología de riesgos',
   'anuncios':            'Anuncios',
   'admin-panel':         'Panel de administrador',
+};
+
+// Pantallas cuyo título se pone aquí (las demás ya traen el suyo).
+const ENCABEZADOS = {
+  'registrar-cliente':   'Anote a quien llega, asígnele abogado y sala.',
+  'registrar-abogado':   'Alta de abogados, turnos y contraseñas.',
+  'registrar-generales': 'Capture los datos de las personas que intervienen en el trámite.',
+  'consultar-generales': 'Elija un cliente para ver o corregir sus datos.',
+  'recibo':              'Capture el pago y genere el PDF del recibo.',
+  'recibos-consultar':   'Busque, filtre y exporte los recibos emitidos.',
+};
+
+// el mismo icono que la sección tiene en el menú
+const ICONOS_SECCION = {
+  'registrar-cliente':   PersonAddIcon,
+  'registrar-abogado':   BadgeIcon,
+  'registrar-generales': LibraryBooksIcon,
+  'consultar-generales': ManageSearchIcon,
+  'recibo':              AddCardIcon,
+  'recibos-consultar':   FolderOpenIcon,
 };
 
 // Ícono por nombre de módulo de Gestiones especiales — los dos conocidos
@@ -114,8 +137,11 @@ function AuthedApp() {
   // (backend/pld/roles.js ya limita lo que ven a sus propios avisos, vía el
   // mapeo ABOGADO -> NOTARIO).
   const PLD_USUARIOS_EXTRA = [1012, 1017]; // Sahara Rodríguez, Fátima
-  const puedeVerExpedientesPLD =
-    role === 'ADMIN' || role === 'admin' || PLD_USUARIOS_EXTRA.includes(user?.id);
+  // Menú desactivado: XML, Acuse e Historial ya están en Expedientes digitales.
+  // Para volver a mostrarlo, cambiar a true.
+  const MOSTRAR_EXPEDIENTES_PLD = false;
+  const puedeVerExpedientesPLD = MOSTRAR_EXPEDIENTES_PLD &&
+    (role === 'ADMIN' || role === 'admin' || PLD_USUARIOS_EXTRA.includes(user?.id));
   // Anuncios: solo ADMIN redacta/envía; el aviso emergente (AnunciosDisplay)
   // en cambio se monta para todos los roles, más abajo.
   // Expedientes digitales: solo ADMIN (todos) y abogados/asistentes (los suyos).
@@ -245,13 +271,16 @@ function AuthedApp() {
   const [reciboRow,             setReciboRow]             = useState(null);
   const [clienteExpediente,     setClienteExpediente]     = useState(null);
   const [personaExpediente,     setPersonaExpediente]     = useState(null);
+  const [clienteGenerales,      setClienteGenerales]      = useState(null); // viene del expediente
 
   const isMobile = () => window.innerWidth < 992;
 
+  const [alertaFoco, setAlertaFoco] = useState(null); // alerta pedida desde la barra superior
   const go = (sec) => {
     setSeccion(sec);
     setClienteExpediente(null);
     setPersonaExpediente(null);
+    setClienteGenerales(null);
     setMostrarSubmenu(false);
     setMostrarSubmenuRecibos(false);
     setMostrarSubmenuEscrituras(false);
@@ -285,6 +314,7 @@ function AuthedApp() {
       case 'registrar-abogado':   return <FormAbogado />;
       case 'registrar-generales': return (
         <RegistrarGenerales
+          clienteInicial={clienteGenerales}
           onIrExpediente={puedeVerExpedientes ? (id) => { go('expedientes'); setClienteExpediente(id); } : undefined}
         />
       );
@@ -317,8 +347,8 @@ function AuthedApp() {
       case 'calendario':  return <Calendario />;
       case 'custodia':    return <CustodiaBitacora />;
       case 'metodologia': return esAdmin ? <MetodologiaRiesgos /> : <RegistrarCliente />;
-      case 'consolidado': return puedeVerExpedientes ? <ConsolidadoClientes /> : <RegistrarCliente />;
-      case 'expedientes': return puedeVerExpedientes ? <ExpedientesClientes clienteInicial={clienteExpediente} personaInicial={personaExpediente} /> : <RegistrarCliente />;
+      case 'consolidado': return puedeVerExpedientes ? <ConsolidadoClientes foco={alertaFoco} onFocoUsado={() => setAlertaFoco(null)} /> : <RegistrarCliente />;
+      case 'expedientes': return puedeVerExpedientes ? <ExpedientesClientes clienteInicial={clienteExpediente} personaInicial={personaExpediente} onRegistrarGenerales={(id) => { go('registrar-generales'); setClienteGenerales(id); }} onVerAlertas={(cliente) => { setAlertaFoco({ cliente, abierta: true }); go('consolidado'); }} /> : <RegistrarCliente />;
       case 'ExpedientesPLD':
         return puedeVerExpedientesPLD ? <PLDSeccion /> : <RegistrarCliente />;
       case 'anuncios':
@@ -348,15 +378,11 @@ function AuthedApp() {
       {/* Detecta versión nueva del sistema y permite forzar la recarga */}
       <ActualizacionVersion />
 
-      {/* Botón flotante del manual de usuario, visible en todo el sistema.
-          manualRef deja que el ítem "Manual de usuario" del sidebar abra el
-          mismo modal, sin duplicar la lógica de carga. */}
+      {/* Botón flotante y ventana del manual; también la abre el ítem del menú. */}
       <ManualFlotante ref={manualRef} />
 
-      {/* Botón flotante exclusivo de ADMIN para probar otras vistas de rol.
-          Nunca se oculta por cambiar de vista: su visibilidad depende de la
-          cuenta REAL (esAdminReal dentro del componente), no de `role`. */}
-      <VistaAdminSwitcher />
+      {/* Botón flotante solo para la cuenta ADMIN real: ver el sistema como otro rol */}
+      <VistaAdminSwitcher anchoMenu={sidebarOpen ? 276 : 64} />
 
       {/* ── SIDEBAR ── */}
       <aside className={`sidebar ${sidebarOpen ? 'expanded' : 'collapsed'}`}>
@@ -379,7 +405,7 @@ function AuthedApp() {
               <span className="sidebar-brand-text">Notaría 17</span>
             </>
           ) : (
-            <GavelIcon sx={{ fontSize: 26, color: '#60a5fa' }} />
+            <img src="/logo.png" alt="Notaría 17" className="sidebar-logo" />
           )}
         </div>
 
@@ -500,6 +526,8 @@ function AuthedApp() {
                 className={`nav-item ${escriturasActive ? 'active' : ''}`}
                 title="Escrituras"
                 onClick={() => {
+                  // sin Expedientes PLD no hay submenú: se abre Escrituras directo
+                  if (!puedeVerExpedientesPLD) { go('Escrituras'); return; }
                   if (!sidebarOpen) { setSidebarOpen(true); return; }
                   setMostrarSubmenuEscrituras((v) => !v);
                   setMostrarSubmenu(false);
@@ -511,13 +539,13 @@ function AuthedApp() {
                 {sidebarOpen && (
                   <>
                     <span style={{ flex: 1 }}>Escrituras</span>
-                    {mostrarSubmenuEscrituras
+                    {puedeVerExpedientesPLD && (mostrarSubmenuEscrituras
                       ? <ExpandLessIcon sx={{ fontSize: 16 }} />
-                      : <ExpandMoreIcon sx={{ fontSize: 16 }} />}
+                      : <ExpandMoreIcon sx={{ fontSize: 16 }} />)}
                   </>
                 )}
               </li>
-              {sidebarOpen && mostrarSubmenuEscrituras && (
+              {sidebarOpen && puedeVerExpedientesPLD && mostrarSubmenuEscrituras && (
                 <ul className="nav-submenu">
                   <li className={`nav-sub-item ${seccion === 'Escrituras' ? 'active' : ''}`}
                       onClick={() => go('Escrituras')}>
@@ -551,9 +579,9 @@ function AuthedApp() {
               {/* ── Expedientes digitales (por cliente) ── */}
               {puedeVerExpedientes && (
               <li className={`nav-item ${seccion === 'expedientes' ? 'active' : ''}`}
-                  title="Expedientes" onClick={() => go('expedientes')}>
+                  title="Expedientes digitales" onClick={() => go('expedientes')}>
                 <FolderSharedIcon sx={isz} />
-                {sidebarOpen && <span>Expedientes</span>}
+                {sidebarOpen && <span>Expedientes digitales</span>}
               </li>
               )}
 
@@ -623,7 +651,7 @@ function AuthedApp() {
                           <span
                             onClick={(e) => { e.stopPropagation(); abrirEditarModulo(m); }}
                             title="Editar módulo"
-                            style={{ display: 'inline-flex', opacity: 0.7 }}
+                            style={{ display: 'inline-flex', opacity: 0.7, flex: '0 0 auto' }}
                           >
                             <EditIcon sx={{ fontSize: 15 }} />
                           </span>
@@ -678,13 +706,13 @@ function AuthedApp() {
                 <span className="user-name">{user?.nombre || '-'}</span>
                 <span className="user-meta">ID {user?._id || user?.id || '-'} · {user?.role || '-'}</span>
               </div>
-              <button className="btn-logout btn-logout-full" onClick={logout}>
+              <button className="btn-logout btn-logout-full" onClick={() => transicion('salida', user?.nombre, logout)}>
                 <LogoutIcon sx={{ fontSize: 17 }} />
                 <span>Cerrar sesión</span>
               </button>
             </>
           ) : (
-            <button className="btn-logout btn-logout-icon" onClick={logout} title="Cerrar sesión">
+            <button className="btn-logout btn-logout-icon" onClick={() => transicion('salida', user?.nombre, logout)} title="Cerrar sesión">
               <LogoutIcon sx={{ fontSize: 18 }} />
             </button>
           )}
@@ -694,14 +722,15 @@ function AuthedApp() {
       {/* ── MAIN CONTENT ── */}
       <div
         className="main-content-wrapper"
-        style={{ marginLeft: sidebarOpen ? 240 : 64 }}
+        style={{ marginLeft: sidebarOpen ? 276 : 64 }}
       >
         {/* Top bar */}
         <header className="topbar">
-          <h1 className="topbar-title">
-            {seccion.startsWith('gm:') ? `Control de ${seccion.slice(3)}` : (SECTION_LABELS[seccion] || 'Notaría 17')}
-          </h1>
+          {/* cada pantalla lleva su propio título; aquí no se repite */}
+          <div className="topbar-title" />
           <div className="topbar-right">
+            <CustodiaPendientesBanner />
+            <BarraNotificaciones onVerAlertas={puedeVerExpedientes ? (foco) => { setAlertaFoco(foco || { abierta: true }); go('consolidado'); } : undefined} />
             <span className="topbar-date">{today}</span>
             <div className="topbar-user">
               <span className="topbar-user-id">{user?.nombre || user?._id || user?.id}</span>
@@ -710,11 +739,11 @@ function AuthedApp() {
           </div>
         </header>
 
-        <BarraNotificaciones onVerAlertas={puedeVerExpedientes ? () => go('consolidado') : undefined} />
-        <CustodiaPendientesBanner />
-
         <main className="contenido">
-          {renderContenido()}
+          <div key={seccion} className={`anim-seccion pant pant-${seccion.split(':')[0]}`}>
+            {ENCABEZADOS[seccion] && role !== 'PROTOCOLITO' && <Encabezado titulo={SECTION_LABELS[seccion]} detalle={ENCABEZADOS[seccion]} Icono={ICONOS_SECCION[seccion]} />}
+            {renderContenido()}
+          </div>
         </main>
       </div>
 

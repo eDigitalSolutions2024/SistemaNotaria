@@ -34,6 +34,12 @@ const ACTIVIDADES_PLD = [
       /constituci[oó]n\s+social/i,
       /acta\s+constitutiva/i,
     ],
+    // En la captura real aparece solo "SOCIEDAD …" o "CONSTITUTIVA": casi siempre es una
+    // constitución, pero no es seguro, así que entra como coincidencia a confirmar.
+    detectarRevision: [
+      /^\s*sociedad\b(?!\s+conyugal)/i,
+      /\bconstitutiva\b/i,
+    ],
   },
   {
     id: 'c_modificacion',

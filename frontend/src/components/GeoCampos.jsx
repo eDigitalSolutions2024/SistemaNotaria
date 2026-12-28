@@ -4,8 +4,7 @@
 // forma { estado: { municipio: [localidades urbanas] } }). Para otros países,
 // estado y ciudad se escriben a mano.
 import React, { useEffect, useState } from "react";
-import Select from "react-select";
-import CreatableSelect from "react-select/creatable";
+import SelectorForm from "./ui/SelectorForm";
 
 let cache = null;
 const cargarCatalogos = () => {
@@ -49,41 +48,18 @@ export const ciudadesDeEstado = (mx, estado) => {
   return e ? ordenar([...Object.keys(e), ...Object.values(e).flat()]) : [];
 };
 
-const estilos = {
-  control: (base, s) => ({
-    ...base,
-    minHeight: 44,
-    borderRadius: 8,
-    borderWidth: 2,
-    background: s.isFocused ? "#fff" : "#f9fafb",
-    borderColor: s.isFocused ? "#3b82f6" : "#e5e7eb",
-    boxShadow: s.isFocused ? "0 0 0 3px rgba(59,130,246,0.1)" : "none",
-    fontSize: 14,
-  }),
-  menu: (base) => ({ ...base, zIndex: 30, fontSize: 14 }),
-};
-
 // permitirOtro: deja escribir un valor que no está en la lista (p. ej. una
 // localidad pequeña). El valor ya guardado se muestra aunque no esté en ella.
 export function CampoLista({ label, value, onChange, opciones, required = false, permitirOtro = false, disabled = false, placeholder }) {
-  const Componente = permitirOtro ? CreatableSelect : Select;
+  const mayus = (v) => String(v || "").toLocaleUpperCase("es-MX");
   return (
-    <div className="form-group">
-      <label>{label}{required ? " *" : ""}</label>
-      <Componente
-        classNamePrefix="geo"
-        styles={estilos}
-        aria-label={label}
-        options={opciones.map((o) => ({ value: o, label: o }))}
-        value={value ? { value, label: value } : null}
-        onChange={(o) => onChange(o ? o.value : "")}
-        required={required}
-        isDisabled={disabled}
-        isClearable
-        placeholder={placeholder || "Selecciona o escribe para buscar..."}
-        noOptionsMessage={() => "Sin coincidencias"}
-        formatCreateLabel={(t) => `Usar "${t}"`}
-      />
-    </div>
+    <SelectorForm
+      label={label} value={value} required={required} permitirOtro={permitirOtro} disabled={disabled}
+      placeholder={placeholder || "Selecciona o escribe para buscar..."}
+      texto={mayus(value)}
+      opciones={opciones.map((o) => ({ valor: o, texto: mayus(o) }))}
+      marcada={(v) => mayus(v) === mayus(value)}
+      onChange={(v) => onChange(mayus(v))}
+    />
   );
 }

@@ -1,6 +1,7 @@
 // Foto opcional de la identificación (frente y reverso): con la cámara del equipo
 // (Surface: trasera o frontal) o subiendo un archivo de imagen.
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
 
 const MAX_FOTOS = 2;
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -125,7 +126,7 @@ export default function FotoIdentificacion({ fotos = [], onChange }) {
 
       {fotos.length < MAX_FOTOS && (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: fotos.length ? 12 : 0 }}>
-          <button type="button" style={boton} onClick={abrirCamara}>📷 Tomar foto</button>
+          <button type="button" style={{ ...boton, display: "inline-flex", alignItems: "center", gap: 6 }} onClick={abrirCamara}><PhotoCameraOutlinedIcon fontSize="small" /> Tomar foto</button>
           <label style={{ ...boton, display: "inline-block", margin: 0 }}>
             Subir imagen
             <input

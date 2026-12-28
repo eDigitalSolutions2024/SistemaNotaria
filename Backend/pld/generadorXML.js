@@ -74,6 +74,10 @@ function tag(nombre, valor) {
   return `<${nombre}>${escapeXML(valor)}</${nombre}>`;
 }
 
+// descripcion_1-3000_type: mayúsculas, Ñ, números y - . , ' : / $
+const textoXSD = (v) => String(v).toUpperCase().replace(/Ñ/g, '\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/\u0001/g, 'Ñ').replace(/[^A-ZÑ0-9 \-.,':/$]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 3000);
+
 function normalizarRol(rol) {
   return normalizarNombre(rol); // mismo charset [A-ZÑ ], sirve para comparar roles
 }
@@ -395,8 +399,8 @@ function generarXML(aviso) {
         '</sujeto_obligado>' +
         '<aviso>' +
           tag('referencia_aviso', referenciaAviso) +
-          tag('prioridad', '1') +
-          `<alerta>${tag('tipo_alerta', tipoAlerta)}</alerta>` +
+          tag('prioridad', aviso.prioridad === '2' ? '2' : '1') +
+          `<alerta>${tag('tipo_alerta', tipoAlerta)}${aviso.descripcionAlerta ? tag('descripcion_alerta', textoXSD(aviso.descripcionAlerta)) : ''}</alerta>` +
           personaAvisoXML +
           '<detalle_operaciones>' +
             '<datos_operacion>' +

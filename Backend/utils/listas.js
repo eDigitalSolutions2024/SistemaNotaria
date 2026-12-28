@@ -45,13 +45,15 @@ const bajarArchivo = async (url) => {
   return Buffer.from(data);
 };
 
+const LECTURA = 'con-datos-1';
+
 async function actualizarLista(lista, { bajar = bajarArchivo, usuario = 'Sistema' } = {}) {
   const { urls, leer } = LISTAS[lista];
   const previa = await activa(lista);
   try {
     const archivos = [];
     for (const url of urls) archivos.push(await bajar(url));
-    const huella = crypto.createHash('sha256').update(Buffer.concat(archivos)).digest('hex');
+    const huella = crypto.createHash('sha256').update(LECTURA).update(Buffer.concat(archivos)).digest('hex');
     if (previa?.huella === huella) {
       Object.assign(previa, { revisada: new Date(), error: '' });
       await previa.save();
@@ -119,11 +121,16 @@ async function estado() {
 
 const VACIAS = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS', 'EL', 'Y', 'THE', 'OF', 'AND', 'SA', 'CV', 'SC', 'AC', 'SAPI', 'SAB', 'SRL', 'RL', 'SPR']);
 // Palabras de un nombre, sin acentos, conectores ni tipo de sociedad. El orden
-// no importa: las listas escriben "APELLIDOS, Nombre" o al revés.
-const palabras = (nombre) => new Set(
-  String(nombre || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().split(/[^A-Z0-9]+/)
-    .filter((p) => p.length > 1 && !VACIAS.has(p)),
-);
+// no importa: las listas escriben "APELLIDOS, Nombre" o al revés. Una palabra
+// repetida cuenta cada vez: "Hernández Hernández" no es lo mismo que un Hernández.
+const palabras = (nombre) => {
+  const veces = new Map();
+  return new Set(
+    String(nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().split(/[^A-Z0-9]+/)
+      .filter((p) => p.length > 1 && !VACIAS.has(p))
+      .map((p) => { const n = (veces.get(p) || 0) + 1; veces.set(p, n); return n > 1 ? `${p}#${n}` : p; }),
+  );
+};
 const identificador = (v) => {
   const s = String(v || '').toUpperCase().replace(/[^A-Z0-9Ñ&]/g, '');
   return s.length >= 10 && !/^(XAXX|XEXX)/.test(s) ? s : '';
@@ -168,7 +175,7 @@ function coincidencias(indice, { nombre, rfc, curp }) {
     for (const [i, n] of comunes(indice, set)) {
       const menor = Math.min(set.size, indice.nombres[i].n);
       const iguales = set.size === indice.nombres[i].n;
-      if (n === menor && (iguales ? menor >= 2 : menor >= 3)) poner(indice.nombres[i].entrada, 'nombre');
+      if (n === menor && (iguales ? menor >= 2 : menor >= 3)) poner(indice.nombres[i].entrada, iguales ? 'nombre' : 'nombre parcial');
     }
   }
   return [...hallados].map(([entrada, por]) => ({ entrada, por }));

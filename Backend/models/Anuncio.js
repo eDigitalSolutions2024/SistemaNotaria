@@ -79,6 +79,10 @@ const AnuncioSchema = new Schema(
 
     activo: { type: Boolean, default: true, index: true },
 
+    // Aviso programado: no se muestra a nadie hasta que el servidor lo envía.
+    programadoPara: { type: Date, default: null },
+    pendienteEnvio: { type: Boolean, default: false, index: true },
+
     // Prueba de que cada usuario lo vio: se agrega SOLO cuando el usuario da
     // clic en el botón de cierre (nunca por temporizador ni auto-dismiss).
     vistoPor: { type: [VistoSchema], default: [] },

@@ -25,6 +25,8 @@ function leerMotivo(body = {}) {
 }
 
 const ETIQUETAS = {
+  condicion_estancia: 'Condición de estancia', tiene_documento_migratorio: 'Documento de Migración',
+  num_identificacion_fiscal: 'Número de identificación fiscal extranjero', fideicomiso_numero: 'Número de fideicomiso',
   tipo_persona: 'Tipo de persona', tipo_acto: 'Tipo de acto u operación', nombre_completo: 'Nombre completo',
   nombres: 'Nombre(s)', primer_apellido: 'Primer apellido', segundo_apellido: 'Segundo apellido',
   denominacion: 'Denominación o razón social', fecha_constitucion: 'Fecha de constitución',
@@ -50,6 +52,7 @@ const ETIQUETAS = {
   lista: 'Lista', fecha: 'Fecha', resultado: 'Resultado', notas: 'Notas', riesgo_alto: 'Riesgo alto', actividad_detalle: 'Actividad preponderante',
   origen_recursos: 'Origen de los recursos', destino_recursos: 'Destino de los recursos', familiares: 'Familiar', vinculos: 'Sociedad vinculada',
   accionistas: 'Accionista', parentesco: 'Parentesco', sin_familiares: 'Sin cónyuge ni dependientes', se_fecha: 'Verificación SE', se_resultado: 'Resultado SE',
+  aprobacion_motivos: 'Motivos de la aprobación', aprobacion_nombre: 'Aprobó', aprobacion_fecha: 'Fecha de aprobación',
   bc_procedimiento: 'Procedimiento de identificación del Beneficiario', bc_excepcion: 'Excepción de Beneficiario Controlador', bc_clave_pizarra: 'Clave de pizarra', nombreCompleto: 'Nombre completo', apellidoPaterno: 'Apellido paterno',
   apellidoMaterno: 'Apellido materno', nombre: 'Nombre', nacionalidad: 'Nacionalidad',
 };

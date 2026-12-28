@@ -1,15 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
-import GroupOutlinedIcon from "@mui/icons-material/GroupOutlined";
-import AccessTimeRoundedIcon from "@mui/icons-material/AccessTimeRounded";
-import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
-import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
-import NotesRoundedIcon from "@mui/icons-material/NotesRounded";
-import LabelOutlinedIcon from "@mui/icons-material/LabelOutlined";
-import NotificationsNoneRoundedIcon from "@mui/icons-material/NotificationsNoneRounded";
-import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
+import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
+import { Checkbox, Chip, FormControlLabel, Switch } from "@mui/material";
+import Boton from "./ui/Boton";
+import Calendario from "./ui/Calendario";
+import CampoTexto from "./ui/CampoTexto";
+import Nota from "./ui/Nota";
+import Selector from "./ui/Selector";
+import Ventana from "./ui/Ventana";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -46,6 +44,14 @@ function addMinutes(dateStr, timeStr, mins) {
 function addDays(dateStr, days) {
   const [y, m, d] = dateStr.split("-").map(Number);
   return toDateStr(new Date(y, m - 1, d + days));
+}
+
+const palabrasDe = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/).filter((x) => x.length > 2 && x !== "lic");
+// "Gabriela Villalba" es la misma persona que "LIC GABRIELA VILLALBA"
+function mismaPersona(calendario, abogado) {
+  const a = palabrasDe(calendario);
+  const b = palabrasDe(abogado);
+  return a.length > 1 && a.every((x) => b.includes(x));
 }
 
 // Valores iniciales: a partir de lo que se seleccionó en el calendario (o ahora)
@@ -91,6 +97,7 @@ export default function NuevoEventoModal({
   const [form, setForm] = useState(null);
   const [attendeeInput, setAttendeeInput] = useState("");
   const [categories, setCategories] = useState([]);
+  const [salas, setSalas] = useState(null); // null = el servidor no maneja salas
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -99,22 +106,24 @@ export default function NuevoEventoModal({
     if (!open) return;
     const d = buildInitial(initial);
     setForm({
-      calendarId: calendars[0]?.id || "primary",
-      subject: "",
+      // si hay un calendario con el nombre de quien atiende, se propone ese
+      calendarId: calendars.find((c) => mismaPersona(c.name, initial?.atiende))?.id || calendars[0]?.id || "primary",
+      subject: initial?.subject || "",
       attendees: [],
       ...d,
       location: "",
       teams: false,
-      body: "",
+      body: initial?.body || "",
       showAs: "busy",
       reminder: "15",
       cats: [],
       isPrivate: false,
+      salaId: null, // hay que decidirlo: una sala o «Sin sala»
     });
     setAttendeeInput("");
     setError("");
     setSaving(false);
-    setTimeout(() => titleRef.current?.focus(), 50);
+    setTimeout(() => titleRef.current?.focus(), 250);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -140,20 +149,26 @@ export default function NuevoEventoModal({
     };
   }, [open, apiBase, getJwt]);
 
-  // Escape cierra
+  // Salas libres en el horario elegido
+  const inicioSala = form && !form.allDay ? `${form.startDate}T${form.startTime}` : "";
+  const finSala = form && !form.allDay ? `${form.endDate}T${form.endTime}` : "";
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => e.key === "Escape" && !saving && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, saving, onClose]);
+    if (!open || !inicioSala || finSala <= inicioSala) { setSalas(null); return undefined; }
+    let cancel = false;
+    fetch(`${apiBase}/salas/disponibles?inicio=${inicioSala}&fin=${finSala}`, { headers: { Authorization: `Bearer ${getJwt()}` } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancel) return;
+        const lista = Array.isArray(data) ? data : null;
+        setSalas(lista);
+        // si la sala elegida dejó de estar libre, se vuelve a pedir
+        setForm((f) => (f?.salaId && lista && !lista.some((s) => s._id === f.salaId && s.libre) ? { ...f, salaId: null } : f));
+      })
+      .catch(() => { if (!cancel) setSalas(null); });
+    return () => { cancel = true; };
+  }, [open, inicioSala, finSala, apiBase, getJwt]);
 
-  const calColor = useMemo(
-    () => calendars.find((c) => c.id === form?.calendarId)?.color || "#2563eb",
-    [calendars, form?.calendarId]
-  );
-
-  if (!open || !form) return null;
+  if (!form) return null;
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
 
@@ -222,6 +237,11 @@ export default function NuevoEventoModal({
       return;
     }
 
+    if (salas && !form.allDay && form.salaId === null) {
+      setError("Elija la sala o «Sin sala».");
+      return;
+    }
+
     setSaving(true);
     setError("");
     try {
@@ -247,6 +267,8 @@ export default function NuevoEventoModal({
           isPrivate: form.isPrivate,
           isOnlineMeeting: form.teams,
           accountHint: account || "",
+          salaId: salas && !form.allDay ? form.salaId || "" : "",
+          atiendeId: initial?.atiendeId ?? null,
         }),
       });
       if (!resp.ok) {
@@ -263,7 +285,7 @@ export default function NuevoEventoModal({
         }
         throw new Error(msg || `Error ${resp.status}`);
       }
-      onCreated?.();
+      onCreated?.({ fecha: form.startDate });
       onClose();
     } catch (err) {
       console.error(err);
@@ -273,303 +295,107 @@ export default function NuevoEventoModal({
   }
 
   return (
-    <div className="cal-overlay" onMouseDown={() => !saving && onClose()}>
-      <form
-        className="cal-modal cal-form"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Nuevo evento"
-        style={{ "--ev": calColor }}
-        onMouseDown={(e) => e.stopPropagation()}
-        onSubmit={save}
-      >
-        <div className="cal-modal__head">
-          <span className="cal-modal__tag">
-            <i />
-            Nuevo evento
-          </span>
-          <button type="button" className="cal-modal__close" onClick={onClose} disabled={saving} aria-label="Cerrar">
-            <CloseRoundedIcon />
-          </button>
-        </div>
+    <Ventana
+      abierta={open} onCerrar={() => !saving && onClose()} ancho="md" Icono={EventOutlinedIcon}
+      titulo="Nuevo evento" subtitulo="Se guarda en el calendario de Outlook."
+      acciones={<Boton tipo="primario" onClick={save} disabled={saving}>{saving ? "Guardando…" : "Guardar"}</Boton>}
+    >
+      <form className="evento-forma" onSubmit={save}>
+        <div className="evento-columna">
+          <CampoTexto label="Título" placeholder="Agregar título" value={form.subject} onChange={(v) => set({ subject: v })} inputRef={titleRef} inputProps={{ "aria-label": "Título", maxLength: 255 }} />
 
-        <div className="cal-modal__body cal-form__body">
-         <div className="cal-form__cols">
-          <div className="cal-form__left">
-          {/* Calendario */}
-          <div className="cal-frow">
-            <div className="cal-row__icon">
-              <span className="cal-form__dot" style={{ background: calColor }} />
-            </div>
-            <div className="cal-form__field">
-              <label className="cal-form__label" htmlFor="ne-cal">Calendario</label>
-              <select
-                id="ne-cal"
-                className="cal-input"
-                value={form.calendarId}
-                onChange={(e) => set({ calendarId: e.target.value })}
-              >
-                {calendars.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </div>
+          <Selector
+            label="Calendario" sx={{ width: "100%" }} value={form.calendarId} onChange={(v) => set({ calendarId: v })}
+            opciones={calendars.map((c) => ({ valor: c.id, texto: c.name }))}
+          />
+
+          <div className="evento-horario">
+            <Calendario label="Inicio" value={form.startDate} onChange={(v) => v && onStartChange({ startDate: v })} sx={{ width: "100%" }} />
+            <CampoTexto label="Hora" type="time" value={form.startTime} disabled={form.allDay} onChange={(v) => v && onStartChange({ startTime: v })} inputProps={{ "aria-label": "Hora de inicio", step: 900 }} />
+            <Calendario label="Fin" min={form.startDate} value={form.endDate} onChange={(v) => v && set({ endDate: v })} sx={{ width: "100%" }} />
+            <CampoTexto label="Hora" type="time" value={form.endTime} disabled={form.allDay} onChange={(v) => v && set({ endTime: v })} inputProps={{ "aria-label": "Hora de fin", step: 900 }} />
           </div>
 
-          {/* Título */}
-          <div className="cal-frow">
-            <div className="cal-row__icon" />
-            <div className="cal-form__field">
-              <input
-                ref={titleRef}
-                className="cal-input cal-input--title"
-                placeholder="Agregar título"
-                value={form.subject}
-                maxLength={255}
-                onChange={(e) => set({ subject: e.target.value })}
+          {salas && (
+            <div>
+              <Selector
+                label="Sala *" sx={{ width: "100%" }} placeholder="Elija una sala libre"
+                value={form.salaId} onChange={(v) => set({ salaId: v })}
+                opciones={[{ valor: "", texto: "Sin sala" }, ...salas.filter((s) => s.libre).map((s) => ({ valor: s._id, texto: s.nombre }))]}
               />
-            </div>
-          </div>
-
-          {/* Asistentes */}
-          <div className="cal-frow">
-            <div className="cal-row__icon"><GroupOutlinedIcon /></div>
-            <div className="cal-form__field">
-              <label className="cal-form__label" htmlFor="ne-att">Asistentes</label>
-              <div className="cal-chips-input">
-                {form.attendees.map((a) => (
-                  <span className="cal-tag cal-tag--x" key={a}>
-                    {a}
-                    <button
-                      type="button"
-                      aria-label={`Quitar ${a}`}
-                      onClick={() => set({ attendees: form.attendees.filter((x) => x !== a) })}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-                <input
-                  id="ne-att"
-                  type="text"
-                  inputMode="email"
-                  placeholder={form.attendees.length ? "" : "Invita a los asistentes por correo"}
-                  value={attendeeInput}
-                  onChange={(e) => setAttendeeInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === "," || e.key === ";" || e.key === " ") {
-                      if (attendeeInput.trim()) {
-                        e.preventDefault();
-                        commitAttendees(attendeeInput);
-                      } else if (e.key === "Enter") {
-                        e.preventDefault();
-                      }
-                    } else if (e.key === "Backspace" && !attendeeInput && form.attendees.length) {
-                      set({ attendees: form.attendees.slice(0, -1) });
-                    }
-                  }}
-                  onBlur={() => attendeeInput.trim() && commitAttendees(attendeeInput)}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Fecha y hora */}
-          <div className="cal-frow">
-            <div className="cal-row__icon"><AccessTimeRoundedIcon /></div>
-            <div className="cal-form__field">
-              <label className="cal-form__label">Fecha y hora</label>
-              <div className="cal-form__dates">
-                <input
-                  type="date"
-                  className="cal-input"
-                  value={form.startDate}
-                  onChange={(e) => e.target.value && onStartChange({ startDate: e.target.value })}
-                />
-                {!form.allDay && (
-                  <input
-                    type="time"
-                    className="cal-input"
-                    step={900}
-                    value={form.startTime}
-                    onChange={(e) => e.target.value && onStartChange({ startTime: e.target.value })}
-                  />
-                )}
-                <span className="cal-form__to">a</span>
-                {!form.allDay && (
-                  <input
-                    type="time"
-                    className="cal-input"
-                    step={900}
-                    value={form.endTime}
-                    onChange={(e) => e.target.value && set({ endTime: e.target.value })}
-                  />
-                )}
-                <input
-                  type="date"
-                  className="cal-input"
-                  min={form.startDate}
-                  value={form.endDate}
-                  onChange={(e) => e.target.value && set({ endDate: e.target.value })}
-                />
-              </div>
-              <label className="cal-check">
-                <input
-                  type="checkbox"
-                  checked={form.allDay}
-                  onChange={(e) => set({ allDay: e.target.checked })}
-                />
-                Todo el día
-              </label>
-            </div>
-          </div>
-
-          {/* Ubicación */}
-          <div className="cal-frow">
-            <div className="cal-row__icon"><PlaceOutlinedIcon /></div>
-            <div className="cal-form__field">
-              <label className="cal-form__label" htmlFor="ne-loc">Ubicación</label>
-              <input
-                id="ne-loc"
-                className="cal-input"
-                placeholder="Buscar una ubicación"
-                value={form.location}
-                maxLength={255}
-                onChange={(e) => set({ location: e.target.value })}
-              />
-            </div>
-          </div>
-
-          {/* Teams */}
-          <div className="cal-frow">
-            <div className="cal-row__icon"><VideocamOutlinedIcon /></div>
-            <div className="cal-form__field">
-              <label className="cal-switch">
-                <input
-                  type="checkbox"
-                  checked={form.teams}
-                  onChange={(e) => set({ teams: e.target.checked })}
-                />
-                <span className="cal-switch__track"><i /></span>
-                Reunión de Teams
-              </label>
-            </div>
-          </div>
-
-          {/* Disponibilidad, recordatorio, privado */}
-          <div className="cal-frow">
-            <div className="cal-row__icon"><NotificationsNoneRoundedIcon /></div>
-            <div className="cal-form__field cal-form__grid">
-              <div>
-                <label className="cal-form__label" htmlFor="ne-show">Mostrar como</label>
-                <select
-                  id="ne-show"
-                  className="cal-input"
-                  value={form.showAs}
-                  onChange={(e) => set({ showAs: e.target.value })}
-                >
-                  {SHOW_AS.map((o) => (
-                    <option key={o.v} value={o.v}>{o.t}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="cal-form__label" htmlFor="ne-rem">Recordatorio</label>
-                <select
-                  id="ne-rem"
-                  className="cal-input"
-                  value={form.reminder}
-                  onChange={(e) => set({ reminder: e.target.value })}
-                >
-                  {REMINDERS.map((o) => (
-                    <option key={o.v} value={o.v}>{o.t}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Categorías */}
-          {categories.length > 0 && (
-            <div className="cal-frow">
-              <div className="cal-row__icon"><LabelOutlinedIcon /></div>
-              <div className="cal-form__field">
-                <label className="cal-form__label">Categorías</label>
-                <div className="cal-cats">
-                  {categories.map((c) => {
-                    const on = form.cats.includes(c.name);
-                    return (
-                      <button
-                        type="button"
-                        key={c.name}
-                        className={`cal-cat${on ? " cal-cat--on" : ""}`}
-                        style={{ "--cat": c.color || "#94a3b8" }}
-                        aria-pressed={on}
-                        onClick={() =>
-                          set({
-                            cats: on ? form.cats.filter((x) => x !== c.name) : [...form.cats, c.name],
-                          })
-                        }
-                      >
-                        <i />
-                        {c.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              {salas.some((s) => !s.libre) && (
+                <small className="evento-ocupadas">{salas.filter((s) => !s.libre).map((s) => `${s.nombre}: ${s.ocupadaPor}`).join(" · ")}</small>
+              )}
             </div>
           )}
 
-          <div className="cal-frow">
-            <div className="cal-row__icon"><LockOutlinedIcon /></div>
-            <div className="cal-form__field">
-              <label className="cal-check">
-                <input
-                  type="checkbox"
-                  checked={form.isPrivate}
-                  onChange={(e) => set({ isPrivate: e.target.checked })}
-                />
-                Privado (los demás solo verán que estás ocupado)
-              </label>
-            </div>
+          <div className="evento-opciones">
+            <FormControlLabel control={<Checkbox size="small" checked={form.allDay} onChange={(e) => set({ allDay: e.target.checked })} />} label="Todo el día" />
+            <FormControlLabel control={<Switch size="small" checked={form.teams} onChange={(e) => set({ teams: e.target.checked })} />} label="Reunión de Teams" />
           </div>
 
+          <div className="evento-dos">
+            <Selector label="Mostrar como" sx={{ width: "100%" }} value={form.showAs} onChange={(v) => set({ showAs: v })} opciones={SHOW_AS.map((o) => ({ valor: o.v, texto: o.t }))} />
+            <Selector label="Recordatorio" sx={{ width: "100%" }} value={form.reminder} onChange={(v) => set({ reminder: v })} opciones={REMINDERS.map((o) => ({ valor: o.v, texto: o.t }))} />
           </div>
 
-          {/* Descripción */}
-          <div className="cal-form__right">
-            <div className="cal-frow cal-frow--grow">
-              <div className="cal-row__icon"><NotesRoundedIcon /></div>
-              <div className="cal-form__field cal-form__field--grow">
-                <label className="cal-form__label" htmlFor="ne-body">Descripción</label>
-                <textarea
-                  id="ne-body"
-                  className="cal-input cal-input--area"
-                  placeholder="Detalles de la cita (asunto, documentos, notas)"
-                  value={form.body}
-                  onChange={(e) => set({ body: e.target.value })}
-                />
+          <FormControlLabel className="evento-privado" control={<Checkbox size="small" checked={form.isPrivate} onChange={(e) => set({ isPrivate: e.target.checked })} />} label="Privado (los demás solo verán que estás ocupado)" />
+        </div>
+
+        <div className="evento-columna">
+          <div>
+            <CampoTexto
+              label="Asistentes" placeholder="Correo y Enter" value={attendeeInput} onChange={setAttendeeInput}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === "," || e.key === ";" || e.key === " ") {
+                  if (attendeeInput.trim()) {
+                    e.preventDefault();
+                    commitAttendees(attendeeInput);
+                  } else if (e.key === "Enter") {
+                    e.preventDefault();
+                  }
+                } else if (e.key === "Backspace" && !attendeeInput && form.attendees.length) {
+                  set({ attendees: form.attendees.slice(0, -1) });
+                }
+              }}
+              onBlur={() => attendeeInput.trim() && commitAttendees(attendeeInput)}
+              inputProps={{ "aria-label": "Asistentes", inputMode: "email", "data-sin-mayusculas": true }}
+            />
+            {form.attendees.length > 0 && (
+              <div className="evento-etiquetas">
+                {form.attendees.map((x) => <Chip key={x} size="small" label={x} onDelete={() => set({ attendees: form.attendees.filter((y) => y !== x) })} />)}
+              </div>
+            )}
+          </div>
+
+          <CampoTexto label="Ubicación" placeholder="Buscar una ubicación" value={form.location} onChange={(v) => set({ location: v })} inputProps={{ "aria-label": "Ubicación", maxLength: 255 }} />
+
+          <CampoTexto label="Descripción" placeholder="Detalles de la cita (asunto, documentos, notas)" renglones={categories.length ? 5 : 8} value={form.body} onChange={(v) => set({ body: v })} />
+
+          {categories.length > 0 && (
+            <div>
+              <span className="ui-campo-nombre">Categorías</span>
+              <div className="evento-etiquetas">
+                {categories.map((c) => {
+                  const on = form.cats.includes(c.name);
+                  return (
+                    <button
+                      type="button" key={c.name} className={`cal-cat${on ? " cal-cat--on" : ""}`} style={{ "--cat": c.color || "#94a3b8" }} aria-pressed={on}
+                      onClick={() => set({ cats: on ? form.cats.filter((x) => x !== c.name) : [...form.cats, c.name] })}
+                    >
+                      <i />
+                      {c.name}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          </div>
-         </div>
-
-          {error ? (
-            <div className="cal-form__error" role="alert">{error}</div>
-          ) : null}
+          )}
         </div>
 
-        <div className="cal-modal__foot">
-          <button type="button" className="cal-btn" onClick={onClose} disabled={saving}>
-            Cancelar
-          </button>
-          <button type="submit" className="cal-btn cal-btn--primary" disabled={saving}>
-            <SaveRoundedIcon />
-            {saving ? "Guardando…" : "Guardar"}
-          </button>
-        </div>
+        {error ? <div className="evento-error"><Nota tono="error">{error}</Nota></div> : null}
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>
-    </div>
+    </Ventana>
   );
 }

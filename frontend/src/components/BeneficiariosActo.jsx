@@ -4,10 +4,12 @@
 // <form> de la página.
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { Alert, Box, Button, Chip, MenuItem, Paper, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Paper, TextField, Typography } from '@mui/material';
 import API_URL from '../api';
 import PersonaForm, { crearPersonaVacia, personaDesdeRegistro } from './PersonaForm';
 import { MotivoCambio, MOTIVO_VACIO, motivoCompleto, textoUltimoCambio, HistorialExpediente } from './HistorialExpediente';
+import { pedirTexto } from './ui/dialogos';
+import Selector from './ui/Selector';
 
 const TIPOS = { HEREDERO: 'Heredero', LEGATARIO: 'Legatario', FIDEICOMISARIO: 'Fideicomisario', OTRO: 'Otro' };
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
@@ -84,7 +86,7 @@ export default function BeneficiariosActo({ clienteId, version = 0 }) {
   };
 
   const cambiarBaja = async (b) => {
-    const texto = window.prompt(`Motivo para ${b.dado_de_baja ? 'reactivar' : 'dar de baja'} a "${b.nombre}":`);
+    const texto = await pedirTexto(`Motivo para ${b.dado_de_baja ? 'reactivar' : 'dar de baja'} a "${b.nombre}":`);
     if (!texto || !texto.trim()) return;
     await enviar(
       () => axios.post(`${API_URL}/beneficiarios/${b._id}/baja`, { motivo: texto.trim(), reactivar: !!b.dado_de_baja }, auth()),
@@ -125,9 +127,8 @@ export default function BeneficiariosActo({ clienteId, version = 0 }) {
 
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mt: 1.5 }}>
         <TextField size="small" label="Nombre del beneficiario" value={nuevo.nombre} onChange={(e) => setNuevo((n) => ({ ...n, nombre: e.target.value }))} sx={{ flex: '1 1 260px' }} />
-        <TextField select size="small" label="Tipo" value={nuevo.tipo_beneficiario} onChange={(e) => setNuevo((n) => ({ ...n, tipo_beneficiario: e.target.value }))} sx={{ minWidth: 180 }}>
-          {Object.entries(TIPOS).map(([v, t]) => <MenuItem key={v} value={v}>{t}</MenuItem>)}
-        </TextField>
+        <Selector label="Tipo" placeholder="Elija…" value={nuevo.tipo_beneficiario} onChange={(v) => setNuevo((x) => ({ ...x, tipo_beneficiario: v }))} sx={{ width: 200 }}
+          opciones={Object.entries(TIPOS).map(([valor, texto]) => ({ valor, texto }))} />
         <Button variant="contained" onClick={agregar} disabled={guardando}>Anotar beneficiario</Button>
       </Box>
 
@@ -136,7 +137,7 @@ export default function BeneficiariosActo({ clienteId, version = 0 }) {
       {edicion && (
         <div className="registrar-generales-container benef-expediente">
           <h3>Datos de {edicion.nombre}</h3>
-          <PersonaForm id={`benef-${edicion.id}`} persona={edicion.persona} onChange={(persona) => setEdicion((x) => ({ ...x, persona }))} />
+          <PersonaForm sinFideicomiso id={`benef-${edicion.id}`} persona={edicion.persona} onChange={(persona) => setEdicion((x) => ({ ...x, persona }))} />
           <MotivoCambio value={motivo} onChange={setMotivo} />
           <Box sx={{ display: 'flex', gap: 1.5 }}>
             <Button variant="contained" onClick={guardarDatos} disabled={guardando}>Guardar expediente</Button>

@@ -1,0 +1,17 @@
+.olas { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; overflow: hidden; pointer-events: none; }
+.olas-capa { position: absolute; left: 0; bottom: 0; width: 200%; height: 100%; animation: olas-avanza linear infinite; }
+.olas-capa path { stroke: rgba(147, 197, 253, .35); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.olas-capa.c1 path { fill: rgba(37, 99, 235, .14); }
+.olas-capa.c2 path { fill: rgba(37, 99, 235, .2); }
+.olas-capa.c3 path { fill: rgba(37, 99, 235, .3); }
+.olas-capa.c1 { animation-duration: 26s; }
+.olas-capa.c2 { animation-duration: 19s; animation-direction: reverse; }
+.olas-capa.c3 { animation-duration: 14s; }
+@keyframes olas-avanza { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .olas-capa { animation: none; } }
+/* sobre fondo blanco: azul muy claro, avanzando al revés que el lado oscuro */
+.olas.claras { height: 30%; transform: scaleX(-1); }
+.olas.claras path { stroke: rgba(37, 99, 235, .22); }
+.olas.claras .c1 path { fill: rgba(37, 99, 235, .04); }
+.olas.claras .c2 path { fill: rgba(37, 99, 235, .06); }
+.olas.claras .c3 path { fill: rgba(37, 99, 235, .09); }

@@ -11,8 +11,10 @@
 // --accent-hover, font-family) para que el módulo se sienta parte del
 // mismo sistema, no un añadido con la paleta por default de MUI.
 import { createTheme } from '@mui/material/styles';
+import { ventanas } from '../ui/tema';
 
 const pldTheme = createTheme({
+  components: ventanas, // mismas ventanas que el resto del sistema
   palette: {
     primary: {
       main: '#2563eb', // --accent en MainPage.css

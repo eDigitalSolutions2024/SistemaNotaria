@@ -3,10 +3,18 @@
 // por lotes y consultar el historial de escaneos.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { Button, TextField, MenuItem, Chip, IconButton, LinearProgress } from '@mui/material';
+import { Collapse, IconButton, LinearProgress } from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined';
+import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 
 import { useAuth } from '../auth/AuthContext';
+import Boton from './ui/Boton';
+import Selector from './ui/Selector';
+import CampoTexto from './ui/CampoTexto';
+import Tarjeta from './ui/Tarjeta';
+import { pedirTexto } from './ui/dialogos';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
 const MAX_MB = 30;
@@ -112,7 +120,7 @@ export default function ExpedienteDigital({ control, tipo = 'Escritura', onCober
   };
 
   const anular = async (doc) => {
-    const motivo = window.prompt(`Motivo para anular "${doc.nombre}":`);
+    const motivo = await pedirTexto(`Motivo para anular "${doc.nombre}":`);
     if (!motivo || !motivo.trim()) return;
     try {
       await axios.post(`${API}/expediente-digital/${control}/archivo/${doc.id}/anular`, { motivo }, { params: { tipo } });
@@ -125,17 +133,17 @@ export default function ExpedienteDigital({ control, tipo = 'Escritura', onCober
   const subiendo = progreso !== null;
 
   return (
-    <div style={{ marginTop: 12, padding: 12, border: '1px solid #eee', borderRadius: 10 }}>
+    <Tarjeta>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0 }}>
-          Expediente digital <span style={{ fontSize: 13, color: '#666', fontWeight: 400 }}>({total} documento{total === 1 ? '' : 's'})</span>
+        <h3 className="ui-tarjeta-titulo">
+          Expediente digital · {total} documento{total === 1 ? '' : 's'}
         </h3>
         <div style={{ display: 'flex', gap: 8 }}>
           <input ref={inputRef} type="file" multiple accept={ACCEPT} hidden onChange={(e) => agregarArchivos(e.target.files)} />
-          <Button size="small" variant="outlined" onClick={() => inputRef.current?.click()} disabled={subiendo}>
+          <Boton tipo="primario" onClick={() => inputRef.current?.click()} disabled={subiendo}>
             Agregar expediente
-          </Button>
-          <Button size="small" variant="outlined" onClick={cargar} disabled={loading}>Refrescar</Button>
+          </Boton>
+          <Boton tipo="borde" onClick={cargar} disabled={loading}>Refrescar</Boton>
         </div>
       </div>
 
@@ -149,25 +157,24 @@ export default function ExpedienteDigital({ control, tipo = 'Escritura', onCober
               <span style={{ flex: 1, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {c.file.name} <span style={{ color: '#777' }}>· {fmtSize(c.file.size)}</span>
               </span>
-              <TextField
-                select size="small" value={c.categoria} style={{ width: 220 }} disabled={subiendo}
-                onChange={(e) => setCola((p) => p.map((x, j) => (j === i ? { ...x, categoria: e.target.value } : x)))}
-              >
-                {categorias.map((k) => <MenuItem key={k} value={k}>{k}</MenuItem>)}
-              </TextField>
+              <Selector
+                label="Categoría"
+                value={c.categoria}
+                disabled={subiendo}
+                opciones={categorias.map((k) => ({ valor: k, texto: k }))}
+                onChange={(v) => setCola((p) => p.map((x, j) => (j === i ? { ...x, categoria: v } : x)))}
+                sx={{ width: 240 }}
+              />
               <IconButton size="small" disabled={subiendo} onClick={() => setCola((p) => p.filter((_, j) => j !== i))}>
                 <CloseIcon fontSize="small" />
               </IconButton>
             </div>
           ))}
           <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
-            <TextField
-              size="small" fullWidth label="Nota del escaneo (opcional)" value={nota} disabled={subiendo}
-              onChange={(e) => setNota(e.target.value)} inputProps={{ maxLength: 300 }}
-            />
-            <Button variant="contained" onClick={subir} disabled={subiendo} style={{ whiteSpace: 'nowrap' }}>
+            <CampoTexto label="Nota del escaneo (opcional)" value={nota} disabled={subiendo} onChange={setNota} inputProps={{ maxLength: 300, 'aria-label': 'Nota del escaneo' }} sx={{ flex: 1 }} />
+            <Boton tipo="primario" grande onClick={subir} disabled={subiendo}>
               {subiendo ? `Subiendo ${progreso}%` : `Subir ${cola.length}`}
-            </Button>
+            </Boton>
           </div>
           {subiendo && <LinearProgress variant="determinate" value={progreso} style={{ marginTop: 8 }} />}
         </div>
@@ -183,45 +190,52 @@ export default function ExpedienteDigital({ control, tipo = 'Escritura', onCober
         {lotes.map((l, idx) => {
           const abierto = !!abiertos[l.lote];
           return (
-            <div key={l.lote} style={{ border: '1px solid #e6e6e6', borderRadius: 8, marginBottom: 8 }}>
-              <div
+            <div key={l.lote} className={`esc-lote ${abierto ? 'abierto' : ''}`}>
+              <button
+                type="button"
+                className="esc-lote-cab"
+                aria-expanded={abierto}
                 onClick={() => setAbiertos((p) => ({ ...p, [l.lote]: !p[l.lote] }))}
-                style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '8px 10px', cursor: 'pointer', background: '#fafafa', borderRadius: 8 }}
               >
-                <div style={{ fontSize: 13 }}>
-                  <b>Escaneo #{lotes.length - idx}</b> · {fmtDT(l.fecha)} · {l.subidoPor || '—'}
-                  {l.nota ? <span style={{ color: '#666' }}> — {l.nota}</span> : null}
-                </div>
-                <div style={{ fontSize: 12, color: '#666' }}>{l.documentos.length} archivo(s) {abierto ? '▲' : '▼'}</div>
-              </div>
+                <span className="esc-lote-icono"><FolderOutlinedIcon fontSize="small" /></span>
+                <span className="esc-lote-texto">
+                  <strong>Escaneo #{lotes.length - idx}{l.nota ? <em>{l.nota}</em> : null}</strong>
+                  <small>{fmtDT(l.fecha)} · {l.subidoPor || '—'}</small>
+                </span>
+                <span className="esc-lote-conteo">{l.documentos.length} archivo{l.documentos.length === 1 ? '' : 's'}</span>
+                <ExpandMoreIcon className="esc-lote-flecha" fontSize="small" />
+              </button>
 
-              {abierto && (
-                <div style={{ padding: '4px 10px 8px' }}>
+              <Collapse in={abierto} unmountOnExit>
+                <div className="esc-lote-archivos">
                   {l.documentos.map((d) => (
-                    <div key={d.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid #f0f0f0', opacity: d.anulado ? 0.55 : 1 }}>
-                      <Chip size="small" label={d.categoria} />
-                      {d.general && <Chip size="small" variant="outlined" color="info" label="General del cliente" title="Escaneado en el expediente del cliente; aplica a todos sus trámites" />}
-                      {d.persona && <Chip size="small" variant="outlined" label={d.persona} />}
-                      <span style={{ flex: 1, fontSize: 13, textDecoration: d.anulado ? 'line-through' : 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={d.nombre}>
-                        {d.nombre} <span style={{ color: '#777' }}>· {fmtSize(d.bytes)}</span>
-                      </span>
-                      {d.anulado ? (
-                        <span style={{ fontSize: 12, color: '#c62828' }} title={d.anuladoMotivo}>Anulado: {d.anuladoMotivo}</span>
-                      ) : (
-                        <>
-                          <Button size="small" onClick={() => abrir(d)}>Ver</Button>
-                          <Button size="small" onClick={() => abrir(d, true)}>Descargar</Button>
-                          {esAdmin && <Button size="small" color="error" onClick={() => anular(d)}>Anular</Button>}
-                        </>
+                    <div key={d.id} className={`esc-archivo ${d.anulado ? 'anulado' : ''}`}>
+                      <InsertDriveFileOutlinedIcon className="esc-archivo-icono" fontSize="small" />
+                      <div className="esc-archivo-texto">
+                        <strong title={d.nombre}>{d.nombre}</strong>
+                        <span>
+                          <b>{d.categoria}</b>
+                          {d.general && <b className="azul" title="Escaneado en el expediente del cliente; aplica a todos sus trámites">General del cliente</b>}
+                          {d.persona && <b>{d.persona}</b>}
+                          <small>{fmtSize(d.bytes)}</small>
+                        </span>
+                        {d.anulado && <small className="motivo">Anulado: {d.anuladoMotivo}</small>}
+                      </div>
+                      {!d.anulado && (
+                        <div className="esc-botonera">
+                          <Boton onClick={() => abrir(d)}>Ver</Boton>
+                          <Boton tipo="borde" onClick={() => abrir(d, true)}>Descargar</Boton>
+                          {esAdmin && <Boton tipo="peligro" onClick={() => anular(d)}>Anular</Boton>}
+                        </div>
                       )}
                     </div>
                   ))}
                 </div>
-              )}
+              </Collapse>
             </div>
           );
         })}
       </div>
-    </div>
+    </Tarjeta>
   );
 }

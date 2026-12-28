@@ -8,7 +8,7 @@ const pregunta = (texto, respuesta, alto = 60) => `
 
 module.exports = function generarHTMLCuestionario(p = {}) {
   const a = p.riesgo_alto || {};
-  const moral = p.tipo_persona === 'MORAL';
+  const moral = p.tipo_persona === 'MORAL' || p.tipo_persona === 'FIDEICOMISO';
   const filas = (lista, columnas) => `
     <table style="width:100%; border-collapse:collapse; margin-top:4px;">
       <tr>${columnas.map(([t]) => `<th style="border:1px solid #999; padding:4px; text-align:left;">${t}</th>`).join('')}</tr>

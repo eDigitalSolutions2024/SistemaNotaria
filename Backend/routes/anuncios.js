@@ -127,7 +127,20 @@ router.post('/', soloAdmin, subirImagenes, async (req, res) => {
       imagenesDoc.push({ archivo, mime: tipo.mime, nombre: String(f.originalname || '').slice(0, 120), size: f.size });
     }
 
+    // Programado: fecha futura, máximo un año.
+    let programadoPara = null;
+    if (req.body?.programadoPara) {
+      programadoPara = new Date(req.body.programadoPara);
+      const ahora = Date.now();
+      if (Number.isNaN(programadoPara.getTime()) || programadoPara.getTime() <= ahora || programadoPara.getTime() > ahora + 366 * 86400000) {
+        guardados.forEach((a) => fs.promises.unlink(path.join(DIR_ADJUNTOS, a)).catch(() => {}));
+        return res.status(400).json({ ok: false, msg: 'La fecha programada debe ser futura (máximo un año).' });
+      }
+    }
+
     const anuncio = await Anuncio.create({
+      programadoPara,
+      pendienteEnvio: !!programadoPara,
       tipo: 'MANUAL',
       imagenes: imagenesDoc,
       titulo,
@@ -140,8 +153,7 @@ router.post('/', soloAdmin, subirImagenes, async (req, res) => {
       creadoPorNombre: user.nombre,
     });
 
-    const io = req.app.get('io');
-    io.emit('anuncio:nuevo', anuncio.toObject());
+    if (!programadoPara) req.app.get('io').emit('anuncio:nuevo', anuncio.toObject());
 
     res.status(201).json({ ok: true, data: anuncio });
   } catch (e) {
@@ -162,6 +174,7 @@ router.get('/pendientes', async (req, res) => {
     const user = getUser(req);
     const items = await Anuncio.find({
       activo: true,
+      pendienteEnvio: { $ne: true },
       'vistoPor.usuarioId': { $ne: user.id },
       $or: [
         { alcance: 'TODOS' },
@@ -302,5 +315,24 @@ router.patch('/:id/desactivar', soloAdmin, async (req, res) => {
     res.status(500).json({ ok: false, msg: 'Error desactivando el anuncio' });
   }
 });
+
+// Envía los avisos programados cuya hora ya llegó (también los que vencieron con
+// el servidor apagado). El cambio es atómico: cada aviso se emite una sola vez.
+async function enviarProgramados(io) {
+  for (;;) {
+    const anuncio = await Anuncio.findOneAndUpdate(
+      { pendienteEnvio: true, activo: true, programadoPara: { $lte: new Date() } },
+      { pendienteEnvio: false },
+      { new: true, sort: { programadoPara: 1 } },
+    ).lean();
+    if (!anuncio) return;
+    io.emit('anuncio:nuevo', anuncio);
+  }
+}
+
+router.enviarProgramados = enviarProgramados;
+router.iniciarProgramados = (io) => setInterval(() => {
+  enviarProgramados(io).catch((e) => console.error('ANUNCIOS PROGRAMADOS ERROR:', e.message));
+}, 30000);
 
 module.exports = router;

@@ -26,7 +26,7 @@ export default function AvisoRiesgoCliente({ clienteId, nombre }) {
   }, [clienteId, nombre, permitido]);
 
   if (!motivos.length) return null;
-  const enLista = motivos.some((m) => /coincidencia/i.test(m)); // que no pase desapercibido
+  const enLista = motivos.some((m) => /coincidencia/i.test(m) && !/parcial/i.test(m)); // que no pase desapercibido
   return (
     <Alert
       severity={enLista ? 'error' : 'warning'} variant={enLista ? 'filled' : 'standard'}
@@ -36,6 +36,7 @@ export default function AvisoRiesgoCliente({ clienteId, nombre }) {
         {enLista ? 'ALERTA: COINCIDENCIA EN LISTAS — revise antes de continuar' : 'Revise antes de celebrar el acto'}
       </AlertTitle>
       {motivos.map((m) => <div key={m}>{m}</div>)}
+      <div style={{ marginTop: 6, fontSize: 12, opacity: 0.85 }}>Información confidencial: no la comente con el cliente.</div>
     </Alert>
   );
 }

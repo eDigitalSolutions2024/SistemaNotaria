@@ -156,7 +156,7 @@ export default function PLDSeccion() {
         <Tab value="dashboard" label="Panel de control" />
         <Tab value="deteccion" label="Detección automática" />
       </Tabs>
-      {tab === 'dashboard' ? <PLDDashboard /> : <DeteccionAutomatica />}
+      <div key={tab} className="anim-subseccion">{tab === 'dashboard' ? <PLDDashboard /> : <DeteccionAutomatica />}</div>
     </Box>
   );
 }

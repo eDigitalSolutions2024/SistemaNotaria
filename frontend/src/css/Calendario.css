@@ -19,12 +19,12 @@
   --cal-radius: 14px;
   --cal-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.12);
 
-  padding: 20px 24px 28px;
+  padding: 10px 24px 0;
   color: var(--cal-ink);
   font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
   max-width: 1600px;
   margin: 0 auto;
 }
@@ -35,8 +35,7 @@
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
-  /* deja libre el botón flotante redondo de la esquina superior izquierda */
-  padding-left: 40px;
+  text-align: left;
 }
 .cal-header__icon {
   width: 44px;
@@ -106,64 +105,24 @@
 .cal-btn--ghost { border-color: transparent; background: transparent; color: var(--cal-ink-soft); padding: 6px 10px; }
 .cal-btn--ghost:hover { background: var(--cal-line-soft); }
 
-/* ---------- Panel de calendarios (chips) ---------- */
-.cal-panel {
-  background: var(--cal-surface);
-  border: 1px solid var(--cal-line);
-  border-radius: var(--cal-radius);
-  box-shadow: var(--cal-shadow);
-  padding: 12px 16px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
+/* ---------- Buscar y elegir calendarios ---------- */
+.cal-filtros { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cal-buscar { position: relative; flex: 1; min-width: 260px; }
+.cal-resultados {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(560px, 100%);
+  max-height: 360px; overflow-y: auto; padding: 6px;
+  background: #fff; border: 1px solid var(--cal-line); border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, .16);
 }
-.cal-panel__label {
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--cal-ink-faint);
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.cal-resultados__pie { padding: 4px 8px 6px; font-size: 12px; color: var(--cal-ink-soft); }
+.cal-resultados button {
+  display: flex; gap: 10px; align-items: flex-start; width: 100%; margin: 0; padding: 7px 8px;
+  border: 0; border-radius: 8px; background: #fff; color: var(--cal-ink); text-align: left; cursor: pointer;
 }
-.cal-panel__chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 200px; }
-.cal-panel__actions { display: flex; gap: 4px; margin-left: auto; }
-
-.cal-chip {
-  --chip: var(--cal-accent);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px 6px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--cal-line);
-  background: var(--cal-surface);
-  color: var(--cal-ink-soft);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-  user-select: none;
-}
-.cal-chip__dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--chip);
-  opacity: 0.35;
-  transition: opacity 0.15s, transform 0.15s;
-}
-.cal-chip:hover { border-color: var(--chip); }
-.cal-chip:focus-visible { outline: 2px solid var(--chip); outline-offset: 2px; }
-.cal-chip--on {
-  color: var(--cal-ink);
-  border-color: var(--chip);
-  background: color-mix(in srgb, var(--chip) 9%, #fff);
-}
-.cal-chip--on .cal-chip__dot { opacity: 1; transform: scale(1.1); }
+.cal-resultados button:hover, .cal-resultados button:focus-visible { background: #eff6ff; color: var(--cal-ink); }
+.cal-resultados i { width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--chip); flex: none; }
+.cal-resultados strong { display: block; font-size: 13.5px; font-weight: 600; }
+.cal-resultados small { display: block; font-size: 12px; color: var(--cal-ink-soft); }
 
 .cal-loading { font-size: 12px; color: var(--cal-ink-faint); }
 
@@ -193,13 +152,12 @@
   border: 1px solid var(--cal-line);
   border-radius: var(--cal-radius);
   box-shadow: var(--cal-shadow);
-  padding: 16px 18px 12px;
-  /* crece con el contenido: se ven todas las citas de cada día */
-  height: auto;
-  min-height: 560px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  /* el alto se calcula para que el mes quepa en la ventana */
 }
 
-.cal-board > .fc { height: auto; }
+.cal-board > .fc { height: 100%; }
 
 /* ---------- FullCalendar: tokens ---------- */
 .cal-page .fc {
@@ -215,7 +173,7 @@
 }
 
 /* Barra de herramientas */
-.cal-page .fc .fc-toolbar { margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+.cal-page .fc .fc-toolbar { margin-bottom: 8px; gap: 10px; flex-wrap: wrap; }
 .cal-page .fc .fc-toolbar-title {
   font-size: 20px;
   font-weight: 800;
@@ -255,7 +213,7 @@
 /* Encabezado de días */
 .cal-page .fc .fc-col-header-cell { background: transparent; border-color: var(--cal-line-soft); }
 .cal-page .fc .fc-col-header-cell-cushion {
-  padding: 10px 4px;
+  padding: 6px 4px;
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
@@ -267,19 +225,19 @@
 .cal-page .fc .fc-scrollgrid-section > td { border-color: var(--cal-line-soft); }
 
 /* Números de día: sin subrayado azul */
-.cal-page .fc .fc-daygrid-day-top { flex-direction: row; padding: 4px 6px 0; }
+.cal-page .fc .fc-daygrid-day-top { flex-direction: row; padding: 2px 4px 0; }
 .cal-page .fc .fc-daygrid-day-number {
   color: var(--cal-ink-soft);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   display: grid;
   place-items: center;
   border-radius: 50%;
   padding: 0;
-  margin: 2px;
+  margin: 0;
   transition: background 0.15s;
 }
 .cal-page .fc .fc-daygrid-day-number:hover { background: var(--cal-line-soft); }
@@ -293,7 +251,11 @@
   font-weight: 800;
   box-shadow: 0 4px 10px -3px rgba(37, 99, 235, 0.6);
 }
-.cal-page .fc .fc-daygrid-day-frame { min-height: 96px; }
+/* días que ya pasaron, atenuados */
+.cal-page .fc .fc-daygrid-day.fc-day-past .fc-daygrid-day-number { color: #94a3b8; font-weight: 500; }
+.cal-page .fc .fc-daygrid-day.fc-day-past .fc-daygrid-event { opacity: .6; }
+.cal-page .fc .fc-daygrid-day.fc-day-past .fc-daygrid-event:hover { opacity: 1; }
+.cal-page .fc .fc-popover-body { max-height: 300px; overflow-y: auto; min-width: 240px; }
 .cal-page .fc .fc-daygrid-day:hover:not(.fc-day-today) { background: #fbfdff; }
 
 /* Eventos */
@@ -321,7 +283,7 @@
   display: flex;
   align-items: baseline;
   gap: 5px;
-  padding: 2px 6px;
+  padding: 1px 6px;
   font-size: 12px;
   line-height: 1.35;
   white-space: nowrap;
@@ -371,7 +333,6 @@
   inset: 0;
   z-index: 10000;
   background: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(3px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -559,14 +520,29 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cal-overlay, .cal-modal { animation: none; }
-  .cal-btn, .cal-chip, .cal-page .fc .fc-event { transition: none; }
+  .cal-btn, .cal-page .fc .fc-event { transition: none; }
 }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
   .cal-page { padding: 14px 12px 20px; }
-  .cal-board { padding: 10px 8px; height: auto; min-height: 520px; }
+  .cal-board { padding: 10px 8px; }
   .cal-page .fc .fc-toolbar { flex-direction: column; align-items: stretch; }
   .cal-page .fc .fc-toolbar-chunk { display: flex; justify-content: center; }
-  .cal-panel__actions { margin-left: 0; }
 }
+
+/* encabezado en un solo renglón */
+.cal-page .cal-header { flex-wrap: nowrap; gap: 10px; }
+.cal-page .cal-header__title, .cal-page .cal-header__sub { text-align: left; white-space: nowrap; }
+.cal-page .cal-header__title { font-size: 21px; }
+.cal-page .cal-header .cal-btn, .cal-page .cal-status { white-space: nowrap; }
+.cal-page .fc .fc-more-link { text-decoration: none; font-size: 11.5px; line-height: 1.3; margin: 0 4px; padding: 0 6px; }
+.cal-page .fc .fc-daygrid-day.fc-day-past .fc-daygrid-event { opacity: .75; }
+@media (max-width: 1600px) {
+  .cal-page .cal-header__sub { display: none; }
+  .cal-page .cal-header__icon { width: 36px; height: 36px; }
+}
+@media (max-width: 1100px) { .cal-page .cal-header { flex-wrap: wrap; } }
+
+/* la rayita azul de las tablas no aplica a la cuadrícula del calendario */
+.cal-page .fc tbody tr > td:first-child { box-shadow: none !important; }

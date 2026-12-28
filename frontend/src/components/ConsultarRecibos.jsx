@@ -1,9 +1,20 @@
 // frontend/src/components/ConsultarRecibos.jsx
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { DataGrid } from '@mui/x-data-grid';
+import { avisar } from './ui/dialogos';
+import Boton from './ui/Boton';
+import Buscador from './ui/Buscador';
+import Calendario from './ui/Calendario';
+import CampoTexto from './ui/CampoTexto';
+import Ventana, { Datos } from './ui/Ventana';
+import useAltoDisponible from './ui/useAltoDisponible';
+import '../css/Escrituras.css';
+import '../css/ConsultarRecibos.css';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:4000';
+
+const sinAcentos = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 // Helper: sacar role del JWT guardado en localStorage como "token"
 function getRoleFromToken() {
@@ -42,6 +53,13 @@ export default function ConsultarRecibos({ onOpenRecibo }) {
   const [hasta, setHasta] = useState('');
   const [error, setError] = useState(null);
 
+  // recibo abierto en el panel lateral
+  const [elegido, setElegido] = useState(null);
+  const [refTabla, altoTabla] = useAltoDisponible(16, 360);
+  const [pagina, setPagina] = useState({ page: 0, pageSize: 10 });
+  const [hayMas, setHayMas] = useState(false);
+  const peticion = useRef(0);
+
   // lista de abogados detectados para el modal de exportación
   const [abogadosSet, setAbogadosSet] = useState([]);
 
@@ -77,16 +95,18 @@ export default function ConsultarRecibos({ onOpenRecibo }) {
 }, []);
 
   const fetchData = async () => {
+    const turno = ++peticion.current; // si llega tarde una respuesta anterior, se ignora
     try {
       setLoading(true);
       setError(null);
-      const params = {};
-      if (q) params.q = q;
+      const params = { limit: 5000 };
       if (desde) params.desde = desde;
       if (hasta) params.hasta = hasta;
       params.estatus = 'Todos'; // <- mostrar Activos y Cancelados
 
       const { data } = await axios.get(`${API}/recibos`, { params });
+      if (turno !== peticion.current) return;
+      setHayMas(Number(data?.total) > (data?.items?.length ?? 0));
       const mapped = (Array.isArray(data) ? data : data?.items || []).map((r, i) => ({
         id: r._id || r.id || i,
         ...r
@@ -101,13 +121,16 @@ export default function ConsultarRecibos({ onOpenRecibo }) {
       setAbogadosSet(uniq);
     } catch (e) {
       console.error(e);
+      if (turno !== peticion.current) return;
       setError('No se pudieron cargar los recibos.');
     } finally {
-      setLoading(false);
+      if (turno === peticion.current) setLoading(false);
     }
   };
 
-  useEffect(() => { fetchData(); }, []);
+  // las fechas se aplican en cuanto se eligen; el texto se filtra al escribir
+  useEffect(() => { fetchData(); }, [desde, hasta]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setPagina((p) => ({ ...p, page: 0 })); }, [q, desde, hasta]);
 
   // Reemplaza tu onlyDate por esta:
 const onlyDate = (d) => {
@@ -144,7 +167,7 @@ const onlyDate = (d) => {
   const openCancelModal = (row) => {
     setCancelTarget({
       id: row._id || row.id,
-      numero: (row._id || row.id) ? String(row._id || row.id).slice(-4).toUpperCase() : '',
+      numero: (row._id || row.id) ? String(row._id || row.id).slice(-5).toUpperCase() : '',
       cliente: row.recibiDe || '',
       total: row.total ?? row.totalPagado ?? 0
     });
@@ -156,7 +179,7 @@ const onlyDate = (d) => {
   const submitCancel = async () => {
     if (!cancelTarget?.id) return;
     if (!cancelMotivo.trim()) {
-      alert('Por favor escribe el motivo de la cancelación.');
+      avisar('Por favor escribe el motivo de la cancelación.');
       return;
     }
     try {
@@ -168,7 +191,7 @@ const onlyDate = (d) => {
       await fetchData();
     } catch (e) {
       console.error(e);
-      alert('No se pudo cancelar el recibo.');
+      avisar('No se pudo cancelar el recibo.');
     } finally {
       setLoading(false);
     }
@@ -176,7 +199,7 @@ const onlyDate = (d) => {
 
   // abrir modal para ver motivo
   const openReasonModal = (row) => {
-    const num = (row._id || row.id) ? String(row._id || row.id).slice(-4).toUpperCase() : '';
+    const num = (row._id || row.id) ? String(row._id || row.id).slice(-5).toUpperCase() : '';
     setReasonTarget({
       numero: num,
       motivo: row?.cancelacion?.motivo || '(Sin motivo registrado)',
@@ -187,167 +210,52 @@ const onlyDate = (d) => {
   };
   const closeReasonModal = () => setOpenReason(false);
 
-  const columns = useMemo(() => ([
+  const fechaCorta = (d) => onlyDate(d).split('-').reverse().join('/');
+  const pesos = (n) => `$${Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const folio = (r) => { const id = r?._id || r?.id || ''; return id ? String(id).slice(-5).toUpperCase() : ''; };
+  const tramite = (r) => {
+    const tipo = r?.tipoTramite || 'Otro';
+    // solo Protocolito y Escritura tienen número de trámite propio
+    return (tipo === 'Protocolito' || tipo === 'Escritura') && r?.control ? `${tipo} #${r.control}` : tipo;
+  };
+
+  // texto de cada recibo para buscar: cada palabra escrita debe aparecer, sin importar acentos
+  const indice = useMemo(() => rows.map((r) => {
+    const monto = Number(r.total ?? r.totalPagado ?? 0);
+    return [r, sinAcentos([
+      String(r._id || r.id || '').slice(-5), r.recibiDe, r.concepto, r.abogado, r.estatus, tramite(r), r.control,
+      fechaCorta(r.fecha), monto, pesos(monto),
+    ].join(' '))];
+  }), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const palabras = sinAcentos(q).split(/\s+/).filter(Boolean);
+  const visibles = palabras.length ? indice.filter(([, t]) => palabras.every((p) => t.includes(p))).map(([r]) => r) : rows;
+
+  // los renglones reparten el alto libre para que la tabla no deje huecos
+  const altoRenglon = Math.max(38, Math.min(64, Math.floor(((altoTabla || 540) - 44 - 52 - 4) / pagina.pageSize)));
+
+  const columns = [
+    { field: 'numeroRecibo', headerName: 'Recibo', width: 135, valueGetter: (_v, row) => folio(row) },
+    { field: 'fecha', headerName: 'Fecha', width: 100, valueGetter: (_v, row) => onlyDate(row?.fecha), valueFormatter: (v) => String(v || '').split('-').reverse().join('/') },
+    { field: 'recibiDe', headerName: 'Cliente', flex: 1.4, minWidth: 150 },
+    { field: 'tipoTramite', headerName: 'Trámite', width: 130, valueGetter: (_v, row) => tramite(row) },
+    { field: 'concepto', headerName: 'Concepto', flex: 1.3, minWidth: 130 },
     {
-      field: 'numeroRecibo',
-      headerName: 'No. Recibo',
-      width: 110,
-      valueGetter: (_v, row) => {
-        const id = row?._id || row?.id || '';
-        return id ? String(id).slice(-5).toUpperCase() : '';
-      },
+      field: 'total', headerName: 'Total', width: 115, type: 'number',
+      valueGetter: (_v, row) => row?.total ?? row?.totalPagado ?? null,
+      valueFormatter: (v) => (v === null || v === undefined ? '' : pesos(v)),
     },
+    { field: 'abogado', headerName: 'Abogado', flex: 1, minWidth: 130, valueGetter: (_v, row) => row?.abogado || '' },
     {
-      field: 'fecha',
-      headerName: 'Fecha',
-      width: 130,
-      valueGetter: (_v, row) => onlyDate(row?.fecha),
+      field: 'estatus', headerName: 'Estatus', width: 100,
+      valueGetter: (_v, row) => row?.estatus || 'Activo',
+      renderCell: (p) => <span className={`cr-estado ${p.value === 'Cancelado' ? 'no' : ''}`}><i />{p.value}</span>,
     },
-    { field: 'recibiDe', headerName: 'Cliente', flex: 1, maxWidth: 180 },
-    {
-      field: 'tipoTramite',
-      headerName: 'Trámite',
-      width: 170,
-      valueGetter: (_v, row) => {
-        const tipo = row?.tipoTramite || 'Otro';
-        // solo Protocolito y Escritura tienen número de trámite propio
-        const conNumero = (tipo === 'Protocolito' || tipo === 'Escritura') && row?.control;
-        return conNumero ? `${tipo} #${row.control}` : tipo;
-      },
-      renderCell: (params) => {
-        const [fondo, texto] = {
-          Protocolito: ['#f3e8ff', '#7e22ce'],
-          Escritura: ['#dbeafe', '#1d4ed8'],
-          Contrato: ['#dcfce7', '#15803d'],
-        }[params.row?.tipoTramite] || ['#f3f4f6', '#4b5563'];
-        return (
-          <span style={{ padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: fondo, color: texto }}>
-            {params.value}
-          </span>
-        );
-      },
-    },
-    { field: 'concepto', headerName: 'Concepto', flex: 1.2, minWidth: 220 },
-    {
-      field: 'total',
-      headerName: 'Total',
-      width: 120,
-      valueGetter: (_v, row) =>
-        row?.total != null
-          ? `$ ${Number(row.total).toFixed(2)}`
-          : (row?.totalPagado != null ? `$ ${Number(row.totalPagado).toFixed(2)}` : ''),
-    },
-    { field: 'abogado', headerName: 'Abogado', width: 200, valueGetter: (_v, row) => row?.abogado || '' },
+  ];
 
-    // Estatus visual
-    {
-      field: 'estatus',
-      headerName: 'Estatus',
-      width: 120,
-      valueGetter: (_v, row) => row?.estatus || '',
-      renderCell: (params) => {
-        const v = (params.value || '').toString();
-        if (v === 'Cancelado') {
-          return (
-            <span style={{
-              padding: '2px 8px', borderRadius: 999, fontSize: 12, fontWeight: 700,
-              background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca'
-            }}>
-              Cancelado
-            </span>
-          );
-        }
-        return <span style={{ fontSize: 12, opacity: .8 }}>{v || 'Activo'}</span>;
-      }
-    },
-
-    {
-      field: 'acciones',
-      headerName: 'Acciones',
-      width: 240,
-      sortable: false,
-      align: 'center',
-      headerAlign: 'center',
-      renderCell: (params) => {
-        const id = params.row._id || params.row.id;
-        const estatus = (params.row?.estatus || '').toString();
-        const isAdmin = role === 'ADMIN';
-
-        const openPdf = (e) => {
-          e.stopPropagation();
-          window.open(`${API}/recibos/${id}/pdf`, '_blank');
-        };
-        const onCancel = (e) => {
-          e.stopPropagation();
-          openCancelModal(params.row);
-        };
-        const onViewReason = (e) => {
-          e.stopPropagation();
-          openReasonModal(params.row);
-        };
-
-        const btnBase = {
-          marginTop: 15,
-          color: '#fff',
-          border: 'none',
-          padding: '6px 12px',
-          borderRadius: 8,
-          fontSize: 12,
-          fontWeight: 700,
-          cursor: 'pointer',
-          boxShadow: '0 1px 2px rgba(0,0,0,.08)',
-          transition: 'transform .06s ease, filter .15s ease',
-          lineHeight: 1.2,
-        };
-
-        return (
-          <div style={{ width: '100%', display: 'flex', justifyContent: 'center', gap: 8 }}>
-            <button
-              onClick={openPdf}
-              title="Abrir PDF"
-              style={{ ...btnBase, background: '#ef4444' }}
-              onMouseEnter={(e) => (e.currentTarget.style.filter = 'brightness(0.95)')}
-              onMouseLeave={(e) => (e.currentTarget.style.filter = '')}
-              onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.98)')}
-              onMouseUp={(e) => (e.currentTarget.style.transform = '')}
-            >
-              PDF
-            </button>
-
-            {/* Si está Cancelado → botón "Ver motivo" (para todos) */}
-            {estatus === 'Cancelado' ? (
-              <button
-                onClick={onViewReason}
-                title="Ver motivo de cancelación"
-                style={{ ...btnBase, background: '#b91c1c' }}
-                onMouseEnter={(e) => (e.currentTarget.style.filter = 'brightness(0.95)')}
-                onMouseLeave={(e) => (e.currentTarget.style.filter = '')}
-                onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.98)')}
-                onMouseUp={(e) => (e.currentTarget.style.transform = '')}
-              >
-                Ver motivo
-              </button>
-            ) : (
-              // Si está Activo → botón Cancelar SOLO para ADMIN
-              isAdmin && (
-                <button
-                  onClick={onCancel}
-                  title="Cancelar recibo"
-                  style={{ ...btnBase, background: '#111827' }}
-                  onMouseEnter={(e) => (e.currentTarget.style.filter = 'brightness(0.95)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.filter = '')}
-                  onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.98)')}
-                  onMouseUp={(e) => (e.currentTarget.style.transform = '')}
-                >
-                  Cancelar
-                </button>
-              )
-            )}
-          </div>
-        );
-      },
-    }
-  ]), [role, onOpenRecibo]);
+  const actual = elegido ? visibles.find((r) => r.id === elegido) : null;
+  const cancelado = actual?.estatus === 'Cancelado';
+  const formas = (actual?.pagos || []).filter((x) => x?.forma)
+    .map((x) => `${x.forma.charAt(0)}${x.forma.slice(1).toLowerCase()}${actual.pagos.length > 1 ? ` ${pesos(x.monto)}` : ''}`).join(', ');
 
   // --- exportación ---
   const openExportModal = () => {
@@ -398,286 +306,127 @@ const onlyDate = (d) => {
       closeExportModal();
     } catch (e) {
       console.error(e);
-      alert('No se pudo exportar el Excel.');
+      avisar('No se pudo exportar el Excel.');
     }
   };
 
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
-      <h2 style={{ margin: 0 }}>Consultar Recibos</h2>
+    <div className="cr">
+      <div className="cr-barra">
+        <Buscador value={q} onChange={setQ} placeholder="Buscar cliente, folio, trámite, importe…" sx={{ flex: 1, minWidth: 280 }} />
+        <div className="cr-rango"><span>Desde</span><Calendario nombre="Desde" value={desde} onChange={setDesde} sx={{ width: 165 }} /></div>
+        <div className="cr-rango"><span>Hasta</span><Calendario nombre="Hasta" value={hasta} onChange={setHasta} sx={{ width: 165 }} /></div>
+        <Boton tipo="borde" onClick={() => { setQ(''); setDesde(''); setHasta(''); }}>Limpiar</Boton>
+        <Boton tipo="exito" onClick={openExportModal}>Exportar Excel</Boton>
+      </div>
 
-      {/* Filtros rápidos */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: '1fr repeat(2, max-content) max-content',
-        gap: 8,
-        alignItems: 'end'
-      }}>
-        <div>
-          <label style={{ fontSize: 12, display: 'block', opacity: .8 }}>Buscar</label>
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Cliente, concepto..."
-            style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #ddd' }}
+      {hayMas && <div className="cr-nota">Se muestran los 5,000 más recientes; use las fechas para ver anteriores.</div>}
+      {error && <div className="cr-error" role="alert">{error}</div>}
+
+      <div ref={refTabla} className="esc-zona" style={{ height: altoTabla }}>
+        <div className="esc-zona-tabla cr-tabla">
+          <DataGrid
+            rows={visibles}
+            columns={columns}
+            loading={loading}
+            rowHeight={altoRenglon}
+            columnHeaderHeight={44}
+            disableRowSelectionOnClick
+            pageSizeOptions={[10, 15]}
+            paginationModel={pagina}
+            onPaginationModelChange={setPagina}
+            slotProps={{ baseTooltip: { placement: 'bottom' } }}
+            onRowClick={(p) => setElegido((prev) => (prev === p.row.id ? null : p.row.id))}
+            // fila roja si está cancelado
+            getRowClassName={(params) => [params.row?.estatus === 'Cancelado' ? 'row-cancelado' : '', params.row.id === elegido ? 'row-elegida' : ''].join(' ')}
           />
         </div>
-        <div>
-          <label style={{ fontSize: 12, display: 'block', opacity: .8 }}>Desde</label>
-          <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)}
-                 style={{ padding: 8, borderRadius: 8, border: '1px solid #ddd' }}/>
-        </div>
-        <div>
-          <label style={{ fontSize: 12, display: 'block', opacity: .8 }}>Hasta</label>
-          <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)}
-                 style={{ padding: 8, borderRadius: 8, border: '1px solid #ddd' }}/>
-        </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={fetchData}
-                  style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ddd', cursor: 'pointer' }}>
-            Aplicar filtros
-          </button>
-          <button onClick={() => { setQ(''); setDesde(''); setHasta(''); fetchData(); }}
-                  style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ddd', cursor: 'pointer' }}>
-            Limpiar
-          </button>
-          <button
-            onClick={openExportModal}
-            style={{
-              padding: '8px 12px',
-              borderRadius: 8,
-              border: '1px solid #10b981',
-              background: '#10b981',
-              color: '#fff',
-              cursor: 'pointer',
-              fontWeight: 600
-            }}
-            title="Exportar a Excel"
-          >
-            Exportar Excel
-          </button>
-        </div>
+
+        {actual && (
+          <aside className="esc-panel">
+            <div className="esc-panel-cab">
+              <div>
+                <strong>Recibo #{folio(actual)}</strong>
+                <em>{tramite(actual)}</em>
+              </div>
+              <button type="button" className="esc-panel-cerrar" onClick={() => setElegido(null)} aria-label="Cerrar detalle">×</button>
+            </div>
+            <p className="esc-panel-cliente">{actual.recibiDe || '—'}</p>
+            <dl className="esc-panel-datos">
+              <div><dt>Fecha</dt><dd>{fechaCorta(actual.fecha) || '—'}</dd></div>
+              <div><dt>Estatus</dt><dd><span className={`cr-estado ${cancelado ? 'no' : ''}`}><i />{actual.estatus || 'Activo'}</span></dd></div>
+              <div className="ancho"><dt>Abogado</dt><dd>{actual.abogado || '—'}</dd></div>
+              <div className="ancho"><dt>Concepto</dt><dd>{actual.concepto || '—'}</dd></div>
+              {formas && <div className="ancho"><dt>Forma de pago</dt><dd>{formas}</dd></div>}
+            </dl>
+            <dl className="esc-panel-importes">
+              {actual.totalTramite != null && <div><dt>Total del trámite</dt><dd>{pesos(actual.totalTramite)}</dd></div>}
+              <div><dt>Este recibo</dt><dd>{pesos(actual.total ?? actual.totalPagado)}</dd></div>
+              {actual.restante != null && <div><dt>Restante</dt><dd>{pesos(actual.restante)}</dd></div>}
+            </dl>
+            <h4>Acciones</h4>
+            <div className="cr-acciones">
+              <Boton tipo="suave" fullWidth onClick={() => window.open(`${API}/recibos/${actual._id || actual.id}/pdf`, '_blank')}>Abrir PDF</Boton>
+              {cancelado
+                ? <Boton tipo="borde" fullWidth onClick={() => openReasonModal(actual)}>Ver motivo</Boton>
+                : role === 'ADMIN' && <Boton tipo="peligro" fullWidth onClick={() => openCancelModal(actual)}>Cancelar recibo</Boton>}
+            </div>
+          </aside>
+        )}
       </div>
 
-      {error && <div style={{ color: '#b00020' }}>{error}</div>}
-
-      {/* Tabla */}
-      <div style={{ height: '100vh', background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb' }}>
-        <DataGrid
-          rows={rows}
-          columns={columns}
-          loading={loading}
-          disableRowSelectionOnClick
-          pageSizeOptions={[10, 25, 50]}
-          initialState={{ pagination: { paginationModel: { pageSize: 50 } } }}
-          // fila roja si está cancelado
-          getRowClassName={(params) => (params.row?.estatus === 'Cancelado' ? 'row-cancelado' : '')}
-        />
-      </div>
-
-      {/* --- Modal Exportación --- */}
-      {openExport && (
-        <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', display: 'grid', placeItems: 'center', zIndex: 9999 }}
-          onClick={() => setOpenExport(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: 'min(720px, 92vw)',
-              maxHeight: '85vh',
-              overflow: 'auto',
-              background: '#fff',
-              borderRadius: 14,
-              boxShadow: '0 10px 30px rgba(0,0,0,.25)',
-              padding: 18,
-            }}
-          >
-            <h3 style={{ marginTop: 4, marginBottom: 12 }}>Exportar a Excel</h3>
-
-            <div style={{ display: 'grid', gap: 12 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div>
-                  <label style={{ fontSize: 12, opacity: .75 }}>Desde</label>
-                  <input type="date" value={exDesde} onChange={(e) => setExDesde(e.target.value)}
-                         style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #ddd' }}/>
-                </div>
-                <div>
-                  <label style={{ fontSize: 12, opacity: .75 }}>Hasta</label>
-                  <input type="date" value={exHasta} onChange={(e) => setExHasta(e.target.value)}
-                         style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #ddd' }}/>
-                </div>
-              </div>
-
-              <div>
-                <label style={{ fontSize: 12, opacity: .75 }}>Buscar abogado (texto)</label>
-                <input
-                  value={exAbogadoQ}
-                  onChange={(e) => setExAbogadoQ(e.target.value)}
-                  placeholder="Escribe parte del nombre del abogado…"
-                  style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #ddd' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: 12, opacity: .75, display: 'block', marginBottom: 6 }}>
-                  Seleccionar abogados (opcional)
-                </label>
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(220px,1fr))',
-                  gap: 6,
-                  border: '1px solid #eee',
-                  borderRadius: 10,
-                  padding: 8,
-                  maxHeight: 240,
-                  overflow: 'auto'
-                }}>
-                  {abogadosSet.length === 0 && (
-                    <div style={{ opacity: .6, fontSize: 13 }}>No hay abogados detectados en los resultados actuales.</div>
-                  )}
-                  {abogadosSet.map(name => (
-                    <label key={name} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 6px' }}>
-                      <input
-                        type="checkbox"
-                        checked={exAbogadosSel.includes(name)}
-                        onChange={() => toggleExAbogado(name)}
-                      />
-                      <span>{name}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 6 }}>
-                <button onClick={() => setOpenExport(false)}
-                        style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ddd', background: '#fff', cursor: 'pointer' }}>
-                  Cancelar
-                </button>
-                <button onClick={exportarExcel}
-                        style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #10b981', background: '#10b981', color: '#fff', cursor: 'pointer', fontWeight: 600 }}>
-                  Exportar
-                </button>
-              </div>
-            </div>
-          </div>
+      <Ventana
+        abierta={openExport} onCerrar={closeExportModal} titulo="Exportar a Excel"
+        acciones={<Boton tipo="exito" onClick={exportarExcel}>Exportar</Boton>}
+      >
+        {q.trim() && <p className="cr-nota">El Excel busca «{q.trim()}» tal como está escrito, solo en cliente, concepto, abogado, tipo y número de trámite.</p>}
+        <div className="cr-dos">
+          <Calendario nombre="Desde" label="Desde" value={exDesde} onChange={setExDesde} sx={{ width: '100%' }} />
+          <Calendario nombre="Hasta" label="Hasta" value={exHasta} onChange={setExHasta} sx={{ width: '100%' }} />
         </div>
-      )}
-
-      {/* --- Modal Cancelación --- */}
-      {openCancel && (
-        <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', display: 'grid', placeItems: 'center', zIndex: 10000 }}
-          onClick={closeCancelModal}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: 'min(600px, 92vw)',
-              background: '#fff',
-              borderRadius: 14,
-              boxShadow: '0 10px 30px rgba(0,0,0,.25)',
-              padding: 18,
-            }}
-          >
-            <h3 style={{ marginTop: 4, marginBottom: 12 }}>Cancelar recibo</h3>
-
-            <div style={{ fontSize: 14, marginBottom: 10, opacity: .9 }}>
-              {cancelTarget && (
-                <>
-                  <div><b>Recibo:</b> #{cancelTarget.numero}</div>
-                  <div><b>Cliente:</b> {cancelTarget.cliente}</div>
-                  <div><b>Total:</b> ${Number(cancelTarget.total || 0).toFixed(2)}</div>
-                </>
-              )}
-            </div>
-
-            <label style={{ fontSize: 12, opacity: .8, display: 'block', marginBottom: 6 }}>
-              Motivo de cancelación
+        <CampoTexto label="Buscar abogado (texto)" value={exAbogadoQ} onChange={setExAbogadoQ} placeholder="Escribe parte del nombre del abogado…" />
+        <p className="cr-rotulo">Seleccionar abogados (opcional)</p>
+        <div className="cr-abogados">
+          {abogadosSet.length === 0 && <span>No hay abogados detectados en los resultados actuales.</span>}
+          {abogadosSet.map((name) => (
+            <label key={name}>
+              <input type="checkbox" checked={exAbogadosSel.includes(name)} onChange={() => toggleExAbogado(name)} />
+              <span>{name}</span>
             </label>
-            <textarea
-              value={cancelMotivo}
-              onChange={(e) => setCancelMotivo(e.target.value)}
-              placeholder="Escribe el motivo…"
-              rows={5}
-              style={{
-                width: '100%',
-                padding: 10,
-                borderRadius: 10,
-                border: '1px solid #ddd',
-                resize: 'vertical'
-              }}
-            />
-
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
-              <button
-                onClick={closeCancelModal}
-                style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ddd', background: '#fff', cursor: 'pointer' }}
-              >
-                Cerrar
-              </button>
-              <button
-                onClick={submitCancel}
-                style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #111827', background: '#111827', color: '#fff', cursor: 'pointer', fontWeight: 600 }}
-              >
-                Confirmar cancelación
-              </button>
-            </div>
-          </div>
+          ))}
         </div>
-      )}
+      </Ventana>
 
-      {/* --- Modal Ver Motivo --- */}
-      {openReason && (
-        <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', display: 'grid', placeItems: 'center', zIndex: 10000 }}
-          onClick={closeReasonModal}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: 'min(520px, 92vw)',
-              background: '#fff',
-              borderRadius: 14,
-              boxShadow: '0 10px 30px rgba(0,0,0,.25)',
-              padding: 18,
-            }}
-          >
-            <h3 style={{ marginTop: 4, marginBottom: 12 }}>Motivo de cancelación</h3>
-            {reasonTarget && (
-              <div style={{ display: 'grid', gap: 8, fontSize: 14 }}>
-                <div><b>Recibo:</b> #{reasonTarget.numero}</div>
-                {reasonTarget.usuarioNombre && <div><b>Cancelado por:</b> {reasonTarget.usuarioNombre}</div>}
-                {reasonTarget.fecha && (
-                  <div><b>Fecha:</b> {reasonTarget.fecha.toLocaleString('es-MX', {
-                    year: 'numeric', month: '2-digit', day: '2-digit',
-                    hour: '2-digit', minute: '2-digit'
-                  })}</div>
-                )}
-                <div>
-                  <b>Motivo:</b>
-                  <div style={{
-                    marginTop: 6,
-                    whiteSpace: 'pre-wrap',
-                    border: '1px solid #eee',
-                    borderRadius: 8,
-                    padding: 10,
-                    background: '#fafafa'
-                  }}>
-                    {reasonTarget.motivo}
-                  </div>
-                </div>
-              </div>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-              <button onClick={closeReasonModal}
-                      style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ddd', background: '#fff', cursor: 'pointer' }}>
-                Cerrar
-              </button>
+      <Ventana
+        abierta={openCancel} onCerrar={closeCancelModal} titulo="Cancelar recibo" tono="rojo"
+        acciones={<Boton tipo="peligro" onClick={submitCancel}>Confirmar cancelación</Boton>}
+      >
+        {cancelTarget && (
+          <div className="cr-resumen">
+            <div>
+              <strong>{cancelTarget.cliente || '—'}</strong>
+              <span>Recibo #{cancelTarget.numero}</span>
             </div>
+            <b>{pesos(cancelTarget.total)}</b>
           </div>
-        </div>
-      )}
+        )}
+        <p className="cr-aviso">El recibo quedará marcado como <b>Cancelado</b>.</p>
+        <CampoTexto label="Motivo de cancelación *" value={cancelMotivo} onChange={setCancelMotivo} renglones={3} placeholder="Ej. se capturó mal el importe" />
+      </Ventana>
+
+      <Ventana abierta={openReason} onCerrar={closeReasonModal} titulo="Motivo de cancelación">
+        {reasonTarget && (
+          <>
+            <Datos filas={[
+              ['Recibo', `#${reasonTarget.numero}`],
+              ['Cancelado por', reasonTarget.usuarioNombre],
+              ['Fecha', reasonTarget.fecha?.toLocaleString('es-MX', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })],
+            ]} />
+            <p className="cr-rotulo">Motivo</p>
+            <p className="cr-motivo">{reasonTarget.motivo}</p>
+          </>
+        )}
+      </Ventana>
     </div>
   );
 }

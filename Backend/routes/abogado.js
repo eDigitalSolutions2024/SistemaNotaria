@@ -3,6 +3,7 @@ const router = express.Router();
 const Abogado = require('../models/Abogado');
 const Cliente = require('../models/Cliente');
 const Sala = require('../models/Sala');
+const { salaParaAbogado, terminarCita, recibirCita } = require('../utils/reservasSalas');
 const auth = require('../middleware/auth');
 const { registrar } = require('../utils/bitacora');
 
@@ -132,6 +133,7 @@ router.put('/liberar/:clienteId', auth, async (req, res) => {
     cliente.motivo = motivo;
     cliente.accion = accion;
     await cliente.save();
+    await terminarCita(cliente.citaEventoId);
     await registrar(req, {
       accion: 'FINALIZAR_ATENCION', entidad: 'Cliente', entidadId: cliente._id,
       detalle: `Atención finalizada del cliente "${cliente.nombre}"`,
@@ -191,14 +193,17 @@ router.put('/liberar/:clienteId', auth, async (req, res) => {
       await abogado.save();
 
       // Asignar sala al abogado
-      const nuevaSala = await Sala.findOne({ disponible: true });
+      // primero la sala que pidió (o la apartada para su cita); si no se puede, una libre sin apartados
+      const pedida = await recibirCita({ abogado, eventoId: siguienteCliente.citaEventoId, salaId: siguienteCliente.salaElegida })
+        .catch(() => ({}));
+      const nuevaSala = pedida.sala ? null : await salaParaAbogado(abogado._id);
 
       if (nuevaSala) {
         nuevaSala.disponible = false;
         nuevaSala.abogado_asignado = abogado._id;
         await nuevaSala.save();
         abogado.ubicacion = nuevaSala.nombre;
-      } else {
+      } else if (!pedida.sala) {
         abogado.ubicacion = 'Sin sala';
       }
     }

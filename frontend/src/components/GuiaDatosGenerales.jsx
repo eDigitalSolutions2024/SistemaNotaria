@@ -12,7 +12,8 @@ import "../css/GuiaDatosGenerales.css";
 const AYUDA = {
   "Cliente": "Busque su nombre en la lista. Puede escribir las primeras letras. Si no aparece, pida ayuda en recepción.",
   "Tipo de acto u operación": "Es el trámite que viene a hacer, por ejemplo compraventa, testamento o poder. Si no lo sabe, pregunte a su abogado.",
-  "Tipo de persona": "Si el trámite es a su nombre, deje «Persona física». «Persona moral» es para empresas o asociaciones.",
+  "Tipo de persona": "Si el trámite es a su nombre, deje «Persona física». «Persona moral» es para empresas o asociaciones. «Fideicomiso» solo si el trámite es a nombre de un fideicomiso.",
+  "Condición de estancia en México": "Si es extranjero: «Residente» si tiene residencia temporal o permanente; «Visitante» si está de paso, como turista o con otro permiso.",
   "Rol en el trámite": "Marque cuál es su papel en el trámite. En un poder: el Poderdante es quien otorga el poder, es decir, quien da a otra persona la autorización para actuar en su nombre. El Apoderado es quien recibe ese poder y actúa en nombre del poderdante. Si no está seguro, pregunte a su abogado.",
   "Nombre(s)": "Escriba solo su nombre o nombres, sin apellidos, como aparecen en su identificación. Ejemplo: María Guadalupe.",
   "Primer apellido": "Su apellido paterno. Ejemplo: Hernández.",
@@ -179,7 +180,7 @@ export default function GuiaDatosGenerales({ formRef }) {
     form.classList.add("guia-en-curso");
     const tecla = (e) => {
       if (e.key !== "Enter" || e.target.tagName === "BUTTON") return;
-      if (e.target.closest(".geo__control, .react-select__control")) return; // Enter elige de la lista
+      if (e.target.closest(".ui-lista, .react-select__control")) return; // Enter elige de la lista
       e.preventDefault();
       siguienteRef.current();
     };

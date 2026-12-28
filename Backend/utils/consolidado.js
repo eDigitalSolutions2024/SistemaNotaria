@@ -130,7 +130,8 @@ function construirPersonas({ clientes = [], generales = [], escrituras = [], pro
 
   for (const e of escrituras) {
     const aviso = avisoDe.get(String(e._id));
-    const monto = [aviso?.monto, aviso?.montoPrellenado, e.valorAvaluo].find((m) => m > 0) ?? null;
+    // art. 17 fr. XII: cuenta el valor más alto que se haya capturado
+    const monto = Math.max(0, ...[aviso?.monto, aviso?.montoPrellenado, e.valorAvaluo, e.pagoOperacion?.valor].map(Number).filter((m) => m > 0)) || null;
     agregar({
       key: `E:${e.numeroControl}`, tipo: 'Escritura', control: e.numeroControl, tramite: e.tipoTramite,
       fecha: e.fecha, abogado: e.abogado || '', clienteId: e.clienteId ?? null, monto,
@@ -180,6 +181,64 @@ function acumulaciones(persona, hoy = new Date()) {
     if (ventana && ventana.hasta > hoy) abiertas.push(ventana);
   }
   return { alcanzadas, abiertas };
+}
+
+// Parámetros del perfil por historial (propuesta que la notaría debe aprobar).
+const VECES_PROMEDIO = 2; // monto inusual: más de 2 veces su promedio
+const MIN_ACTOS_PREVIOS = 2; // con menos actos anteriores no hay costumbre que comparar
+const EN_EFECTIVO = ['EFECTIVO', 'METALES'];
+const formasDe = (a) => [...new Set([...(a.formas || []), ...((a.pago?.pagos || []).map((x) => x.forma))].filter(Boolean))];
+const claseDe = (a) => a.inciso || norm(a.tramite);
+const enOrden = (actos) => actos.filter((a) => !a.cancelado).sort((x, y) => new Date(x.fecha) - new Date(y.fecha) || Number(x.control) - Number(y.control));
+const promedio = (actos) => (actos.length ? actos.reduce((s, a) => s + a.monto, 0) / actos.length : null);
+
+// Actos que se apartan de lo que la persona había hecho antes (art. 23 Ter 2).
+function inusuales(persona) {
+  const actos = enOrden(persona.actos);
+  const salida = [];
+  actos.forEach((a, i) => {
+    const previos = actos.slice(0, i);
+    if (previos.length < MIN_ACTOS_PREVIOS || new Date(a.fecha) < PERFIL_DESDE) return;
+    const nombre = `${a.tipo} ${a.control} (${a.tramite || a.actividad})`;
+    const conMonto = previos.filter((x) => x.monto);
+    const media = promedio(conMonto);
+    if (conMonto.length >= MIN_ACTOS_PREVIOS && a.monto > VECES_PROMEDIO * media) {
+      salida.push({ tipo: 'MONTO_INUSUAL', acto: a, monto: a.monto, umbral: Math.round(media * 100) / 100,
+        mensaje: `${nombre}: ${pesos(a.monto)} es más de ${VECES_PROMEDIO} veces su promedio anterior (${pesos(media)}).` });
+    }
+    if (claseDe(a) && !previos.some((x) => claseDe(x) === claseDe(a))) {
+      salida.push({ tipo: 'ACTO_INUSUAL', acto: a, monto: a.monto, umbral: null,
+        mensaje: `${nombre}: es un tipo de acto que no había realizado en sus ${previos.length} actos anteriores.` });
+    }
+    if (formasDe(a).some((f) => EN_EFECTIVO.includes(f)) && !previos.some((x) => formasDe(x).some((f) => EN_EFECTIVO.includes(f)))) {
+      salida.push({ tipo: 'EFECTIVO_INUSUAL', acto: a, monto: a.monto, umbral: null,
+        mensaje: `${nombre}: primera vez que paga en efectivo o metales preciosos.` });
+    }
+  });
+  return salida;
+}
+
+// Lo que realmente ha hecho en 12 meses, para compararlo con lo declarado.
+function perfilReal(persona, hoy = new Date()) {
+  const desde = sumarMeses(hoy, -12);
+  const actos = enOrden(persona.actos).filter((a) => new Date(a.fecha) >= desde);
+  const conMonto = actos.filter((a) => a.monto);
+  const porMes = new Map();
+  for (const a of actos) {
+    const mes = new Date(a.fecha).toISOString().slice(0, 7);
+    const m = porMes.get(mes) || { n: 0, monto: 0 };
+    porMes.set(mes, { n: m.n + 1, monto: m.monto + (a.monto || 0) });
+  }
+  const meses = [...porMes.values()];
+  return {
+    actos: actos.length,
+    total: conMonto.reduce((s, a) => s + a.monto, 0),
+    promedio: promedio(conMonto),
+    maximoMes: meses.length ? Math.max(...meses.map((m) => m.monto)) : null,
+    actosMes: meses.length ? Math.max(...meses.map((m) => m.n)) : null,
+    tipos: [...new Set(actos.map((a) => a.actividad || a.tramite).filter(Boolean))],
+    formas: [...new Set(actos.flatMap(formasDe))],
+  };
 }
 
 // Función pura: alertas que corresponden hoy a una persona.
@@ -243,6 +302,10 @@ function alertasDe(persona, hoy = new Date(), ultimaEvaluacion = null) {
     }
   }
 
+  for (const x of inusuales(persona)) {
+    salida.push({ ...base, tipo: x.tipo, llave: `${x.tipo}|${persona.clave}|${x.acto.key}`, monto: x.monto, umbral: x.umbral, actos: [x.acto.key], mensaje: x.mensaje });
+  }
+
   const faltan = CAMPOS_PERFIL.filter(([, destino]) => !persona[destino]).map(([, , texto]) => texto);
   const nuevos = vigentes.filter((a) => new Date(a.fecha) >= PERFIL_DESDE);
   if (faltan.length && nuevos.length) {
@@ -295,7 +358,7 @@ const mismos = (a = [], b = []) => a.length === b.length && [...a].sort().join()
 async function sincronizar(hoy) {
   const datos = await cargarPersonas();
   // se carga aquí para no crear una dependencia circular con la metodología
-  const { evaluarClientes, alertaReevaluacion } = require('./evaluacionClientes');
+  const { evaluarClientes, alertaReevaluacion, alertaPep, alertasSeguimiento } = require('./evaluacionClientes');
   datos.evaluaciones = await evaluarClientes(datos.personas, hoy);
   const deListas = await require('./alertasListas').prepararCoincidencias();
   const { alertasEfectivo } = require('./efectivo');
@@ -312,8 +375,10 @@ async function sincronizar(hoy) {
 
   const vigentes = new Set();
   for (const persona of datos.personas) {
-    const reevaluar = alertaReevaluacion(persona, datos.evaluaciones.get(persona.clave), hoy);
-    for (const n of [...alertasDe(persona, hoy, evaluadas.get(persona.clave)), ...(reevaluar ? [reevaluar] : []), ...deListas(persona), ...alertasEfectivo(persona, escriturasVistas)]) {
+    const evaluacion = datos.evaluaciones.get(persona.clave);
+    const reevaluar = alertaReevaluacion(persona, evaluacion, hoy);
+    const porPep = alertaPep(persona, evaluacion);
+    for (const n of [...alertasDe(persona, hoy, evaluadas.get(persona.clave)), ...(reevaluar ? [reevaluar] : []), ...(porPep ? [porPep] : []), ...alertasSeguimiento(persona, evaluacion, PERFIL_DESDE), ...deListas(persona), ...alertasEfectivo(persona, escriturasVistas)]) {
       vigentes.add(n.llave);
       const previa = porLlave.get(n.llave);
       if (!previa) {
@@ -364,4 +429,5 @@ function programarRevisionDiaria() {
   setInterval(revisar, 24 * 60 * 60 * 1000).unref();
 }
 
-module.exports = { norm, construirPersonas, acumulaciones, alertasDe, cargarPersonas, sincronizarAlertas, programarRevisionDiaria };
+module.exports = {
+  inusuales, perfilReal, formasDe, norm, construirPersonas, acumulaciones, alertasDe, cargarPersonas, sincronizarAlertas, programarRevisionDiaria };

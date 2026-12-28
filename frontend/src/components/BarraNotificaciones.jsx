@@ -1,13 +1,23 @@
-// Barra fija bajo el título: coincidencias en listas y avisos recientes.
+// Campana de la barra superior: coincidencias en listas y avisos recientes.
 import React, { useEffect, useState } from 'react';
+import CampaignIcon from '@mui/icons-material/Campaign';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import axios from 'axios';
+import PersonIcon from '@mui/icons-material/Person';
+import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import Boton from './ui/Boton';
+import Pastilla from './ui/Pastilla';
+import Ventana from './ui/Ventana';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
+const describir = (c) => (c.relacion ? `${c.relacion} «${c.sujeto}» del cliente «${c.cliente}»` : `«${c.sujeto}»`);
+
 const fecha = (v) => new Date(v).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 
 export default function BarraNotificaciones({ onVerAlertas }) {
   const [datos, setDatos] = useState({ coincidencias: [], avisos: [] });
-  const [abierta, setAbierta] = useState(false);
+  const [aviso, setAviso] = useState(null); // aviso abierto en ventana
 
   useEffect(() => {
     let vivo = true;
@@ -26,49 +36,95 @@ export default function BarraNotificaciones({ onVerAlertas }) {
   const porRevisar = coincidencias.filter((c) => !c.confirmada).length;
   const confirmadas = coincidencias.length - porRevisar;
   const resumen = [
-    porRevisar && `${porRevisar} coincidencia(s) en listas POR REVISAR`,
-    confirmadas && `${confirmadas} coincidencia(s) CONFIRMADA(S)`,
-    avisos.length && `${avisos.length} aviso(s)`,
+    porRevisar && `${porRevisar} por revisar en listas`,
+    confirmadas && `${confirmadas} confirmada(s) en listas`,
   ].filter(Boolean).join(' · ');
 
-  return (
-    <div style={{
-      background: hayListas ? '#c62828' : total ? '#fff4e5' : '#f5f5f5',
-      color: hayListas ? '#fff' : total ? '#663c00' : '#777',
-      borderBottom: '1px solid rgba(0,0,0,0.1)', fontSize: 14,
-    }}
-    >
-      <button
-        type="button" onClick={() => setAbierta((v) => !v)} disabled={!total} aria-expanded={abierta}
-        style={{ all: 'unset', boxSizing: 'border-box', width: '100%', display: 'flex', gap: 10, padding: '8px 16px', cursor: total ? 'pointer' : 'default', fontWeight: total ? 700 : 400 }}
-      >
-        <span aria-hidden="true">{hayListas ? '⚠️' : '🔔'}</span>
-        <span style={{ flex: 1 }}>{total ? resumen : 'Sin notificaciones pendientes'}</span>
-        {total > 0 && <span>{abierta ? 'Ocultar ▲' : 'Ver ▼'}</span>}
-      </button>
+  // con coincidencias sin revisar el aviso es amplio y dice de quién son
+  const pendientes = coincidencias.filter((c) => !c.confirmada);
+  // lleva a la tarjeta de esa alerta, donde se confirma o se descarta
+  const revisar = (c) => onVerAlertas({ id: c.id, cliente: c.cliente, abierta: !c.confirmada });
+  // todas las de una persona, o las de todos si no se indica
+  const revisarCliente = (cliente = '') => onVerAlertas({ cliente, abierta: porRevisar > 0 });
+  const porCliente = [...coincidencias.reduce((m, c) => m.set(c.cliente, [...(m.get(c.cliente) || []), c]), new Map())];
+  const nombres = [...new Set(pendientes.map((c) => c.sujeto))];
+  const quienes = (
+    <>
+      {nombres.slice(0, 2).map((n) => <span key={n} className="ui-nombre"><PersonIcon sx={{ fontSize: 14 }} />{n}</span>)}
+      {nombres.length > 2 && <span className="ui-nombre">+{nombres.length - 2}</span>}
+    </>
+  );
+  const amplio = porRevisar > 0 && {
+    titulo: porRevisar === 1 ? '1 coincidencia en listas sin revisar' : `${porRevisar} coincidencias en listas sin revisar`,
+    detalle: <>{quienes} {onVerAlertas ? 'Confirme o descarte antes de continuar con sus trámites.' : 'Avise al abogado responsable.'}</>,
+    resumen: nombres.join(', '),
+    accion: onVerAlertas ? 'Revisar' : 'Ver detalle',
+    // si todas son de la misma persona, llega ya filtrado por ella
+    onAccion: onVerAlertas && (() => revisarCliente(new Set(pendientes.map((c) => c.cliente)).size === 1 ? pendientes[0].cliente : '')),
+  };
 
-      {abierta && total > 0 && (
-        <div style={{ background: '#fff', color: '#222', maxHeight: '40vh', overflowY: 'auto', padding: '4px 16px 10px' }}>
-          {coincidencias.map((c) => (
-            <div key={c.id} style={{ padding: '8px 0', borderBottom: '1px solid #eee' }}>
-              <b style={{ color: '#c62828' }}>{c.confirmada ? 'Coincidencia confirmada' : 'Posible coincidencia por revisar'}:</b>{' '}
-              {c.relacion ? `${c.relacion} «${c.sujeto}» del cliente «${c.cliente}»` : `«${c.sujeto}»`} en la lista {c.lista}
-              <span style={{ color: '#777', fontSize: 12 }}> · {fecha(c.fecha)}</span>
+  return (
+    <>
+    <Pastilla
+      amplio={amplio}
+      tono={hayListas ? 'rojo' : 'gris'} Icono={hayListas ? WarningAmberIcon : NotificationsNoneIcon}
+      texto={resumen} conteo={total} titulo="Notificaciones"
+    >
+      {(cerrar) => (
+        <>
+          {!total && <span className="ui-conteo">Sin notificaciones pendientes.</span>}
+          {porCliente.map(([cliente, suyas]) => (
+            <div key={cliente} className="ui-panel-grupo">
+              <header>
+                <span className="ui-panel-persona"><PersonIcon sx={{ fontSize: 18 }} /></span>
+                <span className="ui-may">{cliente}</span>
+                {onVerAlertas && (
+                  <Boton tipo="peligro" onClick={() => { cerrar(); revisarCliente(cliente); }}>
+                    {suyas.length === 1 ? 'Revisar' : `Revisar las ${suyas.length}`}
+                  </Boton>
+                )}
+              </header>
+              {suyas.map((c) => (
+                <button
+                  type="button" key={c.id} className="ui-panel-item rojo clic" disabled={!onVerAlertas}
+                  onClick={() => { cerrar(); revisar(c); }}
+                >
+                  <span style={{ flex: 1 }}>
+                    <b style={{ color: '#b91c1c' }}>{c.confirmada ? 'Confirmada' : 'Por revisar'}:</b>{' '}
+                    {describir(c)} en la lista {c.lista}
+                    {c.detalle && <small>{c.detalle}</small>}
+                    <small>{fecha(c.fecha)}</small>
+                  </span>
+                  {onVerAlertas && <ChevronRightIcon sx={{ color: '#94a3b8' }} />}
+                </button>
+              ))}
             </div>
           ))}
           {avisos.map((a) => (
-            <div key={a.id} style={{ padding: '8px 0', borderBottom: '1px solid #eee' }}>
-              <b>{a.urgente ? 'URGENTE — ' : ''}{a.titulo}:</b> {a.mensaje}
-              <span style={{ color: '#777', fontSize: 12 }}> · {fecha(a.fecha)}</span>
-            </div>
+            <button
+              type="button" key={a.id} className={`ui-panel-item clic${a.urgente ? ' rojo' : ''}`}
+              onClick={() => { cerrar(); setAviso(a); }}
+            >
+              <span style={{ flex: 1 }}>
+                <b>{a.urgente ? 'URGENTE — ' : ''}{a.titulo}</b>
+                <span className="ui-panel-resumen">{a.mensaje}</span>
+                <small>{fecha(a.fecha)}</small>
+              </span>
+              <ChevronRightIcon sx={{ color: '#94a3b8' }} />
+            </button>
           ))}
           {hayListas && onVerAlertas && (
-            <button type="button" onClick={onVerAlertas} style={{ marginTop: 8, padding: '8px 14px', borderRadius: 8, border: 0, background: '#c62828', color: '#fff', fontWeight: 700, cursor: 'pointer', width: 'auto' }}>
-              Ir a revisar alertas
-            </button>
+            <Boton tipo="peligro" grande fullWidth onClick={() => { cerrar(); revisarCliente(); }}>Revisar todas las personas</Boton>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </Pastilla>
+    <Ventana
+      abierta={!!aviso} onCerrar={() => setAviso(null)} titulo={aviso?.titulo || ''} subtitulo={aviso ? fecha(aviso.fecha) : ''}
+      Icono={CampaignIcon} tono={aviso?.urgente ? 'rojo' : 'azul'}
+    >
+      <p className="ui-texto">{aviso?.mensaje}</p>
+    </Ventana>
+    </>
   );
 }

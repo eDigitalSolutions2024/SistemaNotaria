@@ -6,11 +6,13 @@
 // escritura (y viceversa).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { Button, TextField, MenuItem, Chip, IconButton, LinearProgress, Tabs, Tab, Badge } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
+import { LinearProgress } from '@mui/material';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import HistoryIcon from '@mui/icons-material/History';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import FolderSharedIcon from '@mui/icons-material/FolderShared';
 
 import { useAuth } from '../auth/AuthContext';
 import { HistorialExpediente } from './HistorialExpediente';
@@ -18,32 +20,37 @@ import ResumenExpediente, { datosPendientes } from './ResumenExpediente';
 import ComplementoAbogado from './ComplementoAbogado';
 import MovimientosExpediente from './MovimientosExpediente';
 import AvisoRiesgoCliente from './AvisoRiesgoCliente';
+import AvisosExpediente from './AvisosExpediente';
+import Documentos from './expedientes/Documentos';
+import QueFalta from './expedientes/QueFalta';
+import Boton from './ui/Boton';
+import Buscador from './ui/Buscador';
+import CampoTexto from './ui/CampoTexto';
+import Encabezado from './ui/Encabezado';
+import LimpiarFiltros from './ui/LimpiarFiltros';
+import Nota from './ui/Nota';
+import Segmentos from './ui/Segmentos';
+import Selector from './ui/Selector';
+import useAltoDisponible from './ui/useAltoDisponible';
 import '../css/Expedientes.css';
+import { pedirTexto } from './ui/dialogos';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
 const BASE = `${API}/expediente-digital`;
 const MAX_MB = 30;
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff,application/pdf,image/*';
 
-// Documentos que normalmente integran el expediente (el resto de categorías es opcional).
-const BASICAS = ['Identificación', 'CURP', 'Acta de nacimiento', 'Const. Sit. Fiscal', 'Predial'];
 
-const fmtSize = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-const fmtDT = (v) => {
-  if (!v) return '—';
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
-};
-const keyTramite = (t) => `${t.tipo}:${t.control}`;
-const card = { padding: 12, border: '1px solid #eee', borderRadius: 10, background: '#fff' };
-
-export default function ExpedientesClientes({ clienteInicial = null, personaInicial = null }) {
-  const { esAdminReal } = useAuth();
+export default function ExpedientesClientes({ clienteInicial = null, personaInicial = null, onRegistrarGenerales, onVerAlertas }) {
+  const [refPantalla, alto] = useAltoDisponible(18, 620);
+  const [masFiltros, setMasFiltros] = useState(false);
+  const { esAdminReal, user } = useAuth();
   // Anular solo lo puede el admin real y no mientras mira "como" otro usuario.
   const [verComo, setVerComo] = useState(''); // '' = yo; id = ver como ese usuario (solo ADMIN)
   const [usuarios, setUsuarios] = useState([]);
   const vc = useMemo(() => (verComo ? { verComo } : {}), [verComo]);
   const esAdmin = !!esAdminReal && !verComo;
+  const veAvisos = esAdmin || (!verComo && String(user?.role || user?.rol || '').toUpperCase() === 'ABOGADO');
 
   useEffect(() => {
     if (!esAdminReal) return;
@@ -52,6 +59,10 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
 
   /* ── buscador ── */
   const [q, setQ] = useState('');
+  const [porActo, setPorActo] = useState({ acto: '', montoDesde: '', montoHasta: '' });
+  const [tiposActo, setTiposActo] = useState([]);
+  useEffect(() => { axios.get(`${BASE}/tipos-acto`).then(({ data }) => setTiposActo(data.tipos || [])).catch(() => {}); }, []);
+  const filtrando = Object.values(porActo).some(Boolean);
   const [clientes, setClientes] = useState([]);
   const [buscando, setBuscando] = useState(false);
   const [errLista, setErrLista] = useState('');
@@ -69,7 +80,7 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
       if (!silencioso) setBuscando(true);
       setErrLista('');
       try {
-        const { data } = await axios.get(`${BASE}/clientes`, { params: { q, ...vc } });
+        const { data } = await axios.get(`${BASE}/clientes`, { params: { q, ...porActo, ...vc } });
         if (vivo) setClientes(data.clientes || []);
         primeraCarga.current = false;
       } catch (e) {
@@ -79,7 +90,7 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
       }
     }, silencioso ? 0 : 300);
     return () => { vivo = false; clearTimeout(t); };
-  }, [q, vc, tickLista]);
+  }, [q, porActo, vc, tickLista]);
 
   /* ── expediente del cliente ── */
   const inputRef = useRef(null);
@@ -131,7 +142,9 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
     const nuevos = [];
     for (const f of Array.from(fileList || [])) {
       if (f.size > MAX_MB * 1048576) { setError(`"${f.name}" excede ${MAX_MB} MB`); continue; }
-      nuevos.push({ file: f, categoria: 'Otros', tramite: '', persona: '' });
+      // si no hay a quién más asignarlo, la persona ya va elegida
+      const unica = exp?.personas?.length === 1 && !exp.personas[0].beneficiarios?.length && !exp.beneficiarios?.length && !exp.solicitante?.id;
+      nuevos.push({ file: f, categoria: 'Otros', tramite: '', persona: unica ? exp.personas[0].id : '' });
     }
     if (nuevos.length) setError('');
     setCola((p) => [...p, ...nuevos].slice(0, 20));
@@ -179,7 +192,7 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
   };
 
   const anular = async (doc) => {
-    const motivo = window.prompt(`Motivo para anular "${doc.nombre}":`);
+    const motivo = await pedirTexto(`Motivo para anular "${doc.nombre}":`);
     if (!motivo || !motivo.trim()) return;
     try {
       await axios.post(`${BASE}/cliente/${sel}/archivo/${doc.id}/anular`, { motivo }, { params: vc });
@@ -189,13 +202,6 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
     }
   };
 
-  // Lotes filtrados por trámite (un lote puede mezclar destinos; se filtran sus documentos).
-  const lotes = useMemo(() => {
-    if (!exp) return [];
-    const ok = (d) => (filtro === 'TODOS' ? true : filtro === 'GENERAL' ? d.general : !d.general && `${d.tramiteTipo}:${d.control}` === filtro);
-    return exp.lotes.map((l) => ({ ...l, documentos: l.documentos.filter(ok) })).filter((l) => l.documentos.length);
-  }, [exp, filtro]);
-
   const subiendo = progreso !== null;
   const etiquetaTramite = (t) => `${t.tipo === 'Escritura' ? 'Escritura' : 'Protocolito'} #${t.control} · ${t.tramite || '—'}`;
   const elegirArchivos = () => inputRef.current?.click();
@@ -203,256 +209,131 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
   const nDatos = exp ? exp.personas.reduce((n, p) => n + datosPendientes(p).length, 0) + (exp.solicitante?.pendientes.length || 0) : 0;
   const nDocs = exp ? [...exp.personas, ...exp.personas.flatMap((p) => p.beneficiarios || []), ...(exp.beneficiarios || [])]
     .reduce((n, p) => n + (p.documentos || []).filter((d) => !d.ok).length, 0) : 0;
-  const irACompletar = (id) => { setPersonaACompletar({ id }); setTab('datos'); };
+  const irACompletar = (id, paso) => { setPersonaACompletar({ id, paso }); setTab('datos'); };
+  const irASubir = () => { setTab('documentos'); elegirArchivos(); };
+
+  const limpiarFiltros = () => { setQ(''); setPorActo({ acto: '', montoDesde: '', montoHasta: '' }); setMasFiltros(false); };
+  const secciones = [
+    { valor: 'resumen', texto: 'Resumen' },
+    editable && { valor: 'datos', texto: 'Completar datos', conteo: nDatos || undefined },
+    { valor: 'documentos', texto: 'Documentos', conteo: exp?.total },
+    veAvisos && { valor: 'avisos', texto: 'Avisos PLD' },
+    { valor: 'movimientos', texto: 'Historial de movimientos' },
+  ].filter(Boolean);
 
   return (
-    <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap', padding: 16 }}>
-      {/* ───── columna: buscador ───── */}
-      <div style={{ ...card, width: 320, flex: '0 0 320px' }}>
-        <h3 style={{ marginTop: 0 }}>Expedientes</h3>
-        {esAdminReal && (
-          <TextField
-            select size="small" fullWidth label="Ver como" value={verComo} style={{ marginBottom: 10 }}
-            onChange={(e) => cambiarVista(e.target.value)}
-            helperText={verComo ? 'Solo lectura: ves exactamente lo que ve esa persona' : 'Administrador: ves todos los expedientes'}
-          >
-            <MenuItem value="">Administrador (todos)</MenuItem>
-            {usuarios.map((u) => <MenuItem key={u.id} value={u.id}>{u.nombre} · {u.role === 'ASISTENTE' ? 'Asistente' : 'Abogado'}</MenuItem>)}
-          </TextField>
-        )}
-        <TextField
-          size="small" fullWidth label="Buscar cliente (nombre o número)" value={q}
-          onChange={(e) => setQ(e.target.value)} inputProps={{ maxLength: 80 }}
-        />
-        <div style={{ fontSize: 12, color: '#777', margin: '6px 0' }}>
-          {q ? 'Resultados' : 'Recientes'} — clientes de Trámite o con escritura/protocolito
-        </div>
-        {errLista && <div style={{ color: '#c62828', fontSize: 13 }}>{errLista}</div>}
-        {buscando && <LinearProgress />}
-        <div style={{ maxHeight: '65vh', overflowY: 'auto' }}>
-          {!buscando && !clientes.length && !errLista && <span style={{ fontSize: 13, color: '#666' }}>Sin resultados.</span>}
-          {clientes.map((c) => {
-            // el cliente abierto usa el dato recién cargado, por si se acaba de completar
-            const faltan = exp && sel === c.id && exp.cliente.id === c.id ? nDatos : c.datosFaltantes;
-            const aviso = c.sinGenerales ? 'Faltan datos: no tiene datos generales registrados'
-              : faltan ? `Faltan datos por llenar (${faltan})` : '';
-            // coincidencia en listas: tarjeta de color para que no pase desapercibido
-            const lista = {
-              REVISAR: { texto: 'REQUIERE REVISIÓN — coincidencia en listas', fondo: '#c62828', borde: '#7f0000' },
-              CONFIRMADA: { texto: 'COINCIDENCIA CONFIRMADA en listas', fondo: '#4a148c', borde: '#1a0033' },
-            }[c.lista];
-            return (
-            <div
-              key={c.id} onClick={() => setSel(c.id)}
-              style={{
-                padding: '8px 10px', borderRadius: 8, cursor: 'pointer', marginBottom: 4,
-                border: '1px solid ' + (sel === c.id ? '#1976d2' : '#eee'), background: sel === c.id ? '#f0f7ff' : '#fff',
-                ...(lista ? { background: lista.fondo, color: '#fff', border: `3px solid ${sel === c.id ? '#1976d2' : lista.borde}` } : {}),
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 }}>
-                <span style={{ fontSize: 14, fontWeight: 600 }}>{c.nombre}</span>
-                {aviso ? (
-                  <span title={aviso} aria-label={aviso} role="img" style={{ display: 'inline-flex', flexShrink: 0 }}>
-                    <WarningAmberIcon style={{ fontSize: 20, color: lista ? '#ffeb3b' : '#ed6c02' }} />
-                  </span>
-                ) : (
-                  <span title="Datos completos" aria-label="Datos completos" role="img" style={{ display: 'inline-flex', flexShrink: 0 }}>
-                    <CheckCircleIcon style={{ fontSize: 20, color: lista ? '#a5d6a7' : '#2e7d32' }} />
-                  </span>
-                )}
-              </div>
-              {lista && <div style={{ fontSize: 12, fontWeight: 800, margin: '2px 0' }}>{lista.texto}</div>}
-              <div style={{ fontSize: 12, color: lista ? '#fff' : '#666' }}>
-                Cliente #{c.id} · {c.escrituras} escritura(s) · {c.protocolitos} protocolito(s) · {c.documentos} doc.
-              </div>
-            </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ───── columna: expediente ───── */}
-      <div style={{ flex: 1, minWidth: 320 }}>
-        {sel == null && <div style={{ ...card, color: '#666' }}>Selecciona un cliente para ver o digitalizar su expediente.</div>}
-        {sel != null && loading && !exp && <div style={card}>Cargando…</div>}
-        {error && <div style={{ color: '#c62828', fontSize: 13, marginBottom: 8 }}>{error}</div>}
-
-        {exp && (
-          <>
-            <input ref={inputRef} type="file" multiple accept={ACCEPT} hidden onChange={(e) => agregar(e.target.files)} />
-            <div className="exp-card">
-              <div className="exp-cab">
-                <div className="exp-avatar">{String(exp.cliente.nombre || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase()}</div>
-                <div style={{ flex: 1, minWidth: 200 }}>
-                  <h3>{exp.cliente.nombre}</h3>
-                  <div className="exp-tenue">Cliente #{exp.cliente.id}{exp.cliente.telefono ? ` · ${exp.cliente.telefono}` : ''}</div>
-                </div>
-                <Button
-                  variant="contained" color="warning" size="large" startIcon={<HistoryIcon />}
-                  onClick={() => setTab('movimientos')} style={{ fontWeight: 700 }}
-                >
-                  Historial de movimientos
-                </Button>
-                <Button variant="contained" onClick={elegirArchivos} disabled={subiendo}>Agregar documentos</Button>
-                <Button variant="outlined" onClick={cargar} disabled={loading}>Refrescar</Button>
-              </div>
-
-              <div className="exp-indicadores">
-                <button type="button" className={`exp-indicador ${nDatos ? 'falta' : 'ok'}`} onClick={() => setTab(editable ? 'datos' : 'resumen')}>
-                  <b>{nDatos}</b><span>datos por completar</span>
-                </button>
-                <button type="button" className={`exp-indicador ${nDocs ? 'falta' : 'ok'}`} onClick={() => setTab('resumen')}>
-                  <b>{nDocs}</b><span>documentos requeridos faltantes</span>
-                </button>
-                <button type="button" className="exp-indicador" onClick={() => setTab('documentos')}>
-                  <b>{exp.total}</b><span>documentos en el expediente</span>
-                </button>
-              </div>
-            </div>
-
-            <AvisoRiesgoCliente key={`${exp.cliente.id}-${exp.personas.length}`} clienteId={exp.cliente.id} nombre={exp.cliente.nombre} />
-
-            <div className="exp-tabs">
-              <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable">
-                <Tab value="resumen" label="Resumen" />
-                {editable && <Tab value="datos" label={<Badge color="warning" variant="dot" invisible={!nDatos}>Completar datos</Badge>} />}
-                <Tab value="documentos" label="Documentos" />
-                <Tab value="movimientos" label="Historial de movimientos" icon={<HistoryIcon fontSize="small" />} iconPosition="start" />
-              </Tabs>
-            </div>
-
-            {tab === 'resumen' && (
-              <ResumenExpediente
-                exp={exp} puedeEditar={editable} etiquetaTramite={etiquetaTramite}
-                onCompletar={irACompletar} onSubir={elegirArchivos} onHistorial={setHistorialDe}
-              />
-            )}
-
-            <HistorialExpediente persona={historialDe} onClose={() => setHistorialDe(null)} />
-
-            {/* se mantiene montado para no perder lo capturado al cambiar de pestaña */}
-            {editable && (
-              <div style={{ display: tab === 'datos' ? 'block' : 'none' }}>
-                <ComplementoAbogado
-                  key={exp.cliente.id} clienteId={exp.cliente.id} personaInicial={personaACompletar}
-                  solicitante={exp.solicitante} onGuardado={cargar}
-                />
-              </div>
-            )}
-
-            {tab === 'documentos' && (
-              <div className="exp-card">
-                <div className="exp-bloque-titulo"><span>Documentos básicos del trámite</span></div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {BASICAS.map((c) => {
-                    const n = exp.cobertura[c] || 0;
-                    return <Chip key={c} color={n ? 'success' : 'default'} variant={n ? 'filled' : 'outlined'} label={`${n ? '✓' : '✗'} ${c}${n > 1 ? ` (${n})` : ''}`} />;
-                  })}
-                </div>
-                {exp.personas.length > 0 && <div className="exp-tenue" style={{ marginTop: 8 }}>Al subir un documento, elija la "Persona" para que cuente en su expediente.</div>}
-              </div>
-            )}
-
-            {tab === 'movimientos' && <MovimientosExpediente url={`${BASE}/cliente/${sel}/movimientos`} params={vc} />}
-
-            {/* cola de subida */}
-            {tab === 'documentos' && cola.length > 0 && (
-              <div style={{ ...card, marginBottom: 12, background: '#f7faff' }}>
-                {cola.map((c, i) => (
-                  <div key={`${c.file.name}-${i}`} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0', flexWrap: 'wrap' }}>
-                    <span style={{ flex: '1 1 200px', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {c.file.name} <span style={{ color: '#777' }}>· {fmtSize(c.file.size)}</span>
+    <div ref={refPantalla} className="ui-pantalla ui-llena" style={{ height: alto }}>
+      <Encabezado titulo="Expedientes digitales" Icono={FolderSharedIcon} detalle="Busque al cliente para ver o digitalizar su expediente." />
+      <div className="ui-cuerpo exp-dos">
+        {/* ───── columna: buscador ───── */}
+        <aside className="ui-tarjeta exp-lista">
+          <Buscador label="Buscar" placeholder="Ej. Juan Pérez, 2733…" value={q} onChange={setQ} />
+          {esAdminReal && (
+            <Selector label="Ver como" textoVacio="Administrador (todos)" value={verComo} onChange={cambiarVista}
+              opciones={usuarios.map((u) => ({ valor: u.id, texto: `${u.nombre} · ${u.role === 'ASISTENTE' ? 'Asistente' : 'Abogado'}` }))} />
+          )}
+          {verComo && <span className="ui-conteo">Solo lectura: ves exactamente lo que ve esa persona.</span>}
+          <Selector label="Tipo de acto" textoVacio="Todos" value={porActo.acto} onChange={(v) => setPorActo({ ...porActo, acto: v })} opciones={tiposActo.map((x) => ({ valor: x.id, texto: x.nombre }))} />
+          {!(masFiltros || porActo.montoDesde || porActo.montoHasta)
+            ? <button type="button" className="exp-mas" onClick={() => setMasFiltros(true)}>+ Filtrar por monto</button>
+            : <div className="exp-montos">
+            {[['montoDesde', 'Monto desde'], ['montoHasta', 'Monto hasta']].map(([k, etiqueta]) => (
+              <CampoTexto key={k} label={etiqueta} type="number" value={porActo[k]} onChange={(v) => setPorActo({ ...porActo, [k]: v })} inputProps={{ min: 0, 'aria-label': etiqueta }} />
+            ))}
+          </div>}
+          <LimpiarFiltros activo={filtrando || !!q} onClick={limpiarFiltros} />
+          <span className="ui-conteo">{q || filtrando ? 'Resultados' : 'Recientes'} — clientes de Trámite o con escritura o protocolito</span>
+          {errLista && <Nota tono="error">{errLista}</Nota>}
+          {buscando && <LinearProgress />}
+          <div className="exp-clientes ui-renglones">
+            {!buscando && !clientes.length && !errLista && <span className="ui-conteo">Sin resultados.</span>}
+            {clientes.map((c) => {
+              // el cliente abierto usa el dato recién cargado, por si se acaba de completar
+              const faltan = exp && sel === c.id && exp.cliente.id === c.id ? nDatos : c.datosFaltantes;
+              const aviso = c.sinGenerales ? 'Faltan datos: no tiene datos generales registrados'
+                : faltan ? `Faltan datos por llenar (${faltan})` : '';
+              // coincidencia en listas: de color para que no pase desapercibido
+              const lista = { REVISAR: 'REQUIERE REVISIÓN — coincidencia en listas', CONFIRMADA: 'COINCIDENCIA CONFIRMADA en listas' }[c.lista];
+              return (
+                <button type="button" key={c.id} onClick={() => setSel(c.id)} className={`exp-cliente${sel === c.id ? ' activo' : ''}${lista ? ` lista ${c.lista.toLowerCase()}` : ''}`}>
+                  <span className="exp-cliente-nombre">
+                    <strong className="ui-may">{c.nombre}</strong>
+                    <span title={aviso || 'Datos completos'} aria-label={aviso || 'Datos completos'} role="img">
+                      {aviso ? <WarningAmberIcon className="falta" /> : <CheckCircleIcon className="ok" />}
                     </span>
-                    <TextField select size="small" label="Tipo" value={c.categoria} style={{ width: 190 }} disabled={subiendo} onChange={(e) => setItem(i, { categoria: e.target.value })}>
-                      {exp.categorias.map((k) => <MenuItem key={k} value={k}>{k}</MenuItem>)}
-                    </TextField>
-                    <TextField select size="small" label="Persona" value={c.persona} style={{ width: 190 }} disabled={subiendo} onChange={(e) => setItem(i, { persona: e.target.value })}>
-                      <MenuItem value="">— Sin persona —</MenuItem>
-                      {exp.solicitante?.id && <MenuItem value={exp.solicitante.id}>Solicitante: {exp.solicitante.nombre}</MenuItem>}
-                      {(exp.beneficiarios || []).map((b) => <MenuItem key={b.id} value={b.id}>Beneficiario: {b.nombre}</MenuItem>)}
-                      {exp.personas.flatMap((p) => [
-                        <MenuItem key={p.id} value={p.id}>{p.nombre}</MenuItem>,
-                        ...(p.beneficiarios || []).map((b) => <MenuItem key={b.id} value={b.id}>↳ Benef. Controlador: {b.nombre}</MenuItem>),
-                      ])}
-                    </TextField>
-                    <TextField select size="small" label="Aplica a" value={c.tramite} style={{ width: 230 }} disabled={subiendo} onChange={(e) => setItem(i, { tramite: e.target.value })}>
-                      <MenuItem value="">General del cliente</MenuItem>
-                      {exp.tramites.map((t) => <MenuItem key={keyTramite(t)} value={keyTramite(t)}>{etiquetaTramite(t)}</MenuItem>)}
-                    </TextField>
-                    <IconButton size="small" disabled={subiendo} onClick={() => setCola((p) => p.filter((_, j) => j !== i))}><CloseIcon fontSize="small" /></IconButton>
+                  </span>
+                  {lista && <b>{lista}</b>}
+                  <small>Cliente #{c.id} · {c.escrituras} escritura(s) · {c.protocolitos} protocolito(s) · {c.documentos} doc.</small>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+
+        {/* ───── columna: expediente ───── */}
+        <div className="exp-detalle">
+          {sel == null && <div className="exp-vacio"><FolderSharedIcon /><span>Selecciona un cliente para ver o digitalizar su expediente.</span></div>}
+          {sel != null && loading && !exp && <LinearProgress />}
+          {error && <Nota tono="error">{error}</Nota>}
+
+          {exp && (
+            <>
+              <input ref={inputRef} type="file" multiple accept={ACCEPT} hidden onChange={(e) => agregar(e.target.files)} />
+              <section key={exp.cliente.id} className="ui-tarjeta exp-ficha anim-subseccion">
+                <div className="exp-cab">
+                  <div className="exp-avatar chico">{String(exp.cliente.nombre || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase()}</div>
+                  <div style={{ flex: 1, minWidth: 180 }}>
+                    <h3 className="ui-may">{exp.cliente.nombre}</h3>
+                    <div className="exp-tenue">Cliente #{exp.cliente.id}{exp.cliente.telefono ? ` · ${exp.cliente.telefono}` : ''}</div>
                   </div>
-                ))}
-                <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
-                  <TextField size="small" fullWidth label="Nota del escaneo (opcional)" value={nota} disabled={subiendo} onChange={(e) => setNota(e.target.value)} inputProps={{ maxLength: 300 }} />
-                  <Button variant="contained" onClick={subir} disabled={subiendo} style={{ whiteSpace: 'nowrap' }}>
-                    {subiendo ? `Subiendo ${progreso}%` : `Subir ${cola.length}`}
-                  </Button>
+                  <div className="exp-botones">
+                  <Boton tipo="aviso" grande startIcon={<HistoryIcon />} onClick={() => setTab('movimientos')}>Historial de movimientos</Boton>
+                  <Boton tipo="primario" grande startIcon={<UploadFileIcon />} onClick={elegirArchivos} disabled={subiendo}>Agregar documentos</Boton>
+                  <Boton tipo="borde" grande startIcon={<RefreshIcon />} onClick={cargar} disabled={loading}>Refrescar</Boton>
+                  </div>
                 </div>
-                {subiendo && <LinearProgress variant="determinate" value={progreso} style={{ marginTop: 8 }} />}
-              </div>
-            )}
+                <div className="exp-mini">
+                  <button type="button" className={nDatos ? 'falta' : 'ok'} onClick={() => setTab(editable ? 'datos' : 'resumen')}><b>{nDatos}</b> datos por completar</button>
+                  <button type="button" className={nDocs ? 'falta' : 'ok'} onClick={() => setTab('resumen')}><b>{nDocs}</b> documentos requeridos faltantes</button>
+                  <button type="button" onClick={() => setTab('documentos')}><b>{exp.total}</b> documentos en el expediente</button>
+                </div>
+              </section>
 
-            {/* historial */}
-            {tab === 'documentos' && (
-            <div style={card}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <b>Historial de escaneos</b>
-                <TextField select size="small" label="Ver" value={filtro} onChange={(e) => setFiltro(e.target.value)} style={{ width: 280 }}>
-                  <MenuItem value="TODOS">Todo el expediente</MenuItem>
-                  <MenuItem value="GENERAL">Solo generales del cliente</MenuItem>
-                  {exp.tramites.map((t) => <MenuItem key={keyTramite(t)} value={keyTramite(t)}>{etiquetaTramite(t)}</MenuItem>)}
-                </TextField>
-              </div>
+              <AvisoRiesgoCliente key={`${exp.cliente.id}-${exp.personas.length}`} clienteId={exp.cliente.id} nombre={exp.cliente.nombre} />
+              <QueFalta key={exp.cliente.id} personas={exp.personas} editable={editable} recargar={tickLista}
+                onLlenar={(id) => irACompletar(id, 'riesgo')} onSubir={irASubir} onVerAlertas={onVerAlertas} />
 
-              {!lotes.length && <div style={{ fontSize: 13, color: '#666', marginTop: 8 }}>Aún no hay documentos digitalizados.</div>}
-              {lotes.map((l, idx) => {
-                const abierto = !!abiertos[l.lote];
-                return (
-                  <div key={l.lote} style={{ border: '1px solid #e6e6e6', borderRadius: 8, marginTop: 8 }}>
-                    <div
-                      onClick={() => setAbiertos((p) => ({ ...p, [l.lote]: !p[l.lote] }))}
-                      style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '8px 10px', cursor: 'pointer', background: '#fafafa', borderRadius: 8 }}
-                    >
-                      <div style={{ fontSize: 13 }}>
-                        <b>Escaneo #{lotes.length - idx}</b> · {fmtDT(l.fecha)} · {l.subidoPor || '—'}
-                        {l.nota ? <span style={{ color: '#666' }}> — {l.nota}</span> : null}
-                      </div>
-                      <div style={{ fontSize: 12, color: '#666' }}>{l.documentos.length} archivo(s) {abierto ? '▲' : '▼'}</div>
-                    </div>
-                    {abierto && (
-                      <div style={{ padding: '4px 10px 8px' }}>
-                        {l.documentos.map((d) => (
-                          <div key={d.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid #f0f0f0', opacity: d.anulado ? 0.55 : 1, flexWrap: 'wrap' }}>
-                            <Chip size="small" label={d.categoria} />
-                            <Chip
-                              size="small" variant="outlined" color={d.general ? 'info' : d.tramiteTipo === 'Escritura' ? 'primary' : 'secondary'}
-                              label={d.general ? 'General' : `${d.tramiteTipo} #${d.control}`}
-                            />
-                            {d.persona && <Chip size="small" variant="outlined" label={d.persona} />}
-                            <span style={{ flex: '1 1 160px', fontSize: 13, textDecoration: d.anulado ? 'line-through' : 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={d.nombre}>
-                              {d.nombre} <span style={{ color: '#777' }}>· {fmtSize(d.bytes)}</span>
-                            </span>
-                            {d.anulado ? (
-                              <span style={{ fontSize: 12, color: '#c62828' }} title={d.anuladoMotivo}>Anulado: {d.anuladoMotivo}</span>
-                            ) : (
-                              <>
-                                <Button size="small" onClick={() => abrir(d)}>Ver</Button>
-                                <Button size="small" onClick={() => abrir(d, true)}>Descargar</Button>
-                                {esAdmin && <Button size="small" color="error" onClick={() => anular(d)}>Anular</Button>}
-                              </>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            )}
-          </>
-        )}
+              <Segmentos label="Sección del expediente" value={tab} onChange={setTab} opciones={secciones} />
+
+              {tab === 'resumen' && (
+                <div className="anim-subseccion">
+                  <ResumenExpediente exp={exp} puedeEditar={editable} etiquetaTramite={etiquetaTramite}
+                    onCompletar={irACompletar} onSubir={elegirArchivos} onHistorial={setHistorialDe}
+                    onRegistrar={onRegistrarGenerales && (() => onRegistrarGenerales(exp.cliente.id))} />
+                </div>
+              )}
+              {tab === 'avisos' && veAvisos && <div className="anim-subseccion"><AvisosExpediente key={exp.cliente.id} clienteId={exp.cliente.id} /></div>}
+              <HistorialExpediente persona={historialDe} onClose={() => setHistorialDe(null)} />
+              {/* se mantiene montado para no perder lo capturado al cambiar de pestaña */}
+              {editable && (
+                <div className="anim-subseccion" style={{ display: tab === 'datos' ? 'block' : 'none' }}>
+                  <ComplementoAbogado key={exp.cliente.id} clienteId={exp.cliente.id} personaInicial={personaACompletar}
+                    solicitante={exp.solicitante} onGuardado={cargar}
+                    onRegistrar={onRegistrarGenerales && (() => onRegistrarGenerales(exp.cliente.id))} />
+                </div>
+              )}
+              {tab === 'documentos' && (
+                <div className="anim-subseccion">
+                  <Documentos key={exp.cliente.id} exp={exp} cola={cola} onCambiar={setItem} onQuitar={(i) => setCola((p) => p.filter((_, j) => j !== i))}
+                    nota={nota} onNota={setNota} onSubir={subir} progreso={progreso} abiertos={abiertos}
+                    onAbrirLote={(l) => setAbiertos((p) => ({ ...p, [l]: !p[l] }))} filtro={filtro} onFiltro={setFiltro}
+                    etiquetaTramite={etiquetaTramite} esAdmin={esAdmin} onVer={abrir} onAnular={anular} />
+                </div>
+              )}
+              {tab === 'movimientos' && <div className="anim-subseccion"><MovimientosExpediente url={`${BASE}/cliente/${sel}/movimientos`} params={vc} /></div>}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

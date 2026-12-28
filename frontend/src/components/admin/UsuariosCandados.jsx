@@ -6,6 +6,12 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useAuth } from "../../auth/AuthContext";
 import API_URL from "../../api";
+import siluetas from "../ui/Siluetas";
+import { notificar } from "../ui/flotantes";
+import Buscador from "../ui/Buscador";
+import Paginacion from "../ui/Paginacion";
+import usePreferencia from "../ui/usePreferencia";
+import SelectorMultiple from "../ui/SelectorMultiple";
 
 const CANDADOS = [
   { clave: "recibosMontoBajo", label: "Recibos menores a $100" },
@@ -16,9 +22,11 @@ const CANDADOS = [
 
 function roleBadgeClass(role) {
   const r = String(role || "").toUpperCase();
-  if (r === "ADMIN") return "panel-admin-role-badge admin";
-  if (r === "RECEPCION") return "panel-admin-role-badge recepcion";
-  return "panel-admin-role-badge";
+  if (r === "ADMIN") return "ui-role-badge admin";
+  if (r === "RECEPCION") return "ui-role-badge recepcion";
+  if (r === "ABOGADO") return "ui-role-badge abogado";
+  if (r === "ASISTENTE") return "ui-role-badge asistente";
+  return "ui-role-badge";
 }
 
 export default function UsuariosCandados() {
@@ -59,6 +67,12 @@ export default function UsuariosCandados() {
     );
   }, [usuarios, q]);
 
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = usePreferencia("usuarios.porPagina", 10, [10, 15]);
+  useEffect(() => setPage(1), [q, limit]);
+  const totalPages = Math.max(1, Math.ceil(filtrados.length / limit));
+  const pagina = filtrados.slice((page - 1) * limit, page * limit);
+
   const togglePermiso = async (usuario, clave, valorActual) => {
     setError("");
     setGuardandoId(usuario._id);
@@ -72,6 +86,7 @@ export default function UsuariosCandados() {
       setUsuarios((prev) =>
         prev.map((u) => (u._id === usuario._id ? { ...u, permisosEspeciales: data.abogado.permisosEspeciales } : u))
       );
+      notificar("Permiso actualizado.");
     } catch (err) {
       setError(err.response?.data?.mensaje || "No se pudo actualizar el permiso.");
     } finally {
@@ -81,21 +96,20 @@ export default function UsuariosCandados() {
 
   return (
     <>
-      <div className="panel-admin-toolbar">
-        <input
-          placeholder="Buscar por nombre, ID o rol…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          style={{ minWidth: 280 }}
-        />
+      <div className="ui-toolbar">
+        <Buscador value={q} onChange={setQ} placeholder="Ej. Ana López, abogado, 12…" sx={{ width: 340 }} />
+        <span className="ui-conteo">{filtrados.length} de {usuarios.length} usuarios</span>
       </div>
 
       {error && (
         <div style={{ color: "#b91c1c", marginBottom: 10, fontSize: "0.88rem" }}>{error}</div>
       )}
 
-      <div className="panel-admin-table-wrap">
-        <table className="panel-admin-table">
+      <div className="ui-table-wrap">
+        <table className="ui-table ui-usuarios">
+          <colgroup>
+            <col style={{ width: 80 }} /><col /><col style={{ width: 130 }} /><col style={{ width: 120 }} /><col style={{ width: 340 }} />
+          </colgroup>
           <thead>
             <tr>
               <th>ID</th>
@@ -105,38 +119,45 @@ export default function UsuariosCandados() {
               <th>Candados / permisos especiales</th>
             </tr>
           </thead>
-          <tbody>
-            {filtrados.map((u) => {
+          <tbody key={`${page}-${limit}`} className="ui-renglones">
+            {pagina.map((u) => {
               const permisos = u.permisosEspeciales || {};
               return (
                 <tr key={u._id}>
-                  <td>{u._id}</td>
-                  <td>{u.nombre}</td>
+                  <td className="ui-ip">{u._id}</td>
+                  <td>
+                    <div className="ui-persona">
+                      <span className="ui-avatar">{String(u.nombre || "?").trim().charAt(0).toUpperCase()}</span>
+                      {u.nombre}
+                    </div>
+                  </td>
                   <td>
                     <span className={roleBadgeClass(u.role)}>{u.role}</span>
                   </td>
-                  <td>{u.disponible ? "Sí" : "No"}</td>
+                  <td><span className={`ui-estado${u.disponible ? " si" : ""}`}>{u.disponible ? "Sí" : "No"}</span></td>
                   <td>
-                    {CANDADOS.map((c) => (
-                      <label key={c.clave} className="panel-admin-switch">
-                        <input
-                          type="checkbox"
-                          checked={!!permisos[c.clave]}
-                          disabled={guardandoId === u._id}
-                          onChange={() => togglePermiso(u, c.clave, !!permisos[c.clave])}
-                        />
-                        {c.label}
-                      </label>
-                    ))}
+                    <SelectorMultiple
+                      opciones={CANDADOS.map((c) => ({ valor: c.clave, texto: c.label }))}
+                      values={CANDADOS.filter((c) => permisos[c.clave]).map((c) => c.clave)}
+                      onToggle={(clave) => togglePermiso(u, clave, !!permisos[clave])}
+                      cargando={guardandoId === u._id}
+                      textoVacio="Sin permisos especiales"
+                    />
                   </td>
                 </tr>
               );
             })}
+            {/* renglones de relleno: la paginación no se mueve aunque haya menos usuarios */}
+            {loading && !pagina.length ? siluetas(limit, 5) : Array.from({ length: Math.max(0, limit - pagina.length) }, (_, i) => (
+              <tr key={`vacio${i}`} className="vacio">
+                <td colSpan={5}>{i === 0 && pagina.length === 0 ? (loading ? "Cargando…" : "Sin usuarios.") : "\u00a0"}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
-        {!loading && filtrados.length === 0 && <div className="panel-admin-empty">Sin usuarios.</div>}
-        {loading && <div className="panel-admin-empty">Cargando…</div>}
       </div>
+
+      <Paginacion total={filtrados.length} nombre="usuarios" pagina={page} paginas={totalPages} onPagina={setPage} porPagina={limit} onPorPagina={setLimit} />
     </>
   );
 }

@@ -3,6 +3,7 @@
 // MongoDB. La pantalla del calendario lee de la base de datos; este servicio
 // se encarga de mantenerla al día pidiendo a Microsoft SOLO lo que cambió.
 const crypto = require("crypto");
+const { reflejarOutlook } = require('../utils/reservasSalas');
 const axios = require("axios");
 
 const OutlookConexion = require("../models/OutlookConexion");
@@ -262,6 +263,10 @@ async function pullDelta(startUrl, params, headers) {
   return { items, delta };
 }
 
+// Las salas apartadas siguen a sus citas; si esto falla, el calendario se sincroniza igual
+const avisarSalas = (borradas, cambiadas) =>
+  reflejarOutlook({ borradas, cambiadas }).catch((e) => console.error("Salas tras sincronizar:", e.message));
+
 const inflight = new Map();
 
 function syncCalendar(calId, opts) {
@@ -319,10 +324,10 @@ async function _syncCalendar(calId, { force = false } = {}) {
       );
     }
     // Lo que ya no aparece en Outlook se borra de la copia local
-    await OutlookEvento.deleteMany({
-      calendarId: calId,
-      eventId: { $nin: live.map((e) => e.id) },
-    });
+    const fuera = { calendarId: calId, eventId: { $nin: live.map((e) => e.id) } };
+    const borradas = (await OutlookEvento.find(fuera).select("eventId").lean()).map((d) => d.eventId);
+    await OutlookEvento.deleteMany(fuera);
+    await avisarSalas(borradas, live.map((e) => toDoc(calId, e)));
     return res.delta;
   }
 
@@ -343,6 +348,11 @@ async function _syncCalendar(calId, { force = false } = {}) {
       }
     }
     if (ops.length) await OutlookEvento.bulkWrite(ops, { ordered: false });
+    const quitada = (e) => e["@removed"] || e.isCancelled;
+    await avisarSalas(
+      res.items.filter(quitada).map((e) => e.id),
+      res.items.filter((e) => !quitada(e) && e.start?.dateTime).map((e) => toDoc(calId, e))
+    );
     return { delta: res.delta, changes: res.items.length };
   }
 

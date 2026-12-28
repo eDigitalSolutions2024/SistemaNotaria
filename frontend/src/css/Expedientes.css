@@ -163,10 +163,70 @@
 }
 .exp-form .persona-block { margin-bottom: 8px !important; }
 .exp-form .pf-titulo { display: none; }
-.exp-form .form-row { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: start; }
+.exp-form .form-row { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: stretch; }
 .registrar-generales-container.exp-form p { text-align: left; padding: 4px 0; }
 
 .exp-pie { border-top: 1px solid #e5e7eb; padding-top: 10px; }
 .exp-pie-botones { display: flex; justify-content: flex-end; gap: 8px; }
 /* anula el estilo global de los botones de envío */
 .exp-pie-botones button[type="submit"] { width: auto; padding: 8px 22px; font-size: 14px; }
+
+/* ── pantalla: lista a la izquierda y expediente a la derecha, cada uno con su desplazamiento ── */
+.ui-llena > .ui-cuerpo.exp-dos { display: flex; flex-direction: row; align-items: stretch; gap: 14px; overflow: hidden; }
+.exp-mas { width: auto; align-self: flex-start; margin: 0; padding: 0; background: none; border: 0; color: #2563eb; font-size: .8rem; font-weight: 600; cursor: pointer; }
+.ui-llena .ui-tarjeta.exp-lista { flex: 0 0 310px; min-height: 0; overflow: hidden; gap: 10px; padding: 14px; }
+.exp-lista > * { flex: 0 0 auto; }
+.exp-montos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.exp-lista > .exp-clientes { flex: 1 1 0; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+.exp-cliente { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; width: 100%; margin: 0; text-align: left; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 9px 12px; cursor: pointer; transition: border-color .15s, background-color .15s, box-shadow .15s; }
+.exp-cliente:hover { border-color: #93c5fd; }
+.exp-cliente.activo { background: #eff6ff; border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+.exp-cliente small { font-size: .74rem; color: #64748b; }
+.exp-cliente-nombre { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; font-size: .86rem; }
+.exp-cliente-nombre svg { font-size: 19px; }
+.exp-cliente-nombre svg.ok { color: #16a34a; }
+.exp-cliente-nombre svg.falta { color: #ea580c; }
+.exp-cliente.lista { color: #fff; border-width: 2px; }
+.exp-cliente.lista.revisar { background: #c62828; border-color: #7f0000; }
+.exp-cliente.lista.confirmada { background: #4a148c; border-color: #1a0033; }
+.exp-cliente.lista.activo { border-color: #2563eb; }
+.exp-cliente.lista small, .exp-cliente.lista svg.ok, .exp-cliente.lista svg.falta { color: #fff; }
+.exp-cliente.lista b { font-size: .72rem; }
+
+.exp-detalle { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+.exp-detalle > * { flex: 0 0 auto; }
+.exp-detalle .exp-card { margin-bottom: 0; }
+.ui-llena .ui-tarjeta.exp-ficha, .exp-detalle .ui-tarjeta { overflow: visible; }
+.exp-ficha { gap: 10px; padding: 12px 16px; }
+.exp-ficha .exp-cab h3 { font-size: 1.1rem; }
+.exp-mini { display: flex; flex-wrap: wrap; gap: 8px; }
+.exp-mini button { width: auto; margin: 0; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 999px; padding: 4px 14px; font-size: .8rem; color: #475569; cursor: pointer; }
+.exp-mini button:hover { border-color: #93c5fd; }
+.exp-mini b { font-size: .95rem; color: #0f172a; margin-right: 4px; }
+.exp-mini .falta { background: #fff7ed; border-color: #fed7aa; }
+.exp-mini .falta b { color: #c2410c; }
+.exp-mini .ok { background: #f0fdf4; border-color: #bbf7d0; }
+.exp-mini .ok b { color: #15803d; }
+.exp-vacio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; flex: 1 1 auto !important; background: #fff; border: 1px dashed #cbd5e1; border-radius: 16px; color: #64748b; }
+.exp-vacio svg { font-size: 48px; color: #cbd5e1; }
+
+.exp-riesgo { display: flex; align-items: center; gap: 12px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 14px; padding: 8px 14px; color: #b91c1c; }
+.exp-riesgo.listo { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+.exp-riesgo > span { flex: 1; display: flex; flex-direction: column; line-height: 1.3; }
+.exp-riesgo small { font-size: .78rem; }
+
+.exp-archivo { flex: 1 1 180px; min-width: 0; font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exp-archivo small { color: #94a3b8; }
+.exp-lote { border: 1px solid #e2e8f0; border-radius: 12px; }
+.exp-lote > button { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; background: #f8fafc; border: 0; border-radius: 12px; padding: 8px 12px; text-align: left; font-size: .84rem; cursor: pointer; }
+.exp-lote > button > span:first-child { flex: 1; min-width: 0; }
+.exp-lote .flecha { transition: transform .2s; color: #94a3b8; }
+.exp-lote.abierto .flecha { transform: rotate(180deg); }
+.exp-doc-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 12px; border-top: 1px solid #f1f5f9; }
+.exp-doc-fila.anulado { opacity: .55; }
+.exp-doc-fila.anulado .exp-archivo { text-decoration: line-through; }
+@media (max-width: 900px) {
+  .ui-llena > .ui-cuerpo.exp-dos { flex-direction: column; overflow: auto; }
+  .ui-llena .ui-tarjeta.exp-lista { flex: 0 0 420px; }
+  .exp-detalle { overflow: visible; }
+}

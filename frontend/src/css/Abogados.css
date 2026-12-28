@@ -1,0 +1,32 @@
+/* Gestión de abogados: buscador, tabla y ventanas de alta y edición */
+.abg { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.abg-barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.abg-tabla { background: #fff; border-radius: 12px; }
+.abg-tabla .MuiDataGrid-row { cursor: pointer; }
+.abg-tabla .MuiDataGrid-cell:focus, .abg-tabla .MuiDataGrid-cell:focus-within { outline: none; }
+.abg-estado { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: #15803d; }
+.abg-estado i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.abg-estado.no { color: #94a3b8; }
+.abg-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+@media (max-width: 700px) { .abg-dos { grid-template-columns: 1fr; } }
+.abg-campos { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 0; max-width: none; border: 0; box-shadow: none; }
+.abg-campos > * { margin: 0; }
+.abg-campos h4, .abg-asistentes h4 { margin: 0; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+.abg-campos small { display: block; margin-top: 3px; font-size: .75rem; color: #64748b; }
+.abg-par { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.abg-switch { display: flex; align-items: center; gap: 6px; font-size: .88rem; font-weight: 400; cursor: pointer; }
+.abg-asistentes { margin-top: 8px; padding-top: 12px; border-top: 1px solid #eef2f7; }
+.abg-asistentes p, .abg-asistentes ul { margin: 6px 0; font-size: .86rem; }
+.abg-asistentes ul { padding-left: 18px; max-height: 120px; overflow-y: auto; }
+.abg-aviso { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: .85rem; }
+.abg-aviso.ok { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+.abg-persona { display: flex; align-items: center; gap: 10px; height: 100%; min-width: 0; }
+.abg-persona > div, .abg-doble { min-width: 0; line-height: 1.25; }
+.abg-persona b { display: block; font-size: .86rem; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.abg-persona small, .abg-doble small { display: block; font-size: .72rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.abg-doble { display: flex; flex-direction: column; justify-content: center; height: 100%; }
+.abg-inicial { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #f1f5f9; color: #475569; font-size: .74rem; font-weight: 700; line-height: 1; }
+.abg-inicial.abogado { background: #eff6ff; color: #1d4ed8; }
+.abg-inicial.asistente { background: #ecfdf5; color: #047857; }
+.abg-turno { display: inline-block; min-width: 30px; padding: 0 6px; border-radius: 8px; background: #f1f5f9; line-height: 24px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.abg-vacio { color: #94a3b8; }

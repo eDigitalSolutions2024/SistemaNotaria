@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
 const alertaSchema = new mongoose.Schema(
   {
     llave: { type: String, required: true, unique: true }, // identifica la misma alerta entre recálculos
-    tipo: { type: String, enum: ['ACUMULACION', 'PERFIL_EXCEDIDO', 'FRECUENCIA_EXCEDIDA', 'SIN_PERFIL', 'EVALUACION_PERFIL', 'EVALUACION_RIESGO', 'COINCIDENCIA_LISTA', 'EFECTIVO_PROHIBIDO', 'SIN_FORMA_PAGO'], required: true },
+    tipo: { type: String, enum: ['ACUMULACION', 'PERFIL_EXCEDIDO', 'FRECUENCIA_EXCEDIDA', 'SIN_PERFIL', 'EVALUACION_PERFIL', 'EVALUACION_RIESGO', 'COINCIDENCIA_LISTA', 'EFECTIVO_PROHIBIDO', 'SIN_FORMA_PAGO', 'MONTO_INUSUAL', 'ACTO_INUSUAL', 'EFECTIVO_INUSUAL', 'PEP_INGRESOS', 'SEGUIMIENTO'], required: true },
     persona: { type: String, required: true, index: true }, // clave de la persona agrupada
     nombre: { type: String, default: '' },
     mensaje: { type: String, default: '' },

@@ -3,6 +3,7 @@
 // Anexo 3, inciso a), numerales i), ii), ix) y x).
 const Compareciente = require('../models/Compareciente');
 const ClienteGeneral = require('../models/ClienteGeneral');
+const { esMoral } = require('./expedienteIdentificacion');
 
 const txt = (v) => String(v ?? '').trim();
 const CAMPOS = ['nombres', 'primer_apellido', 'segundo_apellido', 'fecha_nacimiento', 'curp', 'rfc',
@@ -17,9 +18,9 @@ function resolver(comp, personas = []) {
   if (comp.origen === 'PERSONA') {
     const p = personas.find((x) => String(x._id) === comp.personaId);
     if (!p) return null;
-    datos = tomar(p.tipo_persona === 'MORAL' ? p.representante || {} : p);
+    datos = tomar(esMoral(p) ? p.representante || {} : p);
     // registros anteriores sin nombre desglosado
-    if (!txt(datos.nombres) && p.tipo_persona !== 'MORAL') datos.nombres = p.nombre_completo;
+    if (!txt(datos.nombres) && !esMoral(p)) datos.nombres = p.nombre_completo;
   } else {
     datos = tomar(comp);
   }

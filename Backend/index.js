@@ -151,6 +151,8 @@ mongoose
 
 // 5) Middlewares
 app.use(express.json());
+// anota en la bitácora lo que los módulos no anotan por su cuenta
+app.use(require('./utils/bitacoraAuto').bitacoraAuto);
 
 // 5.1) Sesiones con MongoStore
 app.use(
@@ -197,6 +199,7 @@ app.use('/api/consolidado', require('./routes/consolidado'));
 app.use('/api/metodologia', require('./routes/metodologia'));
 app.use('/api/listas', require('./routes/listas'));
 app.use('/api/efectivo', require('./routes/efectivo'));
+app.use('/api/avisos-expediente', require('./routes/avisosExpediente'));
 app.use('/api/presupuestos', require('./routes/presupuestos'));
 app.use('/api/cerveceria', require('./routes/cerveceria'));
 app.use('/api/gestion-especial-modulos', require('./routes/gestionEspecialModulos'));
@@ -207,6 +210,7 @@ app.use('/api/pld', auth, require('./routes/pld'));
 app.use('/api/custodia', auth, require('./routes/custodia'));
 app.use('/api/expediente-digital', auth, require('./routes/expedienteDigital'));
 app.use('/api/anuncios', auth, require('./routes/anuncios'));
+require('./routes/anuncios').iniciarProgramados(io); // avisos programados
 app.use('/api/notificaciones', auth, require('./routes/notificaciones'));
 app.use('/api/bitacora', auth, require('./routes/bitacora'));
 app.use('/api/manual', auth, require('./routes/manual'));

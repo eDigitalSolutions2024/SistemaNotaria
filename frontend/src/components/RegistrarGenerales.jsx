@@ -3,63 +3,16 @@ import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { io } from "socket.io-client";
 import API_URL from "../api";
-import Select from "react-select";
 import "../css/RegistrarGenerales.css";
 import GuiaDatosGenerales from "./GuiaDatosGenerales";
 import FotoIdentificacion from "./FotoIdentificacion";
 import { useAuth } from "../auth/AuthContext";
 import PersonaForm, { crearPersonaVacia, datosBasicos, TIPOS_ACTO } from "./PersonaForm";
-
-const selectStyles = {
-  control: (base, state) => ({
-    ...base,
-    minHeight: 52,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: state.isFocused ? "#3b82f6" : "#e5e7eb",
-    boxShadow: state.isFocused
-      ? "0 0 0 3px rgba(59,130,246,0.1)"
-      : "none",
-    "&:hover": {
-      borderColor: state.isFocused ? "#3b82f6" : "#e5e7eb",
-    },
-    fontSize: 15,
-  }),
-
-  valueContainer: (base) => ({
-    ...base,
-    padding: "0 12px",
-  }),
-
-  input: (base) => ({
-    ...base,
-    margin: 0,
-    padding: 0,
-    border: 0,
-    boxShadow: "none",
-    backgroundColor: "transparent",
-    fontSize: 15,
-  }),
-
-  placeholder: (base) => ({
-    ...base,
-    fontSize: 15,
-  }),
-
-  singleValue: (base) => ({
-    ...base,
-    fontSize: 15,
-  }),
-
-  menu: (base) => ({
-    ...base,
-    fontSize: 15,
-    zIndex: 20,
-  }),
-};
-
-
-
+import { confirmar } from './ui/dialogos';
+import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined';
+import Boton from './ui/Boton';
+import SelectorForm from './ui/SelectorForm';
+import "../css/RegistrarGeneralesPasos.css";
 
 // Borrador de la captura: sobrevive a una recarga de la página. Vive solo en la
 // pestaña (son datos personales y el equipo puede ser compartido) y por usuario.
@@ -68,7 +21,10 @@ function leerBorrador(clave) {
   try { return JSON.parse(sessionStorage.getItem(clave)) || {}; } catch { return {}; }
 }
 
-export default function RegistrarGenerales({ onIrExpediente }) {
+const CAMPOS_NOMBRE = ["nombres", "primer_apellido", "segundo_apellido"];
+const partesDe = (c) => Object.fromEntries(CAMPOS_NOMBRE.map((k) => [k, c?.[k] || ""]));
+
+export default function RegistrarGenerales({ onIrExpediente, clienteInicial }) {
   const { user } = useAuth();
   const claveBorrador = `borradorGenerales:${user?.id ?? ""}`;
   const [borrador] = useState(() => leerBorrador(claveBorrador));
@@ -133,8 +89,8 @@ export default function RegistrarGenerales({ onIrExpediente }) {
     else setClienteSeleccionado("");
   }, [loadingClientes, errorClientes, clientes, clienteSeleccionado, clienteData]);
 
-  const limpiarCaptura = () => {
-    if (!window.confirm("¿Borrar todo lo capturado en este formulario?")) return;
+  const limpiarCaptura = async () => {
+    if (!await confirmar("¿Borrar todo lo capturado en este formulario?")) return;
     personas.forEach((p) => (p.fotos || []).forEach((f) => URL.revokeObjectURL(f.url)));
     setClienteSeleccionado("");
     setClienteData(null);
@@ -354,63 +310,83 @@ export default function RegistrarGenerales({ onIrExpediente }) {
     const telefono = c.numero_telefono || '';
     return {
       value: idCliente,
-      label: `${c.nombre} - ${motivo} (${idCliente})`,
+      label: `${c.nombre} - ${motivo} (${idCliente})${telefono ? ` · ${telefono}` : ''}`,
     };
   });
+
+  const elegirCliente = (valor) => {
+    const id = valor ? Number(valor) : "";
+    setClienteSeleccionado(id);
+    const data = id ? clientes.find((c) => (c._id ?? c.id) === id) || null : null;
+    setClienteData(data);
+    setGuardadoId(null);
+    setTipoActo(data?.motivo || "");
+    // resetear roles al cambiar de cliente (los roles dependen del tipo de trámite)
+    const anterior = partesDe(clienteData);
+    const nueva = partesDe(data);
+    setPersonas((prev) => prev.map((p, i) => {
+      const base = { ...p, rol: "" };
+      if (i !== 0) return base;
+      // solo se llena si está vacío o si era lo que se puso solo con el cliente anterior
+      const libre = CAMPOS_NOMBRE.every((c) => !p[c] || p[c].toUpperCase() === anterior[c].toUpperCase());
+      return libre ? { ...base, ...nueva } : base;
+    }));
+  };
+
+  // Se llegó desde el expediente: deja elegido a ese cliente (una sola vez)
+  const inicialAplicado = useRef(false);
+  useEffect(() => {
+    if (!clienteInicial || inicialAplicado.current || loadingClientes || errorClientes) return;
+    inicialAplicado.current = true;
+    const id = Number(clienteInicial);
+    if (Number(clienteSeleccionado) === id) return;
+    if (!clientes.some((c) => Number(c._id ?? c.id) === id)) {
+      setMensaje(`El cliente #${id} no aparece en su lista (debe estar Asignado o Finalizado).`);
+      return;
+    }
+    (async () => {
+      // nunca mezclar lo capturado de otra persona con este cliente
+      const enBlanco = JSON.stringify(personas.map(({ fotos, ...p }) => p)) === JSON.stringify([crearPersonaVacia()]);
+      if (!enBlanco) {
+        if (!await confirmar("Hay una captura sin guardar de otro cliente. ¿Borrarla para registrar a este?")) return;
+        setPersonas([crearPersonaVacia()]);
+      }
+      elegirCliente(id);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clienteInicial, loadingClientes, errorClientes, clientes]);
 
   return (
     <div className="registrar-generales-container">
       <h2>Registrar Datos Generales del Cliente</h2>
 
-      {loadingClientes && <p>Cargando clientes...</p>}
-      {errorClientes && <p style={{ color: "red" }}>{errorClientes}</p>}
+      {errorClientes && <p className="rgp-aviso">{errorClientes}</p>}
 
       <GuiaDatosGenerales formRef={formRef} />
 
       <form ref={formRef} onSubmit={handleSubmit}>
-        {/* Select de cliente */}
-        <div className="form-group">
-          <label>Cliente</label>
-          <Select
-            className="react-select-container"
-            classNamePrefix="react-select"
-            styles={selectStyles}
-            options={clienteOptions}
-            isSearchable
-            placeholder="Selecciona un cliente..."
-            noOptionsMessage={() => "No se encontraron clientes"}
-            value={
-              clienteOptions.find((opt) => opt.value === Number(clienteSeleccionado)) ||
-              null
-            }
-            onChange={(option) => {
-              const id = option ? option.value : "";
-              setClienteSeleccionado(id);
-              const data = id ? clientes.find((c) => (c._id ?? c.id) === id) || null : null;
-              setClienteData(data);
-              setGuardadoId(null);
-              setTipoActo(data?.motivo || "");
-              // resetear roles al cambiar de cliente (los roles dependen del tipo de trámite)
-              setPersonas((prev) => prev.map((p) => ({ ...p, rol: "" })));
-            }}
-          />
-          <small className="help-text">
-            Puedes escribir el nombre o teléfono para filtrar.
-          </small>
-        </div>
-        <div className="form-group">
-          <label>Tipo de acto u operación *</label>
-          <input list="rg-tipos-acto" value={tipoActo} onChange={(e) => setTipoActo(e.target.value)} required />
-          <datalist id="rg-tipos-acto">
-            {TIPOS_ACTO.map((t) => <option key={t} value={t} />)}
-          </datalist>
-        </div>
-        <hr />
+        <section className="rgp-paso">
+          <header><span>1</span><div><h3>Su trámite</h3><p>Busque su nombre y confirme qué viene a hacer.</p></div></header>
+          <div className="rgp-dos">
+            <SelectorForm
+              label="Cliente" value={clienteSeleccionado ? String(clienteSeleccionado) : ""} onChange={elegirCliente} sinBusqueda={false}
+              placeholder={loadingClientes ? "Cargando clientes…" : "Escriba su nombre o teléfono"}
+              opciones={clienteOptions.map((o) => ({ valor: String(o.value), texto: o.label }))}
+            />
+            <SelectorForm
+              label="Tipo de acto u operación" required permitirOtro sinBusqueda={false} value={tipoActo} onChange={setTipoActo}
+              placeholder="Elija o escriba el trámite" opciones={TIPOS_ACTO.map((t) => ({ valor: t, texto: t }))}
+            />
+          </div>
+        </section>
 
-        {/* Bloques de personas */}
         {personas.map((p, index) => (
-          <div key={index} className="persona-block">
-            <h3>Persona {index + 1}</h3>
+          <section key={index} className="persona-block rgp-paso">
+            <header>
+              <span>{index + 2}</span>
+              <div><h3>Persona {index + 1}</h3><p>Datos tal como aparecen en su identificación.</p></div>
+              {personas.length > 1 && <Boton tipo="peligro" onClick={() => handleRemovePersona(index)}>Eliminar persona</Boton>}
+            </header>
 
             <PersonaForm
               id={index}
@@ -424,68 +400,37 @@ export default function RegistrarGenerales({ onIrExpediente }) {
               fotos={p.fotos || []}
               onChange={(fotos) => handleChangePersona(index, { ...p, fotos })}
             />
-
-            {personas.length > 1 && (
-              <button
-                type="button"
-                className="btn-remove-persona"
-                onClick={() => handleRemovePersona(index)}
-              >
-                Eliminar persona
-              </button>
-            )}
-          </div>
+          </section>
         ))}
 
-        {/* Botón para añadir más personas */}
-        <button
-          type="button"
-          className="btn-add-persona"
-          onClick={handleAddPersona}
-        >
-          + Añadir persona
+        <button type="button" className="rgp-agregar" onClick={handleAddPersona}>
+          <PersonAddAltOutlinedIcon fontSize="small" /> Añadir otra persona
         </button>
 
-        <div style={{ marginTop: 16 }}>
-          <button type="submit" disabled={guardando || loadingClientes}>
-            {guardando ? "Guardando..." : "Guardar datos generales"}
-          </button>
-          <button
-            type="button" onClick={limpiarCaptura} disabled={guardando}
-            style={{ width: "auto", marginTop: 8, background: "none", border: "none", boxShadow: "none", color: "#64748b", textDecoration: "underline", cursor: "pointer", padding: 4 }}
-          >
-            Borrar lo capturado
-          </button>
+        <div className="rgp-final">
+          {mensaje && <p className={`rgp-aviso ${guardadoId ? "ok" : ""}`} role="status">{mensaje}</p>}
+          {subiendoFotos && <p className="rgp-nota">Subiendo fotos de identificación…</p>}
+          {!subiendoFotos && fotosPendientes.length > 0 && (
+            <div className="rgp-aviso">
+              Los datos se guardaron, pero no se subieron {fotosPendientes.length} foto(s) de{" "}
+              {[...new Set(fotosPendientes.map((f) => f.nombre))].join(", ")}.{" "}
+              <Boton tipo="borde" onClick={() => subirFotos(fotosPendientes)}>Reintentar</Boton>
+            </div>
+          )}
+          {guardadoId && (
+            <div className="rgp-aviso ok">
+              Listo. El abogado completa el resto del cliente #{guardadoId} en "Expedientes" → Complemento del abogado,
+              y ahí mismo sube sus documentos.{" "}
+              {onIrExpediente && <Boton tipo="borde" onClick={() => onIrExpediente(guardadoId)}>Ir a su expediente</Boton>}
+            </div>
+          )}
+          <div className="rgp-botones">
+            <Boton tipo="borde" grande disabled={guardando} onClick={limpiarCaptura} sx={{ '&.MuiButton-root': { height: 48, fontSize: 16, borderRadius: '12px' } }}>Borrar lo capturado</Boton>
+            <Boton tipo="primario" grande type="submit" ocupado={guardando} disabled={loadingClientes} sx={{ '&.MuiButton-root': { height: 48, minWidth: '320px !important', fontSize: 16, borderRadius: '12px' } }}>
+              {guardando ? "Guardando..." : "Guardar datos generales"}
+            </Boton>
+          </div>
         </div>
-
-        {mensaje && (
-          <p style={{ marginTop: 10, color: guardadoId ? "green" : "red" }}>
-            {mensaje}
-          </p>
-        )}
-
-        {subiendoFotos && <p>Subiendo fotos de identificación…</p>}
-        {!subiendoFotos && fotosPendientes.length > 0 && (
-          <div style={{ color: "#b91c1c", marginTop: 8 }}>
-            Los datos se guardaron, pero no se subieron {fotosPendientes.length} foto(s) de{" "}
-            {[...new Set(fotosPendientes.map((f) => f.nombre))].join(", ")}.{" "}
-            <button type="button" className="pf-btn" onClick={() => subirFotos(fotosPendientes)}>
-              Reintentar
-            </button>
-          </div>
-        )}
-
-        {guardadoId && (
-          <div className="pf-aviso">
-            Listo. El abogado completa el resto del cliente #{guardadoId} en "Expedientes" → Complemento del abogado,
-            y ahí mismo sube sus documentos.
-            {onIrExpediente && (
-              <button type="button" className="pf-btn" onClick={() => onIrExpediente(guardadoId)}>
-                Ir a su expediente
-              </button>
-            )}
-          </div>
-        )}
       </form>
     </div>
   );

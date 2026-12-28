@@ -12,6 +12,7 @@ const Presupuesto = require('../models/Presupuesto');
 const { buildReciboPDF } = require('../utils/pdfRecibo');
 const { registrar } = require('../utils/bitacora');
 const { leerPagos, textoPagos } = require('../utils/formasPago');
+const { enviarReciboEscritura } = require('../utils/enviarReciboWpp');
 const XLSX = require('xlsx');
 
 // Si la Escritura tiene presupuesto ligado, el total del trámite lo manda
@@ -562,6 +563,8 @@ router.post('/', async (req, res) => {
       entidadId: doc._id,
       detalle: `Recibo a "${recibiDe}" por $${totalPagado.toFixed(2)} (${tipoTramite}${controlNum != null ? ' #' + controlNum : ''})`,
     });
+
+    if (tipoTramite === 'Escritura') setImmediate(() => enviarReciboEscritura(req, doc));
 
     return res.json({
       ok: true,

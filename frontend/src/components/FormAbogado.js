@@ -2,6 +2,28 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import API_URL from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { Switch } from '@mui/material';
+import { DataGrid } from '@mui/x-data-grid';
+import Boton from './ui/Boton';
+import Buscador from './ui/Buscador';
+import CampoTexto from './ui/CampoTexto';
+import Selector from './ui/Selector';
+import Segmentos from './ui/Segmentos';
+import Ventana from './ui/Ventana';
+import '../css/Abogados.css';
+
+const ROLES = [['ADMIN', 'Administrador'], ['ABOGADO', 'Abogado'], ['ASISTENTE', 'Asistente Legal'], ['PROTOCOLITO', 'Protocolito'], ['RECEPCION', 'Recepción']];
+const nombreRol = (r) => ROLES.find(([v]) => v === String(r || '').toUpperCase())?.[1] || (r === 'user' ? 'Usuario' : r) || '—';
+const sinAcentos = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+const rolDe = (a) => String(a?.role || '').toUpperCase();
+const GRUPOS = {
+  todos: () => true,
+  abogados: (a) => rolDe(a) === 'ABOGADO',
+  asistentes: (a) => rolDe(a) === 'ASISTENTE',
+  otros: (a) => !['ABOGADO', 'ASISTENTE'].includes(rolDe(a)),
+};
+const iniciales = (nombre) => String(nombre || '').replace(/^lic\.?\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
 
 // Header con token (si existe)
 const authHeader = () => {
@@ -16,6 +38,8 @@ export default function FormAbogado() {
   /* ---------- Crear abogado ---------- */
   const [nombre, setNombre] = useState('');
   const [turno, setTurno] = useState('');
+  const [nRole, setNRole] = useState('ABOGADO');
+  const [nJefe, setNJefe] = useState('');
   const [mensaje, setMensaje] = useState('');
 
   /* ---------- Listado/edición ---------- */
@@ -39,6 +63,8 @@ export default function FormAbogado() {
   const [pwd2, setPwd2] = useState('');
   const [savingData, setSavingData] = useState(false);
   const [savingPwd, setSavingPwd] = useState(false);
+  const [alta, setAlta] = useState(false); // ventana de registro
+  const [grupo, setGrupo] = useState('todos');
 
   const fetchAbogados = async () => {
     setListLoading(true);
@@ -63,10 +89,10 @@ export default function FormAbogado() {
   }, [isAdmin]);
 
   const filtered = useMemo(() => {
-    const s = String(q || '').trim().toLowerCase();
+    const s = sinAcentos(q).trim();
     if (!s) return abogados;
     return abogados.filter(a =>
-      String(a?.nombre || '').toLowerCase().includes(s) ||
+      sinAcentos(a?.nombre).includes(s) ||
       String(a?._id || '').includes(s)
     );
   }, [abogados, q]);
@@ -109,13 +135,16 @@ export default function FormAbogado() {
       const res = await fetch(`${API_URL}/abogados`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeader() },
-        body: JSON.stringify({ nombre, orden: turno }),
+        body: JSON.stringify({ nombre, orden: turno, role: nRole, abogadoJefe: nRole === 'ASISTENTE' && nJefe ? Number(nJefe) : null }),
       });
       const data = await res.json();
       if (res.ok) {
         setMensaje(`✅ Abogado registrado con éxito: ${data.abogado?.nombre || nombre}`);
         setNombre('');
         setTurno('');
+        setNRole('ABOGADO');
+        setNJefe('');
+        setAlta(false);
         if (isAdmin) fetchAbogados();
       } else {
         setMensaje(`❌ Error: ${data?.mensaje || 'No se pudo registrar'}`);
@@ -201,236 +230,156 @@ export default function FormAbogado() {
   };
 
   /* ---------- Render ---------- */
+  // mismo mensaje de siempre, con color según haya salido bien o mal
+  const aviso = mensaje && (
+    <p className={`abg-aviso ${mensaje.startsWith('✅') ? 'ok' : ''}`} role="status">{mensaje.replace(/^(✅|❌|⚠️)\s*/u, '')}</p>
+  );
+
+  if (!isAdmin) {
+    return (
+      <div className="abg">
+        <h2>Permiso requerido</h2>
+        <p>Solo un administrador puede acceder a este módulo.</p>
+      </div>
+    );
+  }
+
+  const jefeDe = (a) => (rolDe(a) === 'ASISTENTE' ? abogados.find((x) => String(x._id) === String(a.abogadoJefe))?.nombre : '');
+  const visibles = filtered.filter(GRUPOS[grupo]);
+
+  const columnas = [
+    {
+      field: 'nombre', headerName: 'Nombre', flex: 1.6, minWidth: 260,
+      renderCell: (p) => (
+        <div className="abg-persona">
+          <span className={`abg-inicial ${rolDe(p.row).toLowerCase()}`}>{iniciales(p.row.nombre)}</span>
+          <div><b>{p.row.nombre}</b><small>ID {p.row._id}</small></div>
+        </div>
+      ),
+    },
+    {
+      field: 'role', headerName: 'Rol', flex: 1.2, minWidth: 220, valueGetter: (_v, a) => nombreRol(a.role),
+      renderCell: (p) => (
+        <div className="abg-doble">
+          <span>{p.value}</span>
+          {rolDe(p.row) === 'ASISTENTE' && <small>{jefeDe(p.row) ? `Responsable: ${jefeDe(p.row)}` : 'Sin responsable asignado'}</small>}
+        </div>
+      ),
+    },
+    {
+      field: 'orden', headerName: 'Turno', flex: 0.5, minWidth: 90, type: 'number', align: 'center', headerAlign: 'center',
+      renderCell: (p) => <span className="abg-turno">{p.value ?? '—'}</span>,
+    },
+    {
+      field: 'ubicacion', headerName: 'Ubicación', flex: 0.7, minWidth: 130, valueGetter: (_v, a) => a.ubicacion || 'sin sala',
+      renderCell: (p) => (/^(-+|sin sala)$/i.test(p.value) ? <span className="abg-vacio">Sin sala</span> : p.value),
+    },
+    {
+      field: 'disponible', headerName: 'Disponible', flex: 0.6, minWidth: 130,
+      valueGetter: (_v, a) => ((a.disponible ?? true) ? 'Sí' : 'No'),
+      renderCell: (p) => <span className={`abg-estado ${p.value === 'No' ? 'no' : ''}`}><i />{p.value}</span>,
+    },
+  ];
+
   return (
-    <div className="container mt-4 formulario-clientes">
-      {!isAdmin ? (
-        <>
-          <h2>Permiso requerido</h2>
-          <p>Solo un administrador puede acceder a este módulo.</p>
-        </>
-      ) : (
-        <>
-          <h2>Formulario para registrar abogado</h2>
+    <div className="abg" data-sin-mayusculas>
+      <div className="abg-barra">
+        <Buscador value={q} onChange={setQ} placeholder="Buscar abogado por nombre o ID" sx={{ flex: 1, minWidth: 260 }} />
+        <Segmentos
+          label="Filtrar por rol" value={grupo} onChange={setGrupo}
+          opciones={[['todos', 'Todos'], ['abogados', 'Abogados'], ['asistentes', 'Asistentes'], ['otros', 'Otros']].map(([valor, texto]) => ({ valor, texto, conteo: filtered.filter(GRUPOS[valor]).length }))}
+        />
+        <Boton tipo="primario" grande onClick={() => { setMensaje(''); setAlta(true); }}>+ Registrar abogado</Boton>
+      </div>
 
-          {/* Alta */}
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label>Nombre del abogado:</label>
-              <input
-                type="text"
-                className="form-control input-text"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                required
-                placeholder="Ej. lic. Juan Pérez"
-              />
-            </div>
+      {!selected && !alta && aviso}
 
-            <div className="form-group">
-              <label>Orden de turno:</label>
-              <input
-                type="number"
-                className="form-control input-text"
-                value={turno}
-                onChange={(e) => setTurno(e.target.value)}
-                required
-                placeholder="Ej. 1, 2, 3..."
-              />
-            </div>
+      <div className="abg-tabla">
+        <DataGrid
+          autoHeight
+          rows={visibles}
+          columns={columnas}
+          getRowId={(a) => a._id}
+          loading={listLoading}
+          rowHeight={46}
+          columnHeaderHeight={44}
+          disableRowSelectionOnClick
+          pageSizeOptions={[10, 15]}
+          initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
+          onRowClick={(p) => pickForEdit(p.row)}
+        />
+      </div>
 
-            <button type="submit" className="btn btn-primary btn-registrar">
-              Registrar
-            </button>
-          </form>
-
-          <hr className="my-4" />
-
-          {/* Edición / Password */}
-          <h3>Editar abogado / Asignar contraseña</h3>
-
-          <div className="form-group" style={{ maxWidth: 520 }}>
-            <label>Buscar abogado (por nombre o ID):</label>
-            <input
-              type="text"
-              className="form-control input-text"
-              placeholder="Escribe para filtrar…"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+      <Ventana
+        abierta={alta} onCerrar={() => { setAlta(false); setMensaje(''); }} titulo="Registrar abogado"
+        acciones={<Boton tipo="primario" type="submit" form="abg-alta">Registrar</Boton>}
+      >
+        <form id="abg-alta" className="abg-campos" onSubmit={handleSubmit} data-sin-mayusculas>
+          <CampoTexto label="Nombre del abogado *" value={nombre} onChange={setNombre} required placeholder="Ej. lic. Juan Pérez" />
+          <CampoTexto label="Orden de turno *" type="number" value={turno} onChange={setTurno} required placeholder="Ej. 1, 2, 3…" />
+          <Selector label="Rol *" value={nRole} onChange={setNRole} opciones={ROLES.map(([valor, texto]) => ({ valor, texto }))} sx={{ width: '100%' }} />
+          {nRole === 'ASISTENTE' && (
+            <Selector
+              label="Abogado responsable" value={nJefe} onChange={setNJefe} textoVacio="Sin asignar" sx={{ width: '100%' }}
+              opciones={abogadosSoloAbogados.map((a) => ({ valor: String(a._id), texto: `${a._id} — ${a.nombre}` }))}
             />
-          </div>
-
-          <div className="form-group" style={{ maxWidth: 520 }}>
-            <label>Selecciona un abogado:</label>
-            <select
-              className="form-control input-text"
-              disabled={listLoading || filtered.length === 0}
-              value={selected?._id ?? ''}
-              onChange={(e) => {
-                const a = filtered.find(x => String(x._id) === e.target.value);
-                if (a) pickForEdit(a);
-                else setSelected(null);
-              }}
-            >
-              <option value="">— Seleccionar —</option>
-              {filtered.map(a => (
-                <option key={a._id} value={a._id}>
-                  {a._id} — {a.nombre}
-                </option>
-              ))}
-            </select>
-            {listLoading && <small>Cargando abogados…</small>}
-          </div>
-
-          {selected && (
-            <div className="row" style={{ maxWidth: 920 }}>
-              <div className="col-md-6">
-                <h5 className="mt-3">Datos</h5>
-
-                <div className="form-group">
-                  <label>Nombre:</label>
-                  <input
-                    type="text"
-                    className="form-control input-text"
-                    value={eNombre}
-                    onChange={(e) => setENombre(e.target.value)}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Orden de turno:</label>
-                  <input
-                    type="number"
-                    className="form-control input-text"
-                    value={eOrden}
-                    onChange={(e) => setEOrden(e.target.value)}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Ubicación:</label>
-                  <input
-                    type="text"
-                    className="form-control input-text"
-                    value={eUbicacion}
-                    onChange={(e) => setEUbicacion(e.target.value)}
-                    placeholder="sin sala / Sala 1 / Sala 2 …"
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="mr-2">Disponible:</label>
-                  <input
-                    type="checkbox"
-                    checked={eDisponible}
-                    onChange={(e) => setEDisponible(e.target.checked)}
-                  />{' '}
-                  <span className="ml-2">{eDisponible ? 'Sí' : 'No'}</span>
-                </div>
-
-                <div className="form-group">
-                  <label>Rol:</label>
-                  <select
-                    className="form-control input-text"
-                    value={eRole}
-                    onChange={(e) => setERole(e.target.value)}
-                  >
-                    <option value="ADMIN">Administrador</option>
-                    <option value="ABOGADO">Abogado</option>
-                    <option value="ASISTENTE">Asistente Legal</option>
-                    <option value="PROTOCOLITO">Protocolito</option>
-                    <option value="RECEPCION">Recepción</option>
-                  </select>
-                </div>
-
-                {/* Asignar abogado responsable cuando el usuario es ASISTENTE */}
-                {eRole === 'ASISTENTE' && (
-                  <div className="form-group">
-                    <label>Abogado responsable:</label>
-                    <select
-                      className="form-control input-text"
-                      value={eAbogadoJefe ?? ''}
-                      onChange={(e) => setEAbogadoJefe(e.target.value)}
-                    >
-                      <option value="">— Sin asignar —</option>
-                      {abogadosSoloAbogados.map(a => (
-                        <option key={a._id} value={a._id}>
-                          {a._id} — {a.nombre}
-                        </option>
-                      ))}
-                    </select>
-                    <small className="form-text text-muted">
-                      Este abogado será el responsable en Protocolito y en los reportes de este asistente.
-                    </small>
-                  </div>
-                )}
-
-                <button
-                  className="btn btn-primary"
-                  disabled={savingData}
-                  onClick={saveData}
-                >
-                  {savingData ? 'Guardando…' : 'Guardar cambios'}
-                </button>
-              </div>
-
-              <div className="col-md-6">
-                <h5 className="mt-3">Asignar/Actualizar contraseña</h5>
-
-                <div className="form-group">
-                  <label>Nueva contraseña:</label>
-                  <input
-                    type="password"
-                    className="form-control input-text"
-                    value={pwd1}
-                    onChange={(e) => setPwd1(e.target.value)}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Confirmar contraseña:</label>
-                  <input
-                    type="password"
-                    className="form-control input-text"
-                    value={pwd2}
-                    onChange={(e) => setPwd2(e.target.value)}
-                  />
-                </div>
-
-                <button
-                  className="btn btn-secondary"
-                  disabled={savingPwd}
-                  onClick={savePassword}
-                >
-                  {savingPwd ? 'Actualizando…' : 'Actualizar contraseña'}
-                </button>
-
-                {/* Si el seleccionado es ABOGADO, mostrar sus asistentes */}
-                {selected?.role === 'ABOGADO' && (
-                  <div className="mt-4">
-                    <h5>Asistentes asignados a este abogado</h5>
-                    {asistentesDeSeleccionado.length === 0 ? (
-                      <p className="text-muted">No hay asistentes asignados aún.</p>
-                    ) : (
-                      <ul>
-                        {asistentesDeSeleccionado.map(a => (
-                          <li key={a._id}>
-                            {a._id} — {a.nombre}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <small className="form-text text-muted">
-                      Para cambiar los asistentes, edita cada usuario con rol ASISTENTE y asigna su abogado responsable.
-                    </small>
-                  </div>
-                )}
-              </div>
-            </div>
           )}
-        </>
-      )}
+        </form>
+        {aviso}
+      </Ventana>
 
-      {mensaje && <p className="mt-3" id="mensaje">{mensaje}</p>}
+      <Ventana
+        abierta={!!selected} onCerrar={() => { setSelected(null); setMensaje(''); }} ancho="md"
+        titulo={selected?.nombre || ''} subtitulo={selected ? `ID ${selected._id} · ${nombreRol(selected.role)}` : ''}
+      >
+        <div data-sin-mayusculas>
+          {aviso}
+          <div className="abg-dos">
+            <section className="abg-campos">
+              <h4>Datos</h4>
+              <CampoTexto label="Nombre" value={eNombre} onChange={setENombre} />
+              <div className="abg-par">
+                <CampoTexto label="Orden de turno" type="number" value={eOrden} onChange={setEOrden} />
+                <CampoTexto label="Ubicación" value={eUbicacion} onChange={setEUbicacion} placeholder="sin sala / Sala 1…" />
+              </div>
+              <Selector label="Rol" placeholder={nombreRol(eRole)} value={eRole} onChange={setERole} opciones={ROLES.map(([valor, texto]) => ({ valor, texto }))} sx={{ width: '100%' }} />
+              {eRole === 'ASISTENTE' && (
+                <div>
+                  <Selector
+                    label="Abogado responsable" value={String(eAbogadoJefe ?? '')} onChange={setEAbogadoJefe} textoVacio="Sin asignar" sx={{ width: '100%' }}
+                    opciones={abogadosSoloAbogados.map((a) => ({ valor: String(a._id), texto: `${a._id} — ${a.nombre}` }))}
+                  />
+                  <small>Este abogado será el responsable en Protocolito y en los reportes de este asistente.</small>
+                </div>
+              )}
+              <label className="abg-switch">
+                <Switch size="small" checked={eDisponible} onChange={(e) => setEDisponible(e.target.checked)} />
+                <span>Disponible: <b>{eDisponible ? 'Sí' : 'No'}</b></span>
+              </label>
+              <Boton tipo="primario" grande fullWidth ocupado={savingData} onClick={saveData}>{savingData ? 'Guardando…' : 'Guardar cambios'}</Boton>
+            </section>
+
+            <section className="abg-campos">
+              <h4>Contraseña</h4>
+              <CampoTexto label="Nueva contraseña" type="password" value={pwd1} onChange={setPwd1} autoComplete="new-password" />
+              <CampoTexto label="Confirmar contraseña" type="password" value={pwd2} onChange={setPwd2} autoComplete="new-password" />
+              <Boton tipo="suave" grande fullWidth ocupado={savingPwd} onClick={savePassword}>{savingPwd ? 'Actualizando…' : 'Actualizar contraseña'}</Boton>
+
+              {selected?.role === 'ABOGADO' && (
+                <div className="abg-asistentes">
+                  <h4>Asistentes asignados</h4>
+                  {asistentesDeSeleccionado.length === 0 ? (
+                    <p>No hay asistentes asignados aún.</p>
+                  ) : (
+                    <ul>{asistentesDeSeleccionado.map((a) => <li key={a._id}>{a._id} — {a.nombre}</li>)}</ul>
+                  )}
+                  <small>Para cambiar los asistentes, edita cada usuario con rol Asistente y asigna su abogado responsable.</small>
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      </Ventana>
     </div>
   );
 }

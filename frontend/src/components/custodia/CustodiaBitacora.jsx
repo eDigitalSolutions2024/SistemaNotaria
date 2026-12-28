@@ -2,33 +2,50 @@
 // Pantalla dedicada: estado actual de custodia de todos los trámites, y el
 // historial completo (bitácora) de movimientos, con filtros.
 import React, { useEffect, useMemo, useState, useCallback } from "react";
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import axios from "axios";
 import { useAuth } from "../../auth/AuthContext";
 import CustodiaControl from "./CustodiaControl";
-import { ACCION_LABEL, estadoInfo, fmtFechaHora } from "./custodiaConstants";
-import "./custodia.css";
+import { ACCION_LABEL, ESTADOS, estadoInfo, fmtFechaHora } from "./custodiaConstants";
+import AssignmentTurnedInIcon from "@mui/icons-material/AssignmentTurnedIn";
+import HistoryIcon from "@mui/icons-material/History";
+import Buscador from "../ui/Buscador";
+import Encabezado from "../ui/Encabezado";
+import Paginacion from "../ui/Paginacion";
+import Selector from "../ui/Selector";
+import Tabla from "../ui/Tabla";
+import useAltoDisponible from "../ui/useAltoDisponible";
+import usePreferencia from "../ui/usePreferencia";
+import useDireccion from '../ui/useDireccion';
+import "../ui/base.css";
 
 const API = process.env.REACT_APP_API_URL || "http://localhost:8010/api";
+
+const PESTANAS = [
+  { id: "actual", texto: "Estado actual", Icono: AssignmentTurnedInIcon },
+  { id: "historial", texto: "Historial completo", Icono: HistoryIcon },
+];
+const DETALLE = {
+  actual: "Dónde está cada expediente en este momento.",
+  historial: "Todos los movimientos de custodia.",
+};
+const TIPOS = ["Protocolito", "Escritura"].map((v) => ({ valor: v, texto: v }));
+const ESTADOS_FILTRO = Object.entries(ESTADOS).map(([valor, e]) => ({ valor, texto: e.label }));
+const ACCIONES = Object.entries(ACCION_LABEL).map(([valor, texto]) => ({ valor, texto }));
 
 export default function CustodiaBitacora() {
   const { token } = useAuth();
   const authCfg = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
-
-  const [tab, setTab] = useState("actual"); // 'actual' | 'historial'
+  const [tab, setTab] = usePreferencia("custodia.pestana", "actual", ["actual", "historial"]);
+  const anim = useDireccion(tab === "actual" ? 0 : 1);
+  const [refPantalla, alto] = useAltoDisponible();
 
   return (
-    <div className="custodia-bitacora">
-      <h2>Custodia de documentos</h2>
-      <div className="custodia-bitacora-tabs">
-        <button className={tab === "actual" ? "active" : ""} onClick={() => setTab("actual")}>
-          Estado actual
-        </button>
-        <button className={tab === "historial" ? "active" : ""} onClick={() => setTab("historial")}>
-          Historial completo
-        </button>
+    <div ref={refPantalla} className="ui-pantalla ui-llena" style={{ height: alto }}>
+      <Encabezado titulo="Custodia de documentos" Icono={SwapHorizIcon} detalle={DETALLE[tab]} pestanas={PESTANAS} activa={tab} onCambiar={setTab} />
+      <div key={tab} className={`ui-cuerpo ui-columna ${anim}`}>
+        {tab === "actual" ? <EstadoActual authCfg={authCfg} /> : <Historial authCfg={authCfg} />}
       </div>
-
-      {tab === "actual" ? <EstadoActual authCfg={authCfg} /> : <Historial authCfg={authCfg} />}
     </div>
   );
 }
@@ -36,9 +53,15 @@ export default function CustodiaBitacora() {
 function EstadoActual({ authCfg }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [tipoTramite, setTipoTramite] = useState("Protocolito");
+  const [tipoTramite, setTipoTramite] = useState("");
   const [estado, setEstado] = useState("");
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = usePreferencia("custodia.porPagina", 10, [10, 15]);
+  useEffect(() => setPage(1), [tipoTramite, estado, q, limit]);
+  const totalPages = Math.max(1, Math.ceil(items.length / limit));
+  const actual = Math.min(page, totalPages); // al cambiar de estado un trámite puede salir de la lista
+  const pagina = items.slice((actual - 1) * limit, actual * limit);
 
   const cargar = useCallback(async () => {
     setLoading(true);
@@ -63,84 +86,59 @@ function EstadoActual({ authCfg }) {
 
   return (
     <>
-      <div className="custodia-bitacora-toolbar">
-        <select value={tipoTramite} onChange={(e) => setTipoTramite(e.target.value)}>
-          <option value="Protocolito">Protocolito</option>
-          <option value="Escritura">Escritura</option>
-        </select>
-        <select value={estado} onChange={(e) => setEstado(e.target.value)}>
-          <option value="">Todos los estados</option>
-          <option value="CON_ABOGADO">Con abogado</option>
-          <option value="ENVIADO_A_RECEPCION">Enviado a recepción</option>
-          <option value="EN_RECEPCION">En recepción</option>
-          <option value="ENTREGADO_PENDIENTE_CONFIRMACION">Pendiente de confirmar</option>
-        </select>
-        <input
-          placeholder="Buscar por cliente, abogado o número…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          style={{ minWidth: 260 }}
-        />
+      <div className="ui-toolbar ui-filtros">
+        <Buscador label="Buscar" placeholder="Ej. Juan Pérez, Wilber, 14119…" value={q} onChange={setQ} sx={{ flex: 1, minWidth: 260 }} />
+        <Selector label="Tipo" textoVacio="Todos" sinBusqueda value={tipoTramite} onChange={setTipoTramite} opciones={TIPOS} />
+        <Selector label="Estado" textoVacio="Todos los estados" value={estado} onChange={setEstado} opciones={ESTADOS_FILTRO} sx={{ width: 240 }} />
       </div>
 
-      <div className="custodia-table-wrap">
-        <table className="custodia-table">
-          <thead>
-            <tr>
-              <th>Tipo</th>
-              <th>#</th>
-              <th>Cliente</th>
-              <th>Abogado asignado</th>
-              <th>Estado</th>
-              <th>Última actualización</th>
-              <th>Acción</th>
+      <Tabla
+        renglones={limit} clave={`${actual}-${limit}`} cargando={loading}
+        columnas={[
+          { titulo: "Tipo", ancho: "11%" }, { titulo: "#", ancho: "9%" }, { titulo: "Cliente", ancho: "17%" }, { titulo: "Abogado asignado", ancho: "16%" },
+          { titulo: "Estado", ancho: "16%" }, { titulo: "Actualizado", ancho: "11%" }, { titulo: "Acción", ancho: "20%" },
+        ]}
+      >
+        {pagina.map((it) => {
+          const info = estadoInfo(it.custodia?.estado);
+          const pendiente = it.custodia?.estado === "ENTREGADO_PENDIENTE_CONFIRMACION" && it.custodia?.abogadoNombre;
+          const ultima = `${it.custodia?.actualizadoPor ? `${it.custodia.actualizadoPor} · ` : ""}${fmtFechaHora(it.custodia?.actualizadoEn)}`;
+          return (
+            <tr key={`${it.tipoTramite}-${it.control}`}>
+              <td>{it.tipoTramite}</td>
+              <td><strong>#{it.control}</strong></td>
+              <td title={it.cliente}>{it.cliente || "—"}</td>
+              <td title={it.abogadoAsignado}>{it.abogadoAsignado || "—"}</td>
+              <td title={pendiente ? `${info.label} · ${it.custodia.abogadoNombre}` : info.label}>
+                <span key={it.custodia?.estado} className="ui-accion ui-cambia" style={{ background: info.bg, color: info.color }}>{info.label}</span>
+                {pendiente && <small className="ui-conteo"> {it.custodia.abogadoNombre}</small>}
+              </td>
+              <td className="ui-conteo" title={ultima}>{ultima}</td>
+              <td>
+                <CustodiaControl
+                  tipoTramite={it.tipoTramite}
+                  control={it.control}
+                  custodia={it.custodia}
+                  abogadoAsignado={it.abogadoAsignado}
+                  compact
+                  sinEstado
+                  onChanged={(nueva) =>
+                    setItems((prev) =>
+                      prev.map((p) =>
+                        p.tipoTramite === it.tipoTramite && p.control === it.control
+                          ? { ...p, custodia: nueva }
+                          : p
+                      )
+                    )
+                  }
+                />
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {items.map((it) => {
-              const info = estadoInfo(it.custodia?.estado);
-              return (
-                <tr key={`${it.tipoTramite}-${it.control}`}>
-                  <td>{it.tipoTramite}</td>
-                  <td>#{it.control}</td>
-                  <td>{it.cliente || "—"}</td>
-                  <td>{it.abogadoAsignado || "—"}</td>
-                  <td>
-                    <span style={{ color: info.color, fontWeight: 700 }}>{info.label}</span>
-                    {it.custodia?.estado === "ENTREGADO_PENDIENTE_CONFIRMACION" && it.custodia?.abogadoNombre && (
-                      <div style={{ fontSize: "0.8rem", color: "#6b7390" }}>{it.custodia.abogadoNombre}</div>
-                    )}
-                  </td>
-                  <td style={{ fontSize: "0.85rem", color: "#6b7390" }}>
-                    {it.custodia?.actualizadoPor ? `${it.custodia.actualizadoPor} · ` : ""}
-                    {fmtFechaHora(it.custodia?.actualizadoEn)}
-                  </td>
-                  <td>
-                    <CustodiaControl
-                      tipoTramite={it.tipoTramite}
-                      control={it.control}
-                      custodia={it.custodia}
-                      abogadoAsignado={it.abogadoAsignado}
-                      compact
-                      onChanged={(nueva) =>
-                        setItems((prev) =>
-                          prev.map((p) =>
-                            p.tipoTramite === it.tipoTramite && p.control === it.control
-                              ? { ...p, custodia: nueva }
-                              : p
-                          )
-                        )
-                      }
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {!loading && items.length === 0 && <div className="custodia-empty">Sin resultados.</div>}
-        {loading && <div className="custodia-empty">Cargando…</div>}
-      </div>
+          );
+        })}
+      </Tabla>
+
+      <Paginacion total={items.length} nombre="trámites" pagina={actual} paginas={totalPages} onPagina={setPage} porPagina={limit} onPorPagina={setLimit} />
     </>
   );
 }
@@ -150,10 +148,10 @@ function Historial({ authCfg }) {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [tipoTramite, setTipoTramite] = useState("Protocolito");
-  const [control, setControl] = useState("");
+  const [tipoTramite, setTipoTramite] = useState("");
+  const [q, setQ] = useState("");
   const [accion, setAccion] = useState("");
-  const limit = 50;
+  const [limit, setLimit] = usePreferencia("custodia.historial.porPagina", 15, [10, 15]);
 
   const cargar = useCallback(async () => {
     setLoading(true);
@@ -162,7 +160,7 @@ function Historial({ authCfg }) {
         ...authCfg,
         params: {
           tipoTramite: tipoTramite || undefined,
-          control: control || undefined,
+          q: q || undefined,
           accion: accion || undefined,
           page,
           limit,
@@ -177,82 +175,42 @@ function Historial({ authCfg }) {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tipoTramite, control, accion, page]);
+  }, [tipoTramite, q, accion, page, limit]);
 
   useEffect(() => {
     const t = setTimeout(cargar, 250);
     return () => clearTimeout(t);
   }, [cargar]);
 
-  useEffect(() => setPage(1), [tipoTramite, control, accion]);
+  useEffect(() => setPage(1), [tipoTramite, q, accion, limit]);
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   return (
     <>
-      <div className="custodia-bitacora-toolbar">
-        <select value={tipoTramite} onChange={(e) => setTipoTramite(e.target.value)}>
-          <option value="Protocolito">Protocolito</option>
-          <option value="Escritura">Escritura</option>
-        </select>
-        <input
-          placeholder="# de trámite"
-          value={control}
-          onChange={(e) => setControl(e.target.value)}
-          style={{ width: 140 }}
-        />
-        <select value={accion} onChange={(e) => setAccion(e.target.value)}>
-          <option value="">Todas las acciones</option>
-          {Object.entries(ACCION_LABEL).map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
+      <div className="ui-toolbar ui-filtros">
+        <Buscador label="Buscar" placeholder="Ej. 14119, Wilber, Juan Pérez…" value={q} onChange={setQ} sx={{ flex: 1, minWidth: 260 }} />
+        <Selector label="Tipo" textoVacio="Todos" sinBusqueda value={tipoTramite} onChange={setTipoTramite} opciones={TIPOS} />
+        <Selector label="Acción" textoVacio="Todas las acciones" value={accion} onChange={setAccion} opciones={ACCIONES} sx={{ width: 260 }} />
       </div>
 
-      <div className="custodia-table-wrap">
-        <table className="custodia-table">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Tipo</th>
-              <th>#</th>
-              <th>Acción</th>
-              <th>De</th>
-              <th>Para</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((ev) => (
-              <tr key={ev._id}>
-                <td>{fmtFechaHora(ev.createdAt)}</td>
-                <td>{ev.tipoTramite}</td>
-                <td>#{ev.control}</td>
-                <td>{ACCION_LABEL[ev.accion] || ev.accion}</td>
-                <td>{ev.deUsuarioNombre || "—"}</td>
-                <td>{ev.paraUsuarioNombre || "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!loading && items.length === 0 && <div className="custodia-empty">Sin movimientos.</div>}
-        {loading && <div className="custodia-empty">Cargando…</div>}
-      </div>
+      <Tabla
+        renglones={limit} clave={items[0]?._id || "vacio"} cargando={loading} vacio="Sin movimientos."
+        columnas={[{ titulo: "Fecha", ancho: "17%" }, { titulo: "Tipo", ancho: "11%" }, { titulo: "#", ancho: "8%" }, { titulo: "Acción", ancho: "22%" }, { titulo: "De", ancho: "21%" }, { titulo: "Para", ancho: "21%" }]}
+      >
+        {items.map((ev) => (
+          <tr key={ev._id}>
+            <td>{fmtFechaHora(ev.createdAt)}</td>
+            <td>{ev.tipoTramite}</td>
+            <td><strong>#{ev.control}</strong></td>
+            <td><span className="ui-accion">{ACCION_LABEL[ev.accion] || ev.accion}</span></td>
+            <td title={ev.deUsuarioNombre}>{ev.deUsuarioNombre || "—"}</td>
+            <td title={ev.paraUsuarioNombre}>{ev.paraUsuarioNombre || "—"}</td>
+          </tr>
+        ))}
+      </Tabla>
 
-      {totalPages > 1 && (
-        <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 12 }}>
-          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            ← Anterior
-          </button>
-          <span>
-            Página {page} de {totalPages}
-          </span>
-          <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-            Siguiente →
-          </button>
-        </div>
-      )}
+      <Paginacion total={total} nombre="movimientos" pagina={page} paginas={totalPages} onPagina={setPage} porPagina={limit} onPorPagina={setLimit} />
     </>
   );
 }

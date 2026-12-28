@@ -1,11 +1,12 @@
 // src/components/Protocolito.jsx
 import React, { useEffect, useRef, useState } from 'react';
+import { Flotante } from './ui/flotantes';
 import axios from 'axios';
 import { io } from 'socket.io-client';
 import { DataGrid } from '@mui/x-data-grid';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
-  Button, TextField, Menu, MenuItem
+  Button, Menu, MenuItem
 } from '@mui/material';
 
 import { useAuth } from '../auth/AuthContext';
@@ -15,7 +16,19 @@ import CustodiaControl from './custodia/CustodiaControl';
 
 import '../css/styles.css';
 import '../css/Protocolito.css';
+import '../css/Escrituras.css';
+import Boton from './ui/Boton';
+import Buscador from './ui/Buscador';
+import CalendarioForm from './ui/CalendarioForm';
+import CampoTexto from './ui/CampoTexto';
+import Selector from './ui/Selector';
+import Ventana, { Datos } from './ui/Ventana';
+import Presencia, { DialogoSuave } from './ui/Presencia';
+import useAltoDisponible from './ui/useAltoDisponible';
 import AvisoRiesgoCliente from './AvisoRiesgoCliente';
+import { confirmar } from './ui/dialogos';
+import AvisoVolumen from './ui/AvisoVolumen';
+import DescriptionIcon from '@mui/icons-material/Description';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010';
 // Socket.io toma la parte de la URL después del host como namespace, no como
@@ -357,6 +370,14 @@ const canJustifyRecibos =
   const [obsSaving, setObsSaving] = useState({});   // { [rowId]: boolean }
 
   const getRowKey = (r) => r?._id ?? r?.id ?? r?.numeroTramite;
+
+  // Renglón abierto en el panel de la derecha, ventana de alertas y alto de la tabla
+  const [elegida, setElegida] = useState(null);
+  const [alertasOpen, setAlertasOpen] = useState(false);
+  const [refTabla, altoTabla] = useAltoDisponible(16, 360);
+  // los renglones de la página se reparten el alto de la tabla: sin huecos ni barras
+  const [porPagina, setPorPagina] = useState(10);
+  const altoFila = Math.max(41, Math.min(66, Math.floor(((altoTabla || 0) - 96) / porPagina)));
 
   /** Guarda solo 'observaciones' usando tu PUT actual (requiere campos obligatorios) */
  const saveObs = async (id, fallbackRow) => {
@@ -730,7 +751,7 @@ const descargarPlantilla = (id) => {
   // Umbrales de la alerta automática de cambio de volumen (100/50/10 por
   // defecto, editables por ADMIN). El de "salto de volumen" (faltan=0) no
   // es editable: siempre existe, es el evento en sí.
-  const [umbralesAlerta, setUmbralesAlerta] = useState([100, 50, 10]);
+  const [, setUmbralesAlerta] = useState([100, 50, 10]);
   const [umbralesEdit, setUmbralesEdit] = useState('100, 50, 10');
   const [guardandoUmbrales, setGuardandoUmbrales] = useState(false);
 
@@ -1016,7 +1037,7 @@ const descargarPlantilla = (id) => {
 
   const onDelete = async (id) => {
     if (bloqueadoPorSoloLectura()) return;
-    if (!window.confirm('¿Eliminar este registro?')) return;
+    if (!await confirmar('¿Eliminar este registro?')) return;
     try {
       await axios.delete(`${API}/protocolito/${id}`);
       await fetchData();
@@ -1144,23 +1165,25 @@ const descargarPlantilla = (id) => {
   };
 
 
+  const custodiaEnLinea = window.innerWidth >= 1700 && !elegida;
+
   // columnas tabla principal
   const baseColumns = [
-    { field: 'numeroTramite', headerName: '# Trámite', width: 110, minWidth: 100, type: 'number' },
+    { field: 'numeroTramite', headerName: 'Trámite', width: 100, minWidth: 90, type: 'number', align: 'left', headerAlign: 'left' },
     {
       field: 'tipoTramite',
       headerName: 'Tipo de trámite',
-      flex: 0.9, minWidth: 160,
+      flex: 1, minWidth: 140,
       valueGetter: (p, row) => {
         const r = p?.row ?? row ?? {};
         return r.tipoTramite || r.motivo || r.servicio || r.accion || '—';
       }
     },
-    { field: 'cliente', headerName: 'Cliente', flex: 1.4, minWidth: 240 },
+    { field: 'cliente', headerName: 'Cliente', flex: 1.3, minWidth: 170 },
     {
       field: 'fecha',
       headerName: 'Fecha',
-      width: 120, minWidth: 110,
+      width: 100, minWidth: 90,
       renderCell: (params) => onlyDate(params?.row?.createdAt ?? params?.row?.fecha),
       sortComparator: (_v1, _v2, cellParams1, cellParams2) => {
         const ra = cellParams1?.row?.fecha;
@@ -1170,19 +1193,20 @@ const descargarPlantilla = (id) => {
         return (Number.isNaN(ta) ? 0 : ta) - (Number.isNaN(tb) ? 0 : tb);
       },
     },
-    { field: 'abogado', headerName: 'Abogado', width: 140, minWidth: 130 },
-     { field: 'volumen', headerName: 'Volumen', width: 110, minWidth: 90, type: 'number' }, // ✅ NUEVO
+    { field: 'abogado', headerName: 'Abogado', flex: 1, minWidth: 150 },
+     { field: 'volumen', headerName: 'Vol.', width: 70, minWidth: 60, type: 'number', align: 'left', headerAlign: 'left' },
     {
       field: 'custodia',
       headerName: 'Custodia',
-      width: 220,
-      minWidth: 200,
+      width: custodiaEnLinea ? 356 : 205,
+      minWidth: custodiaEnLinea ? 352 : 200,
       sortable: false,
       filterable: false,
       renderCell: (p) => {
         const row = p?.row ?? {};
         return (
           <CustodiaControl
+            compact={custodiaEnLinea}
             tipoTramite="Protocolito"
             control={row.numeroTramite}
             custodia={row.custodia}
@@ -1257,6 +1281,7 @@ const descargarPlantilla = (id) => {
           )}
           {canSeeReciboBtn && (
             <ReciboIndicator
+              key={r._id}
               row={r}
               openReciboPdf={openReciboPdf}
               isAbogado={isAbogado}
@@ -1374,17 +1399,18 @@ const descargarPlantilla = (id) => {
         return r?.id ?? r?._id ?? '';
       }
     },
-    { field: 'nombre', headerName: 'Cliente', flex: 1, minWidth: 220 },
+    { field: 'nombre', headerName: 'Cliente', flex: 1.3, minWidth: 240 },
     {
       field: 'abogado',
       headerName: 'Abogado',
-      width: 180,
+      flex: 1,
+      minWidth: 220,
       valueGetter: (p, row) => pickRowFromVG(p, row)?.abogado || '—'
     },
     {
       field: 'motivo',
       headerName: 'Motivo / Servicio',
-      width: 200,
+      width: 170,
       valueGetter: (p, row) => {
         const r = pickRowFromVG(p, row);
         return r?.motivo || r?.servicio || r?.accion || r?.tipoTramite || '—';
@@ -1393,22 +1419,43 @@ const descargarPlantilla = (id) => {
     {
       field: 'hora_llegada',
       headerName: 'Llegada',
-      width: 180,
+      width: 175,
       valueGetter: (p, row) => {
         const v = pickRowFromVG(p, row)?.hora_llegada;
-        return v ? new Date(v).toLocaleString() : '—';
+        return v ? new Date(v).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : '—';
       }
     },
     {
       field: 'pick',
-      headerName: 'Seleccionar',
-      width: 150,
+      headerName: '',
+      width: 90,
       sortable: false,
       renderCell: (p) => (
-        <button onClick={() => selectClienteFromPicker(p.row)}>Usar</button>
+        <Boton onClick={() => selectClienteFromPicker(p.row)}>Usar</Boton>
       )
     }
   ];
+
+  // En la tabla solo lo esencial; lo demás se ve en el panel del renglón elegido
+  const EN_TABLA = ['numeroTramite', 'tipoTramite', 'cliente', 'fecha', 'abogado', 'volumen', 'custodia'];
+  const columnasVisibles = Object.fromEntries(columns.map((c) => [c.field, EN_TABLA.includes(c.field)]));
+
+  const filaElegida = elegida == null ? null : rows.find((r) => String(getRowKey(r)) === elegida);
+  const columna = (campo) => columns.find((c) => c.field === campo);
+  const celda = (campo) => columna(campo)?.renderCell({ row: filaElegida, id: getRowKey(filaElegida) });
+
+  const avisoEnVentana = msg && msg.type !== 'ok' && (
+    <div className={`esc-aviso ${msg.type === 'warn' ? 'ojo' : ''}`} role="alert" onClick={() => setMsg(null)}>{msg.text}</div>
+  );
+
+  // Cada aviso es un renglón; por debajo se sigue guardando la misma lista separada por comas
+  const filasAlerta = umbralesEdit.split(',').map((v) => v.trim());
+  const cambiarFilas = (filas) => setUmbralesEdit(filas.join(', '));
+  const cuandoAvisa = (u) => {
+    if (!volInfo || !u) return '';
+    if (volInfo.faltan > u) return `en ${volInfo.faltan - u} trámite${volInfo.faltan - u === 1 ? '' : 's'}`;
+    return volInfo.faltan === u ? 'avisa ahora' : 'ya avisó';
+  };
 
   return (
     <div className="protocolito-container" style={{ padding: 16 }}>
@@ -1418,17 +1465,25 @@ const descargarPlantilla = (id) => {
         <span className="protocolito-title-line right" />
       </div>
 
-      {volInfo && (
-        <div
-          className={`protocolito-volumen-banner ${volInfo.faltan <= 20 ? 'alerta' : ''}`}
-          title={`El volumen ${volInfo.volumenActual + 1} empieza en el trámite #${volInfo.inicioSiguienteVolumen}`}
-        >
-          <span className="protocolito-volumen-banner-vol">Volumen {volInfo.volumenActual}</span>
-          <span className="protocolito-volumen-banner-txt">
-            Faltan <strong className="protocolito-volumen-numero">{volInfo.faltan}</strong> trámite{volInfo.faltan === 1 ? '' : 's'} para cambiar de volumen
-          </span>
-        </div>
-      )}
+      <AvisoVolumen
+        encabezado="Protocolito" Icono={DescriptionIcon}
+        volumen={volInfo ? volInfo.volumenActual : undefined}
+        faltan={volInfo?.faltan}
+        unidad="trámite"
+        avance={volInfo ? 100 - (volInfo.faltan / 1184) * 100 : undefined} // 1184 trámites por volumen, igual que el servidor
+        titulo={volInfo ? `El volumen ${volInfo.volumenActual + 1} empieza en el trámite #${volInfo.inicioSiguienteVolumen}` : ''}
+      >
+        {esAdmin && (
+          <div className="esc-tira-estado">
+            <Boton tipo="borde" onClick={() => setAlertasOpen(true)}>Alertas de volumen</Boton>
+            <span className={`esc-punto ${protocolitoHabilitado ? '' : 'apagado'}`} />
+            <span>Módulo <strong>{protocolitoHabilitado ? 'habilitado' : 'deshabilitado'}</strong></span>
+            <Boton tipo={protocolitoHabilitado ? 'peligro' : 'exito'} onClick={toggleCandado} ocupado={togglingCandado}>
+              {protocolitoHabilitado ? 'Deshabilitar' : 'Habilitar'}
+            </Boton>
+          </div>
+        )}
+      </AvisoVolumen>
 
       {soloLectura && (
         <div className="protocolito-candado-banner">
@@ -1440,77 +1495,13 @@ const descargarPlantilla = (id) => {
         </div>
       )}
 
-      {esAdmin && (
-        <div className="protocolito-candado-admin">
-          <span>
-            Estado del módulo: <strong>{protocolitoHabilitado ? 'Habilitado' : 'Deshabilitado'}</strong>
-          </span>
-          <button
-            className={`protocolito-candado-btn ${protocolitoHabilitado ? 'apagar' : 'encender'}`}
-            onClick={toggleCandado}
-            disabled={togglingCandado}
-          >
-            {togglingCandado
-              ? 'Actualizando…'
-              : protocolitoHabilitado ? '🔒 Deshabilitar Protocolito' : '🔓 Habilitar Protocolito'}
-          </button>
-        </div>
-      )}
-
-      {esAdmin && (
-        <div className="protocolito-alertas-admin">
-          <div className="protocolito-alertas-admin-titulo">
-            Alerta automática de cambio de volumen
-          </div>
-
-          <div className="protocolito-alertas-admin-estado">
-            {volInfo ? (
-              [...umbralesAlerta].sort((a, b) => b - a).map((u) => {
-                let estado;
-                if (volInfo.faltan > u) estado = `faltan ${volInfo.faltan - u} para esta alerta`;
-                else if (volInfo.faltan === u) estado = 'se dispara ahora mismo';
-                else estado = 'ya se disparó en este volumen';
-                return (
-                  <span key={u} className="protocolito-alertas-admin-pill">
-                    <strong>{u}</strong> restantes — {estado}
-                  </span>
-                );
-              })
-            ) : (
-              <span>Cargando estado…</span>
-            )}
-            <span className="protocolito-alertas-admin-pill fijo">
-              <strong>Salto de volumen</strong> — {volInfo?.faltan === 0 ? 'se dispara ahora mismo' : 'siempre se dispara al llegar a 0 (no editable)'}
-            </span>
-          </div>
-
-          <div className="protocolito-alertas-admin-edit">
-            <label>
-              Umbrales de preaviso (separados por coma):
-              <input
-                type="text"
-                value={umbralesEdit}
-                onChange={(e) => setUmbralesEdit(e.target.value)}
-                placeholder="100, 50, 10"
-              />
-            </label>
-            <button
-              className="protocolito-candado-btn encender"
-              onClick={guardarUmbrales}
-              disabled={guardandoUmbrales}
-            >
-              {guardandoUmbrales ? 'Guardando…' : 'Guardar umbrales'}
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Barra de acciones */}
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
+        <Buscador value={q} onChange={setQ} placeholder="Ej. 14119, Gael, poder, Wilber" sx={{ flex: 1, minWidth: 240, maxWidth: 520 }} />
         {canTakeProtocolito && (
-          <button className="btn btn-primary" onClick={startAdd} disabled={adding || editingId || soloLectura}>
+          <Boton tipo="primario" grande onClick={startAdd} disabled={!!(adding || editingId || soloLectura)}>
             + Agregar trámite
-          </button>
+          </Boton>
         )}
 
         {/* Importar Excel */}
@@ -1521,113 +1512,60 @@ const descargarPlantilla = (id) => {
           style={{ display: 'none' }}
           onChange={handleSelectFile}
         />
-        <button
-          className="btn btn-primary btn-excel"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={importing || soloLectura}
-        >
+        <Boton tipo="exito" grande onClick={() => fileInputRef.current?.click()} disabled={importing || soloLectura}>
           {importing ? 'Importando…' : 'Importar Excel'}
-        </button>
+        </Boton>
 
-        {/* Exportar */}
         {canExport && (
-          <Button variant="text" onClick={() => setExportOpen(true)}>
-            Exportar protocolito
-          </Button>
+          <Boton tipo="borde" grande onClick={() => setExportOpen(true)}>Exportar protocolito</Boton>
         )}
-
-        <input
-          type="text"
-          placeholder="Buscar por número, cliente, tipo o abogado"
-          value={q}
-          onChange={e => setQ(e.target.value)}
-          style={{ flex: 1, minWidth: 260, maxWidth: 520 }}
-        />
-        <button className='btn btn-primary' onClick={fetchData}>Actualizar</button>
+        <Boton tipo="borde" grande onClick={fetchData}>Actualizar</Boton>
       </div>
 
       {/* Mensajes */}
-      {msg && (
-        <div
-          style={{
-            marginBottom: 10,
-            padding: '8px 12px',
-            borderRadius: 8,
-            background: msg.type === 'ok' ? '#e8fff1' : msg.type === 'warn' ? '#fff9e6' : '#ffecec',
-            border: `1px solid ${msg.type === 'ok' ? '#62c28e' : msg.type === 'warn' ? '#f2c200' : '#e57373'}`
-          }}
-          onClick={() => setMsg(null)}
-        >
-          {msg.text}
-        </div>
-      )}
+      <Flotante mensaje={msg?.type === 'ok' ? msg.text : ''} disparo={msg} />
+      {avisoEnVentana}
 
-      {/* Panel de agregar */}
-      {adding && (
-        <div style={{
-          border: '1px solid #e3e7ee',
-          borderRadius: 14,
-          padding: 20,
-          marginBottom: 16,
-          background: '#fafbfd',
-          boxShadow: '0 1px 3px rgba(16,24,40,0.04)',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-            <span style={{ fontSize: 20 }}>📝</span>
-            <div style={{ fontWeight: 700, fontSize: 14.5, color: '#1a2233' }}>Nuevo trámite</div>
-          </div>
+      {/* Ventana de alta */}
+      <DialogoSuave
+        abierta={!!adding}
+        maxWidth="md" fullWidth aria-label="Nuevo trámite"
+        onClose={(_e, motivo) => { if (motivo !== 'backdropClick') onCancel('new'); }}
+      >
+        {() => (
+        <div className="esc-form esc-en-ventana">
+          {avisoEnVentana}
+          <div className="esc-form-titulo">Nuevo trámite</div>
 
           <AvisoRiesgoCliente clienteId={selectedCliente?._id || selectedCliente?.id} nombre={newRow.cliente} />
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#667085', letterSpacing: 0.3 }}>CLIENTE</span>
-              <Button
-                variant="outlined"
-                onClick={() => openPickerFor('new')}
-                style={{ height: 40, whiteSpace: 'nowrap', fontWeight: 700 }}
-              >
-                {selectedCliente ? 'Cambiar cliente' : 'Seleccionar cliente'}
-              </Button>
-            </div>
-
-            <input type="hidden" value={newRow.numeroTramite ? String(newRow.numeroTramite) : ''} readOnly />
-
-            <TextField
-              label="Tipo de trámite"
-              size="small"
-              value={newRow.tipoTramite || ''}
-              InputProps={{ readOnly: true }}
-              style={{ minWidth: 200 }}
-            />
-
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end', marginBottom: 12 }}>
+            <Boton tipo={selectedCliente ? 'borde' : 'primario'} grande onClick={() => openPickerFor('new')}>
+              {selectedCliente ? 'Cambiar cliente' : 'Seleccionar cliente'}
+            </Boton>
             {incluye(newRow.tipoTramite, 'poder') && (
-              <TextField
-                select
+              <Selector
                 label="Tipo de poder"
-                size="small"
                 value={newSubtipo}
-                onChange={(e) => {
-                  const v = e.target.value;
+                textoVacio="Sin especificar"
+                opciones={SUBTIPOS_BY_TIPO.poder.map((v) => ({ valor: v, texto: v }))}
+                onChange={(v) => {
                   setNewSubtipo(v);
                   setNewRow((prev) => {
                     const base = stripSubtipo(prev.tipoTramite || 'Poder');
                     return { ...prev, tipoTramite: v ? `${base} ${v}` : base };
                   });
                 }}
-                style={{ minWidth: 180 }}
-              >
-                <MenuItem value="">— Tipo de poder —</MenuItem>
-                {SUBTIPOS_BY_TIPO.poder.map((s) => (
-                  <MenuItem key={s} value={s}>{s}</MenuItem>
-                ))}
-              </TextField>
+              />
             )}
-
-            <TextField label="Cliente" size="small" value={newRow.cliente || ''} InputProps={{ readOnly: true }} style={{ minWidth: 200 }} />
-            <TextField label="Fecha" size="small" value={newRow.fecha || ''} InputProps={{ readOnly: true }} style={{ minWidth: 140 }} />
-            <TextField label="Abogado responsable" size="small" value={newRow.abogado || ''} InputProps={{ readOnly: true }} style={{ minWidth: 220 }} />
           </div>
+
+          <Datos filas={[
+            ['Cliente', newRow.cliente],
+            ['Tipo de trámite', newRow.tipoTramite],
+            ['Fecha', newRow.fecha],
+            ['Abogado responsable', newRow.abogado],
+          ]} />
 
           {/* Poder: documento Word ya redactado — la IA lo revisa pero no
               bloquea por el puntaje. Mismo mecanismo que en Escrituras. */}
@@ -1960,122 +1898,137 @@ const descargarPlantilla = (id) => {
             </DialogActions>
           </Dialog>
 
-          <div style={{
-            display: 'flex', justifyContent: 'flex-end', gap: 10,
-            marginTop: 20, paddingTop: 16, borderTop: '1px solid #e3e7ee',
-          }}>
-            <Button variant="outlined" onClick={() => onCancel('new')}>
-              Cancelar
-            </Button>
-            <Button variant="contained" onClick={onSaveNew} disabled={!selectedCliente || savingNew}>
+          <div className="esc-form-pie" style={{ marginTop: 16 }}>
+            <Boton tipo="borde" grande onClick={() => onCancel('new')}>Cancelar</Boton>
+            <Boton tipo="primario" grande onClick={onSaveNew} disabled={!selectedCliente} ocupado={savingNew}>
               {savingNew ? 'Guardando…' : 'Guardar'}
-            </Button>
+            </Boton>
           </div>
         </div>
-      )}
+        )}
+      </DialogoSuave>
 
-      {/* Panel de edición */}
-      {editingId && (
-        <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr 1.2fr 180px 220px auto', gap: 8, marginBottom: 12, background: '#f9fafb', padding: 8, borderRadius: 8 }}>
-          <input
-            type="number"
-            value={drafts[editingId]?.numeroTramite ?? ''}
-            onChange={e => onChangeDraft(editingId, 'numeroTramite', e.target.value)}
-            placeholder="# Trámite"
-          />
-          <input
-            type="text"
-            value={drafts[editingId]?.tipoTramite ?? ''}
-            onChange={e => onChangeDraft(editingId, 'tipoTramite', e.target.value)}
-            placeholder="Tipo de trámite"
-          />
+      {/* Ventana de edición */}
+      <DialogoSuave
+        abierta={!!editingId}
+        maxWidth="md" fullWidth aria-label="Editar trámite"
+        onClose={(_e, motivo) => { if (motivo !== 'backdropClick') onCancel(editingId); }}
+      >
+        {() => (
+        <div className="esc-form esc-form-editar esc-en-ventana">
+          {avisoEnVentana}
+          <div className="esc-form-titulo">Editar trámite #{drafts[editingId]?.numeroTramite ?? ''}</div>
 
-          {incluye(drafts[editingId]?.tipoTramite || '', 'poder') && (
-            <select
-              value={getSubtipoFromTipo(drafts[editingId]?.tipoTramite || '')}
-              onChange={(e) => {
-                const v = e.target.value;
-                setDrafts((prev) => {
-                  const cur = prev[editingId] || {};
-                  const base = stripSubtipo(cur.tipoTramite || 'Poder');
-                  return { ...prev, [editingId]: { ...cur, tipoTramite: v ? `${base} ${v}` : base } };
-                });
-              }}
-            >
-              <option value="">— Tipo de poder —</option>
-              {SUBTIPOS_BY_TIPO.poder.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          )}
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input
-              type="text"
-              value={drafts[editingId]?.cliente ?? ''}
-              onChange={e => onChangeDraft(editingId, 'cliente', e.target.value)}
-              placeholder="Nombre del cliente"
-              style={{ flex: 1 }}
-            />
-            <Button variant="outlined" onClick={() => openPickerFor(editingId)}>
-              Seleccionar cliente
-            </Button>
-          </div>
-          <input type="date" value={drafts[editingId]?.fecha ?? ''} onChange={e => onChangeDraft(editingId, 'fecha', e.target.value)} />
-          <input
-            type="text"
-            value={drafts[editingId]?.abogado ?? ''}
-            onChange={e => onChangeDraft(editingId, 'abogado', e.target.value)}
-            placeholder="Abogado responsable"
-          />
-
-          {isAdmin && (
-            <div style={{ gridColumn: '1 / -1' }}>
-              <textarea
-                rows={3}
-                placeholder="Observaciones (solo admin)"
-                value={drafts[editingId]?.observaciones ?? ''}
-                onChange={e => onChangeDraft(editingId, 'observaciones', e.target.value)}
-                style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid #ddd' }}
+          <label className="esc-campo"><span>Núm. de trámite</span>
+            <input type="number" value={drafts[editingId]?.numeroTramite ?? ''} onChange={e => onChangeDraft(editingId, 'numeroTramite', e.target.value)} />
+          </label>
+          <label className="esc-campo doble"><span>Tipo de trámite</span>
+            <input type="text" value={drafts[editingId]?.tipoTramite ?? ''} onChange={e => onChangeDraft(editingId, 'tipoTramite', e.target.value)} />
+          </label>
+          {incluye(drafts[editingId]?.tipoTramite || '', 'poder') ? (
+            <div className="esc-campo"><span>Tipo de poder</span>
+              <Selector
+                value={getSubtipoFromTipo(drafts[editingId]?.tipoTramite || '')}
+                textoVacio="Sin especificar"
+                opciones={SUBTIPOS_BY_TIPO.poder.map((v) => ({ valor: v, texto: v }))}
+                sx={{ minWidth: 0, width: '100%' }}
+                onChange={(v) => {
+                  setDrafts((prev) => {
+                    const cur = prev[editingId] || {};
+                    const base = stripSubtipo(cur.tipoTramite || 'Poder');
+                    return { ...prev, [editingId]: { ...cur, tipoTramite: v ? `${base} ${v}` : base } };
+                  });
+                }}
               />
             </div>
+          ) : <span />}
+
+          <div className="esc-campo doble" style={{ gridColumn: 'span 3' }}><span>Cliente</span>
+            <div className="esc-cliente">
+              <input type="text" value={drafts[editingId]?.cliente ?? ''} onChange={e => onChangeDraft(editingId, 'cliente', e.target.value)} />
+              <Boton onClick={() => openPickerFor(editingId)}>Cambiar cliente</Boton>
+            </div>
+          </div>
+          <CalendarioForm label="Fecha" value={drafts[editingId]?.fecha ?? ''} onChange={(v) => onChangeDraft(editingId, 'fecha', v)} />
+
+          <label className="esc-campo doble"><span>Abogado responsable</span>
+            <input type="text" value={drafts[editingId]?.abogado ?? ''} onChange={e => onChangeDraft(editingId, 'abogado', e.target.value)} />
+          </label>
+
+          {isAdmin && (
+            <label className="esc-campo" style={{ gridColumn: '1 / -1' }}><span>Observaciones (solo admin)</span>
+              <textarea rows={3} value={drafts[editingId]?.observaciones ?? ''} onChange={e => onChangeDraft(editingId, 'observaciones', e.target.value)} />
+            </label>
           )}
 
-          <div style={{ whiteSpace: 'nowrap' }}>
-            <button onClick={() => onSaveEdit(editingId)}>Guardar</button>
-            <button onClick={() => onCancel(editingId)} style={{ marginLeft: 8 }}>Cancelar</button>
+          <div className="esc-form-pie">
+            <Boton tipo="borde" grande onClick={() => onCancel(editingId)}>Cancelar</Boton>
+            <Boton tipo="primario" grande onClick={() => onSaveEdit(editingId)}>Guardar</Boton>
           </div>
         </div>
-      )}
+        )}
+      </DialogoSuave>
 
-      {/* Tabla principal */}
-      <div style={{ width: '100%', overflowX: 'auto' }}>
+      {/* Tabla principal y detalle del renglón */}
+      <div ref={refTabla} className="esc-zona" style={{ height: altoTabla, '--fila': `${altoFila}px` }}>
+        <div className="esc-zona-tabla">
         <DataGrid
           rows={visibleRows}
           getRowId={(row) =>
             row?._id ?? row?.id ?? row?.numeroTramite ?? `${row?.cliente}-${row?.fecha}`
           }
           columns={columns}
+          columnVisibilityModel={columnasVisibles}
           loading={loading}
-          getRowHeight={() => 'auto'} // la fila crece con el textarea
+          columnHeaderHeight={38}
+          onPaginationModelChange={(m) => setPorPagina(m.pageSize)}
+          getRowHeight={() => 'auto'}
           density="standard"
-          pageSizeOptions={[10, 25, 50, 100]}
+          pageSizeOptions={[10, 15]}
           initialState={{
-            pagination: { paginationModel: { pageSize: 25, page: 0 } },
+            pagination: { paginationModel: { pageSize: 10, page: 0 } },
             sorting: { sortModel: [{ field: 'fecha', sort: 'desc' }] }
           }}
           disableRowSelectionOnClick
+          onRowClick={(params, event) => {
+            // los botones del renglón hacen lo suyo; el segundo clic de un doble clic no cuenta
+            if (event.target.closest('button') || event.detail > 1) return;
+            const clave = String(getRowKey(params.row));
+            setElegida((actual) => (actual === clave ? null : clave));
+          }}
+          getRowClassName={(params) => (String(getRowKey(params.row)) === elegida ? 'row-elegida' : '')}
           sx={{
             border: '1px solid #eee',
             '& .MuiDataGrid-columnHeaders': { backgroundColor: '#f5f5f5' },
-            '& .MuiDataGrid-cell': { py: 0.5, alignItems: 'stretch' },
+            '& .MuiDataGrid-cell': { py: 0.75, minHeight: 52, display: 'flex', alignItems: 'center' },
             '& .MuiDataGrid-row': { maxHeight: 'unset' },
-            '& .MuiDataGrid-cellContent': {
-              overflow: 'visible',
-              whiteSpace: 'normal'
-            }
+            '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within, & .MuiDataGrid-columnHeader:focus, & .MuiDataGrid-columnHeader:focus-within': { outline: 'none' },
+            '& .MuiDataGrid-cellContent': { overflow: 'visible', whiteSpace: 'normal' }
           }}
         />
+        </div>
+
+        <Presencia abierta={!!filaElegida}>{() => (
+          <aside className="esc-panel">
+            <div className="esc-panel-cab">
+              <div>
+                <strong>Trámite #{filaElegida.numeroTramite ?? '—'}</strong>
+                <em>{columna('tipoTramite').valueGetter(undefined, filaElegida)}</em>
+              </div>
+              <button type="button" className="esc-panel-cerrar" onClick={() => setElegida(null)} aria-label="Cerrar detalle">×</button>
+            </div>
+
+            <p className="esc-panel-cliente">{filaElegida.cliente || '—'}</p>
+
+            <h4>Acciones</h4>
+            <div className="esc-panel-acciones">
+              {celda('plantillas')}
+              {columna('acciones') && celda('acciones')}
+            </div>
+
+            {columna('observaciones') && (<><h4>Observaciones</h4>{celda('observaciones')}</>)}
+          </aside>
+        )}</Presencia>
 
         <Menu anchorEl={tplAnchorEl} open={Boolean(tplAnchorEl)} onClose={closeTplMenu}>
           {tplRow?.poderInspeccion?.archivoPath && (
@@ -2101,238 +2054,197 @@ const descargarPlantilla = (id) => {
         </Menu>
       </div>
 
-      {/* Modal selector de clientes */}
-      <Dialog open={pickerOpen} onClose={() => setPickerOpen(false)} fullWidth maxWidth="md">
-        <DialogTitle>Seleccionar cliente (estatus: Iniciar trámite)</DialogTitle>
-        <DialogContent dividers>
-          <TextField
-            fullWidth size="small" placeholder="Buscar cliente…"
-            value={pickerQ} onChange={(e) => onChangePickerQ(e.target.value)} sx={{ mb: 2 }}
+      {/* Alertas de cambio de volumen (admin) */}
+      <Ventana
+        abierta={alertasOpen} onCerrar={() => setAlertasOpen(false)} ancho="xs"
+        titulo="Alertas de cambio de volumen"
+        subtitulo={volInfo ? `Volumen ${volInfo.volumenActual} · faltan ${volInfo.faltan} trámites para el siguiente` : 'Cargando estado…'}
+        acciones={<Boton tipo="primario" onClick={guardarUmbrales} ocupado={guardandoUmbrales}>{guardandoUmbrales ? 'Guardando…' : 'Guardar cambios'}</Boton>}
+      >
+        {avisoEnVentana}
+        <div className="alv-titulo">Avisar cuando falten</div>
+        {filasAlerta.map((valor, i) => (
+          <div className="alv-fila" key={i}>
+            <input
+              type="text" inputMode="numeric" value={valor} aria-label={`Aviso ${i + 1}: trámites que faltan`}
+              onChange={(e) => cambiarFilas(filasAlerta.map((v, j) => (j === i ? e.target.value.replace(/\D/g, '') : v)))}
+            />
+            <span className="alv-unidad">trámites</span>
+            <span className="alv-estado">{cuandoAvisa(Number(valor))}</span>
+            <button
+              type="button" className="alv-quitar" aria-label="Quitar este aviso" title="Quitar este aviso"
+              disabled={filasAlerta.length === 1}
+              onClick={() => cambiarFilas(filasAlerta.filter((_, j) => j !== i))}
+            >×</button>
+          </div>
+        ))}
+        <Boton tipo="borde" onClick={() => cambiarFilas([...filasAlerta, ''])} disabled={filasAlerta.includes('')}>+ Agregar aviso</Boton>
+        <p className="alv-fijo">Además, siempre avisa al llegar a 0, cuando cambia el volumen.</p>
+      </Ventana>
+
+      {/* Selector de clientes */}
+      <Ventana
+        abierta={pickerOpen} onCerrar={() => setPickerOpen(false)} ancho="lg"
+        titulo="Seleccionar cliente" subtitulo={pickerTarget === 'new'
+          ? 'Clic en un renglón para elegirlo. Solo clientes con estatus Iniciar o Finalizar trámite.'
+          : 'Clic en un renglón para elegirlo. También se toman su motivo y su abogado.'}
+      >
+        <Buscador value={pickerQ} onChange={onChangePickerQ} placeholder="Buscar por nombre, abogado o motivo" sx={{ mb: 1.5 }} />
+        <DataGrid
+          rows={pickerRows}
+          getRowId={(r) =>
+            r?._id ?? r?.id ?? r?.ID ?? r?.folio ?? `${r?.nombre}-${r?.hora_llegada}`
+          }
+          columns={pickerCols.filter((c) => !['id', 'pick'].includes(c.field))}
+          loading={pickerLoading}
+          autoHeight
+          density="compact"
+          pageSizeOptions={[10, 15]}
+          initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+          disableRowSelectionOnClick
+          onRowClick={(params) => selectClienteFromPicker(params.row)}
+          sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' }, '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': { outline: 'none' } }}
+        />
+      </Ventana>
+
+      {/* Exportar */}
+      <Ventana
+        abierta={exportOpen} onCerrar={() => setExportOpen(false)} titulo="Exportar protocolito"
+        acciones={<>
+          <Boton tipo="primario" onClick={() => handleExport('excel')}>Exportar Excel</Boton>
+          <Boton onClick={() => handleExport('pdf')}>Exportar PDF</Boton>
+        </>}
+      >
+        <div className="esc-ventana-campos">
+          <div className="esc-ventana-dos">
+            <CalendarioForm label="Desde" value={filtroFrom} onChange={setFiltroFrom} />
+            <CalendarioForm label="Hasta" value={filtroTo} onChange={setFiltroTo} />
+          </div>
+          <CampoTexto label="Cliente (contiene)" placeholder="Ej. Juan Pérez" value={filtroCliente} onChange={setFiltroCliente} />
+          <Selector
+            label="Abogado" value={filtroAbogado} onChange={setFiltroAbogado}
+            textoVacio={abogadosLoading ? 'Cargando…' : 'Todos'}
+            opciones={abogadosOpts.map((n) => ({ valor: n, texto: n }))}
           />
-          <div style={{ width: '100%' }}>
-            <DataGrid
-              rows={pickerRows}
-              getRowId={(r) =>
-                r?._id ?? r?.id ?? r?.ID ?? r?.folio ?? `${r?.nombre}-${r?.hora_llegada}-${Math.random()}`
-              }
-              columns={pickerCols}
-              loading={pickerLoading}
-              autoHeight
-              pageSizeOptions={[5, 10, 25]}
-              initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-              disableRowSelectionOnClick
-              onRowDoubleClick={(params) => selectClienteFromPicker(params.row)}
-            />
-          </div>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setPickerOpen(false)}>Cerrar</Button>
-        </DialogActions>
-      </Dialog>
+        </div>
+      </Ventana>
 
-      {/* Modal Exportar protocolito */}
-      <Dialog open={exportOpen} onClose={() => setExportOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Exportar protocolito</DialogTitle>
-        <DialogContent dividers>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <TextField label="Desde" type="date" size="small" InputLabelProps={{ shrink: true }} value={filtroFrom} onChange={(e) => setFiltroFrom(e.target.value)} />
-              <TextField label="Hasta" type="date" size="small" InputLabelProps={{ shrink: true }} value={filtroTo} onChange={(e) => setFiltroTo(e.target.value)} />
-            </div>
-            <TextField label="Cliente (contiene)" placeholder="Ej. Juan Pérez" size="small" value={filtroCliente} onChange={(e) => setFiltroCliente(e.target.value)} />
-            <TextField select label="Abogado" size="small" value={filtroAbogado} onChange={(e) => setFiltroAbogado(e.target.value)} helperText="Selecciona un abogado para filtrar">
-              <MenuItem value="">(Todos)</MenuItem>
-              {abogadosLoading ? (
-                <MenuItem disabled>Cargando…</MenuItem>
-              ) : (
-                abogadosOpts.map((nombre) => (
-                  <MenuItem key={nombre} value={nombre}>{nombre}</MenuItem>
-                ))
-              )}
-            </TextField>
-          </div>
-        </DialogContent>
-        <DialogActions style={{ justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Button variant="contained" onClick={() => handleExport('excel')}>Exportar Excel</Button>
-            <Button variant="outlined" onClick={() => handleExport('pdf')}>Exportar PDF</Button>
-          </div>
-          <Button onClick={() => setExportOpen(false)}>Cerrar</Button>
-        </DialogActions>
-      </Dialog>
+      {/* Entregar */}
+      <Ventana
+        abierta={deliverOpen} onCerrar={closeDeliver} titulo="Entregar trámite" tono="verde"
+        acciones={<Boton tipo="primario" onClick={confirmDeliver} ocupado={deliverLoading}>{deliverLoading ? 'Entregando…' : 'Entregar'}</Boton>}
+      >
+        {avisoEnVentana}
+        <div className="esc-ventana-campos">
+          <Datos filas={[['Cliente', deliverRow?.cliente || '—'], ['Número de trámite', deliverRow?.numeroTramite ?? '—']]} />
+          <CampoTexto label="Teléfono" value={deliverPhone} onChange={setDeliverPhone} helperText="Para contactar al cliente al momento de entrega" />
+          <CampoTexto label="Notas" renglones={2} value={deliverNotes} onChange={setDeliverNotes} />
+        </div>
+      </Ventana>
 
-      {/* Modal de Entregar */}
-      <Dialog open={deliverOpen} onClose={closeDeliver} fullWidth maxWidth="sm">
-        <DialogTitle>Entregar trámite</DialogTitle>
-        <DialogContent dividers>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <TextField label="Cliente" size="small" value={deliverRow?.cliente || '—'} InputProps={{ readOnly: true }} />
-            <TextField label="Número de trámite" size="small" value={deliverRow?.numeroTramite ?? '—'} InputProps={{ readOnly: true }} />
-            <TextField label="Teléfono" size="small" value={deliverPhone} onChange={(e) => setDeliverPhone(e.target.value)} helperText="Para contactar al cliente al momento de entrega" />
-            <TextField label="Notas" size="small" multiline minRows={2} value={deliverNotes} onChange={(e) => setDeliverNotes(e.target.value)} />
-          </div>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={closeDeliver}>Cancelar</Button>
-          <Button variant="contained" onClick={confirmDeliver} disabled={deliverLoading}>
-            {deliverLoading ? 'Entregando…' : 'Entregar'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {/* Cuando no hay recibo */}
+      <Ventana abierta={missingOpen} onCerrar={closeMissing} titulo="Este trámite no tiene recibo">
+        <div className="esc-ventana-campos">
+          <Datos filas={[['Trámite', missingRow?.numeroTramite ?? '—'], ['Cliente', missingRow?.cliente ?? '—']]} />
+          <Boton tipo="primario" grande fullWidth onClick={() => { closeMissing(); goToGenerarRecibo(missingRow); }}>
+            Generar recibo
+          </Boton>
+          <Boton grande fullWidth onClick={() => {
+            setAttachQ('');
+            setAttachRows([]);
+            setAttachSelectedId(null);
+            setAttachOpen(true);
+            searchReceipts('');
+          }}>
+            Adjuntar recibo existente
+          </Boton>
+          {canJustifyRecibos && (
+            <Boton tipo="borde" grande fullWidth onClick={() => setJustifyOpen(true)}>Capturar justificante (sin recibo)</Boton>
+          )}
+        </div>
+      </Ventana>
 
-      {/* Modal: opciones cuando NO hay recibo */}
-      <Dialog open={missingOpen} onClose={closeMissing} fullWidth maxWidth="sm">
-        <DialogTitle>Este trámite no tiene recibo</DialogTitle>
-        <DialogContent dividers>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div><b>Trámite:</b> {missingRow?.numeroTramite ?? '—'}</div>
-            <div><b>Cliente:</b> {missingRow?.cliente ?? '—'}</div>
-            <div style={{ display: 'grid', gap: 8 }}>
-  <Button
-    variant="contained"
-    onClick={() => {
-      closeMissing();
-      goToGenerarRecibo(missingRow);
-    }}
-  >
-    Generar recibo
-  </Button>
+      <Ventana
+        abierta={attachOpen} onCerrar={() => setAttachOpen(false)} ancho="md"
+        titulo="Adjuntar recibo existente"
+        subtitulo={`Trámite #${missingRow?.numeroTramite ?? '—'} · ${missingRow?.cliente ?? '—'}`}
+        acciones={<Boton tipo="primario" onClick={linkReceipt} disabled={!attachSelectedId}>Vincular a este trámite</Boton>}
+      >
+        {avisoEnVentana}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+          <Buscador
+            value={attachQ} onChange={setAttachQ} placeholder="Buscar por folio, cliente o fecha (AAAA-MM-DD)" sx={{ flex: 1 }}
+            onKeyDown={(e) => e.key === 'Enter' && searchReceipts(attachQ)}
+          />
+          <Boton tipo="borde" grande onClick={() => searchReceipts(attachQ)} ocupado={attachLoading}>
+            {attachLoading ? 'Buscando…' : 'Buscar'}
+          </Boton>
+        </div>
+        <DataGrid
+          rows={attachRows}
+          getRowId={(r) => r.id || r._id}
+          columns={[
+            { field: 'folio', headerName: 'Folio', width: 120 },
+            { field: 'cliente', headerName: 'Cliente', flex: 1, minWidth: 200 },
+            {
+              field: 'fecha', headerName: 'Fecha', width: 120,
+              valueGetter: (_v, row) => (row?.fecha ? new Date(row.fecha).toLocaleDateString('es-MX') : '—')
+            },
+            {
+              field: 'total', headerName: 'Total', width: 120,
+              valueGetter: (_v, row) => (row?.total != null) ? Number(row.total).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' }) : '—'
+            },
+            {
+              field: 'controles', headerName: 'Vinculados', width: 110,
+              valueGetter: (_v, row) => Array.isArray(row?.controls) ? row.controls.length : 0
+            }
+          ]}
+          autoHeight loading={attachLoading} density="compact"
+          pageSizeOptions={[10, 15]}
+          initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
+          disableRowSelectionOnClick
+          onRowClick={(params) => setAttachSelectedId(params.id)}
+          getRowClassName={(params) => (params.id === attachSelectedId ? 'row-elegida' : '')}
+          sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' }, '& .row-elegida': { background: '#dbeafe' }, '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': { outline: 'none' } }}
+        />
+      </Ventana>
 
-  <Button
-    variant="outlined"
-    onClick={() => {
-      setAttachQ('');
-      setAttachRows([]);
-      setAttachSelectedId(null);
-      setAttachOpen(true);
-      searchReceipts('');
-    }}
-  >
-    Adjuntar recibo existente
-  </Button>
+      <Ventana
+        abierta={justifyOpen} onCerrar={() => setJustifyOpen(false)}
+        titulo="Justificante: no se ha generado recibo" subtitulo={`Trámite #${missingRow?.numeroTramite ?? '—'}`}
+        acciones={<Boton
+          tipo="primario"
+          onClick={async () => {
+            if (bloqueadoPorSoloLectura()) return;
+            try {
+              await axios.post(`${API}/protocolito/${missingRow._id}/justificante`, { motivo: justifyText });
+              setJustifyOpen(false);
+              setMsg({ type: 'ok', text: 'Justificante guardado y estatus actualizado a JUSTIFICADO.' });
+              setJustifyText('');
+              setMissingOpen(false);
+              await fetchData();
+            } catch (e) {
+              setMsg({ type: 'error', text: e?.response?.data?.mensaje || 'No se pudo guardar el justificante' });
+            }
+          }}
+          disabled={!justifyText?.trim() || soloLectura}
+        >
+          Guardar justificante
+        </Boton>}
+      >
+        {avisoEnVentana}
+        <CampoTexto label="Motivo / Justificación" renglones={3} value={justifyText} onChange={setJustifyText} placeholder="Ejemplo: Falta documentación, pago en validación, etc." />
+      </Ventana>
 
-  {canJustifyRecibos && (
-    <Button variant="text" onClick={() => setJustifyOpen(true)}>
-      Capturar justificante (sin recibo)
-    </Button>
-  )}
-</div>
-          </div>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={closeMissing}>Cerrar</Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={attachOpen} onClose={() => setAttachOpen(false)} fullWidth maxWidth="md">
-        <DialogTitle>Adjuntar recibo existente</DialogTitle>
-        <DialogContent dividers>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div><b># Trámite:</b> {missingRow?.numeroTramite ?? '—'} · <b>Cliente:</b> {missingRow?.cliente ?? '—'}</div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <TextField fullWidth size="small" placeholder="Buscar por folio, cliente o fecha (YYYY-MM-DD)…"
-                value={attachQ} onChange={(e) => setAttachQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && searchReceipts(attachQ)} />
-              <Button variant="outlined" onClick={() => searchReceipts(attachQ)} disabled={attachLoading}>
-                {attachLoading ? 'Buscando…' : 'Buscar'}
-              </Button>
-            </div>
-            <div style={{ width: '100%' }}>
-              <DataGrid
-                rows={attachRows}
-                getRowId={(r) => r.id || r._id}
-                columns={[
-                  { field: 'folio', headerName: 'Folio', width: 120 },
-                  { field: 'cliente', headerName: 'Cliente', flex: 1, minWidth: 220 },
-                  {
-                    field: 'fecha', headerName: 'Fecha', width: 130,
-                    valueGetter: (p) => (p?.row?.fecha ? new Date(p.row.fecha).toLocaleDateString('es-MX') : '—')
-                  },
-                  {
-                    field: 'total', headerName: 'Total', width: 120,
-                    valueGetter: (p) => (p?.row?.total != null) ? `$ ${Number(p.row.total).toFixed(2)}` : '—'
-                  },
-                  {
-                    field: 'controles', headerName: '# Trámites vinculados', width: 190,
-                    valueGetter: (p) => Array.isArray(p?.row?.controls) ? p.row.controls.length : 0
-                  }
-                ]}
-                autoHeight loading={attachLoading}
-                pageSizeOptions={[5, 10, 25]}
-                initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-                disableRowSelectionOnClick
-                onRowClick={(params) => setAttachSelectedId(params.id)}
-                getRowClassName={(params) => (params.id === attachSelectedId ? 'row-selected' : '')}
-              />
-            </div>
-          </div>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setAttachOpen(false)}>Cancelar</Button>
-          <Button variant="contained" onClick={linkReceipt} disabled={!attachSelectedId}>
-            Vincular a este trámite
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={justifyOpen} onClose={() => setJustifyOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Justificante: no se ha generado recibo</DialogTitle>
-        <DialogContent dividers>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div><b># Trámite:</b> {missingRow?.numeroTramite ?? '—'}</div>
-            <TextField
-              label="Motivo / Justificación" size="small" multiline minRows={3}
-              value={justifyText} onChange={(e) => setJustifyText(e.target.value)}
-              placeholder="Ejemplo: Falta documentación, pago en validación, etc."
-            />
-          </div>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setJustifyOpen(false)}>Cancelar</Button>
-          <Button
-            variant="contained"
-            onClick={async () => {
-              if (bloqueadoPorSoloLectura()) return;
-              try {
-                await axios.post(`${API}/protocolito/${missingRow._id}/justificante`, { motivo: justifyText });
-                setJustifyOpen(false);
-                setMsg({ type: 'ok', text: 'Justificante guardado y estatus actualizado a JUSTIFICADO.' });
-                setJustifyText('');
-                setMissingOpen(false);
-                await fetchData();
-              } catch (e) {
-                setMsg({ type: 'error', text: e?.response?.data?.mensaje || 'No se pudo guardar el justificante' });
-              }
-            }}
-            disabled={!justifyText?.trim() || soloLectura}
-          >
-            Guardar justificante
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={justifyViewOpen} onClose={() => setJustifyViewOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Justificante del trámite</DialogTitle>
-        <DialogContent dividers>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div><b># Trámite:</b> {justifyViewRow?.numeroTramite ?? '—'}</div>
-            <div><b>Cliente:</b> {justifyViewRow?.cliente ?? '—'}</div>
-            <TextField
-              label="Motivo / Justificación" size="small" multiline minRows={3}
-              value={justifyViewRow?.justificante_text || '—'} InputProps={{ readOnly: true }}
-            />
-            <div style={{ fontSize: 12, color: '#666' }}>
-              <b>Capturado por:</b> {justifyViewRow?.justificante_by || '—'} ·{' '}
-              <b>Fecha:</b>{' '}
-              {justifyViewRow?.justificante_at
-                ? new Date(justifyViewRow.justificante_at).toLocaleString('es-MX')
-                : '—'}
-            </div>
-          </div>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setJustifyViewOpen(false)}>Cerrar</Button>
-        </DialogActions>
-      </Dialog>
+      <Ventana abierta={justifyViewOpen} onCerrar={() => setJustifyViewOpen(false)} titulo="Justificante del trámite">
+        <Datos filas={[
+          ['Trámite', justifyViewRow?.numeroTramite ?? '—'],
+          ['Cliente', justifyViewRow?.cliente ?? '—'],
+          ['Motivo / Justificación', justifyViewRow?.justificante_text || '—'],
+          ['Capturado por', justifyViewRow?.justificante_by || '—'],
+          ['Fecha', justifyViewRow?.justificante_at ? new Date(justifyViewRow.justificante_at).toLocaleString('es-MX') : '—'],
+        ]} />
+      </Ventana>
     </div>
   );
 }

@@ -3,8 +3,12 @@
 // sistema (útil justo después de un despliegue).
 import React, { useState } from "react";
 import axios from "axios";
-import { Button } from "@mui/material";
+import { Alert, } from "@mui/material";
+import SystemUpdateAltIcon from "@mui/icons-material/SystemUpdateAlt";
+import Boton from "../ui/Boton";
+import { Flotante } from "../ui/flotantes";
 import { useAuth } from "../../auth/AuthContext";
+import { confirmar } from '../ui/dialogos';
 
 const API = process.env.REACT_APP_API_URL || "http://localhost:8010/api";
 
@@ -15,7 +19,7 @@ export default function SistemaTab() {
   const [error, setError] = useState("");
 
   const forzar = async () => {
-    if (!window.confirm("¿Pedir a TODOS los usuarios conectados que actualicen el sistema? Verán una cuenta regresiva de 30 segundos y se recargará su pantalla.")) return;
+    if (!await confirmar("¿Pedir a TODOS los usuarios conectados que actualicen el sistema? Verán una cuenta regresiva de 30 segundos y se recargará su pantalla.")) return;
     setEnviando(true); setMsg(""); setError("");
     try {
       const { data } = await axios.post(
@@ -32,18 +36,19 @@ export default function SistemaTab() {
   };
 
   return (
-    <div style={{ padding: "16px 4px", maxWidth: 640 }}>
-      <h3 style={{ marginTop: 0 }}>Actualizar el sistema en todas las computadoras</h3>
-      <p style={{ color: "#475569" }}>
+    <div className="ui-card">
+      <span className="ui-card-icono"><SystemUpdateAltIcon /></span>
+      <h3>Actualizar el sistema en todas las computadoras</h3>
+      <p>
         Después de publicar una versión nueva, cada computadora detecta sola el cambio y muestra
         una barra para actualizar. Si necesitas que todos actualicen ahora mismo, usa este botón:
         verán una cuenta regresiva de 30 segundos y su pantalla se recargará sola.
       </p>
-      <Button variant="contained" color="warning" onClick={forzar} disabled={enviando}>
+      <Boton tipo="aviso" grande startIcon={<SystemUpdateAltIcon />} ocupado={enviando} listo={!!msg} onClick={forzar}>
         {enviando ? "Enviando…" : "Forzar actualización a todos"}
-      </Button>
-      {msg && <p style={{ color: "#166534" }}>{msg}</p>}
-      {error && <p style={{ color: "#b91c1c" }}>{error}</p>}
+      </Boton>
+      <Flotante mensaje={msg} />
+      {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
     </div>
   );
 }

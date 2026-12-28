@@ -49,7 +49,8 @@ function conPendientes(b, documentos = []) {
   const propios = documentos.filter((d) => d.personaId === String(b._id));
   return {
     ...b,
-    faltantes: b.presentado ? camposFaltantes(b.datos || {}) : [],
+    // el tipo de acto es del trámite del cliente; el beneficiario no lo captura
+    faltantes: b.presentado ? camposFaltantes(b.datos || {}).filter((f) => f !== 'Tipo de acto u operación') : [],
     documentos: b.presentado ? checklistDocumentos(b.datos || {}, propios) : [],
   };
 }
