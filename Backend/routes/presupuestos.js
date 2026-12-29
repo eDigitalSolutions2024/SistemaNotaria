@@ -4,7 +4,6 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const axios = require("axios");
-const { uploadMediaFromUrl, sendDocumentTemplate } = require("../services/whatsapp");
 
 const Presupuesto = require('../models/Presupuesto');
 const PresupuestoVersion = require('../models/PresupuestoVersion');
@@ -509,49 +508,8 @@ router.post("/", auth, async (req, res) => {
     // ✅ responde rápido al frontend
     res.status(201).json(presupuesto);
 
-    // ===== lo demás igual (WhatsApp) =====
-    const total = Number(presupuesto.totalPresupuesto || 0);
-    if (total <= 100000) return;
-
-    const notarioPhones = [
-      process.env.NOTARIO_PHONE,
-      process.env.NOTARIO_PHONE_2,
-      process.env.NOTARIO_PHONE_3,
-      process.env.NOTARIO_PHONE_4,
-    ].filter(Boolean);
-
-    // Self-fetch (mismo proceso/máquina): usar el puerto real del backend,
-    // no una IP/puerto fijo que puede desincronizarse entre entornos.
-    const baseUrl = process.env.PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 8010}`;
-    const pdfUrl = `${baseUrl}/api/presupuestos/${presupuesto._id}/pdf`;
-
-    setImmediate(async () => {
-      try {
-        const up = await uploadMediaFromUrl({
-          fileUrl: pdfUrl,
-          mimeType: "application/pdf",
-        });
-        console.log("✅ Media subido:", up?.id);
-
-        const bodyParams = [money(total), nombreCliente || '—', responsableReal];
-
-        for (const phone of notarioPhones) {
-          try {
-            const sent = await sendDocumentTemplate({
-              to: phone,
-              mediaId: up.id,
-              filename: `presupuesto_${presupuesto._id}.pdf`,
-              bodyParams,
-            });
-            console.log(`✅ WhatsApp/PDF enviado a ${phone}:`, sent);
-          } catch (e) {
-            console.error(`⚠️ WhatsApp/PDF falló para ${phone}:`, e?.response?.data || e.message);
-          }
-        }
-      } catch (e) {
-        console.error("⚠️ WhatsApp/PDF falló al subir el media (no afecta guardado):", e?.response?.data || e.message);
-      }
-    });
+    // El presupuesto ya no avisa por WhatsApp al crearse: llega junto con el recibo
+    // de la Escritura (ver utils/enviarReciboWpp.js).
   } catch (err) {
     console.error("Error al crear presupuesto:", err);
     if (!res.headersSent) {
