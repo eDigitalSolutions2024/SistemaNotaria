@@ -22,7 +22,6 @@ function tipoPoder(texto) {
 }
 
 const IDENTIFICACION = { etiqueta: 'Identificación oficial vigente', categorias: ['Identificación'] };
-const CURP = { etiqueta: 'CURP', categorias: ['CURP'] };
 const CONSTANCIA = { etiqueta: 'Constancia de Situación Fiscal', categorias: ['Const. Sit. Fiscal'] };
 const ESCRITURA = { etiqueta: 'Escritura (antecedente)', categorias: ['Escrituras (antecedente)'] };
 const DEFUNCION = { etiqueta: 'Acta de defunción', categorias: ['Acta de defunción'] };
@@ -43,23 +42,9 @@ const TIPOS = {
 
 const unicos = (lista) => [...new Map([...lista].sort((x, y) => Number(!x.opcional) - Number(!y.opcional)).map((d) => [d.etiqueta, d])).values()];
 
-// Ratificación de firmas (requisitos de la notaría): documento original con las
-// firmas, identificación del solicitante, CURP y datos generales.
-const ORIGINAL = { etiqueta: 'Documento original a ratificar', categorias: ['Documento a ratificar'] };
-const esRatificacion = (texto) => /ratific|^rat(if|f)?\b/.test(normal(texto));
-const RATIFICACION = {
-  sinDefinir: false,
-  titulo: 'Ratificación de firmas',
-  nota: 'También se llenan los datos generales. Los demás documentos son opcionales.',
-  delTramite: [ORIGINAL],
-  // al testigo solo se le pide identificarse
-  basicos: (rol) => (rol === 'Testigo' ? [IDENTIFICACION] : [IDENTIFICACION, CURP]).map((d) => ({ ...d, delTipo: true })),
-};
-
-/** La lista que aplica cuando TODOS los trámites son de un mismo grupo con lista; si no, null. */
+/** La lista que aplica cuando TODOS los trámites son de un poder; si no, null. */
 function reglaBasica(tramites = []) {
   const textos = tramites.map(normal).filter(Boolean);
-  if (textos.length && textos.every(esRatificacion)) return RATIFICACION;
   const claves = textos.map(tipoPoder);
   if (!claves.length || claves.includes(null)) return null;
   // si ya se sabe el tipo, el "PODER" a secas no agrega nada

@@ -50,7 +50,7 @@ const MAX_ARCHIVOS = 20;            // por lote
 
 const CATEGORIAS = [
   'Escrituras (antecedente)', 'Identificación', 'CURP', 'Acta de nacimiento',
-  'Acta de matrimonio', 'Acta de defunción', 'Documento a ratificar', 'Const. Sit. Fiscal', 'Contrato de fideicomiso', 'Documento migratorio', 'Plano y avalúo', 'Zonificación',
+  'Acta de matrimonio', 'Acta de defunción', 'Const. Sit. Fiscal', 'Contrato de fideicomiso', 'Documento migratorio', 'Plano y avalúo', 'Zonificación',
   'Predial', 'Agua', 'Luz', 'Poder', 'Constancias judiciales', 'Subdivisión',
   'Oficial', 'Comprobante de domicilio', 'Acta constitutiva',
   'Constancia Beneficiario Controlador', 'Soporte Beneficiario Controlador',

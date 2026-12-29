@@ -70,11 +70,11 @@ function Persona({ p, puedeEditar, onCompletar, onSubir, onHistorial }) {
           <span className={`exp-contador ${listos < docs.length ? 'falta' : 'ok'}`}>{listos} de {docs.length}</span>
         </div>
         <div>
-          <div className="exp-chips"><Documentos lista={p.documentos || []} /></div>
+          <div><Documentos lista={p.documentos || []} /></div>
           {(p.beneficiarios || []).map((b) => (
             <div key={b.id} style={{ marginTop: 8 }}>
               <div className="exp-tenue" style={{ marginBottom: 4 }}>Beneficiario Controlador: <b>{b.nombre}</b></div>
-              <div className="exp-chips"><Documentos lista={b.documentos} /></div>
+              <div><Documentos lista={b.documentos} /></div>
             </div>
           ))}
         </div>
@@ -201,16 +201,6 @@ export default function ResumenExpediente({ exp, puedeEditar, onCompletar, onSub
         </div>
       )}
 
-      {exp.reglaTramite && (
-        <div className="exp-card">
-          <div className="exp-bloque-titulo"><span>{exp.reglaTramite.titulo}</span></div>
-          {(exp.reglaTramite.documentos || []).filter((d) => !d.ok && !d.opcional).map((d) => (
-            <div key={d.etiqueta} className="exp-item falta"><ErrorOutlineIcon fontSize="small" /><span>Falta del trámite: {d.etiqueta}</span></div>
-          ))}
-          <div className="exp-tenue">{exp.reglaTramite.nota}</div>
-        </div>
-      )}
-
       {documentosFaltantes(exp).length > 0 && (
         <div className="exp-card">
           <div className="exp-bloque-titulo"><span>Documentos que faltan</span></div>
@@ -240,7 +230,7 @@ export default function ResumenExpediente({ exp, puedeEditar, onCompletar, onSub
           {exp.beneficiarios.map((b) => (
             <div key={b.id} style={{ marginBottom: 8 }}>
               <div style={{ fontSize: 14 }}><b>{b.nombre}</b> <span className="exp-tenue">· {b.presentado ? 'Se presentó' : 'Pendiente de presentarse'}</span></div>
-              <div className="exp-chips"><Documentos lista={b.documentos} /></div>
+              <div><Documentos lista={b.documentos} /></div>
             </div>
           ))}
           <Boton onClick={onSubir} sx={{ mt: 1 }}>Subir documento</Boton>
