@@ -39,7 +39,7 @@ function generarHTMLDatosGenerales(pdfData) {
   // 🔹 Cargar logo en base64
   let logoSrc = '';
   try {
-    const logoPath = path.join(__dirname, 'asstes', 'logo.png'); // ajusta el nombre si usas otro
+    const logoPath = path.join(__dirname, 'asstes', 'logo-n17.png'); // ajusta el nombre si usas otro
     if (fs.existsSync(logoPath)) {
       const imageBuffer = fs.readFileSync(logoPath);
       const base64Image = imageBuffer.toString('base64');

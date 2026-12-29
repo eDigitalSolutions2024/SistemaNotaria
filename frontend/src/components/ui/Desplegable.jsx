@@ -18,7 +18,7 @@ const Plano = (props) => <div {...props} />;
 
 export default function Desplegable({
   opciones, marcada, onElegir, multiple = false, label, texto = '', adorno, sinBusqueda, deshabilitado = false, sx, pie,
-  bloqueado = false, permitirOtro = false, placeholder, nombre, onLimpiar, maximo,
+  bloqueado = false, permitirOtro = false, placeholder, nombre, onLimpiar, maximo, mayusculas = false, validar,
 }) {
   const [ancla, setAncla] = useState(null);
   const [busqueda, setBusqueda] = useState('');
@@ -37,7 +37,7 @@ export default function Desplegable({
     const todos = filtrar(lista, estado);
     const hallados = maximo ? todos.slice(0, maximo) : todos;
     const escrito = estado.inputValue.trim();
-    if (permitirOtro && escrito && !lista.some((o) => o.texto.toLocaleUpperCase('es-MX') === escrito.toLocaleUpperCase('es-MX'))) {
+    if (permitirOtro && escrito && (!validar || validar(escrito)) && !lista.some((o) => o.texto.toLocaleUpperCase('es-MX') === escrito.toLocaleUpperCase('es-MX'))) {
       hallados.push({ valor: escrito, texto: `Usar "${escrito}"` });
     }
     return hallados;
@@ -53,7 +53,8 @@ export default function Desplegable({
           ...campoSx,
           '& .MuiOutlinedInput-root': { ...campoSx['& .MuiOutlinedInput-root'], cursor: 'pointer', height: 38, flexWrap: 'nowrap' },
           // es un botón, no un campo de texto: sin barrita de escritura ni texto seleccionable
-          '& input': { cursor: 'pointer', textOverflow: 'ellipsis', caretColor: 'transparent', userSelect: 'none' },
+          '& input': { cursor: 'pointer', textOverflow: 'ellipsis', caretColor: 'transparent', userSelect: 'none', ...(mayusculas && { textTransform: 'uppercase' }) },
+          ...(mayusculas && { '& input::placeholder': { textTransform: 'none' } }),
         }}
         slotProps={{
           htmlInput: { readOnly: true, 'aria-label': nombre, 'aria-haspopup': 'listbox', 'aria-expanded': abierto, style: adorno ? { width: 0, minWidth: 0, padding: 0 } : undefined },
@@ -64,12 +65,12 @@ export default function Desplegable({
                 {onLimpiar && (
                   <Box
                     component="span" role="button" aria-label="Quitar" onClick={(e) => { e.stopPropagation(); onLimpiar(); }}
-                    sx={{ display: 'flex', cursor: 'pointer', color: '#94a3b8', mr: 0.5, '&:hover': { color: '#dc2626' } }}
+                    sx={{ display: 'flex', cursor: 'pointer', color: 'var(--t13)', mr: 0.5, '&:hover': { color: '#dc2626' } }}
                   >
                     <CloseIcon sx={{ fontSize: 16 }} />
                   </Box>
                 )}
-                <KeyboardArrowDownIcon sx={{ fontSize: 20, color: abierto ? AZUL : '#94a3b8', transition: 'transform .18s', transform: abierto ? 'rotate(180deg)' : 'none' }} />
+                <KeyboardArrowDownIcon sx={{ fontSize: 20, color: abierto ? AZUL : 'var(--t13)', transition: 'transform .18s', transform: abierto ? 'rotate(180deg)' : 'none' }} />
               </InputAdornment>
             ),
           },
@@ -79,7 +80,7 @@ export default function Desplegable({
       <Popover
         open={abierto} anchorEl={ancla} onClose={cerrar}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        slotProps={{ transition: { onEntered: () => buscador.current?.focus() }, paper: { sx: { mt: 0.75, width: Math.max(ancla?.offsetWidth || 0, simple ? 180 : 360), borderRadius: '12px', border: `1px solid ${BORDE}`, boxShadow: '0 16px 40px rgba(15,23,42,.16)', overflow: 'hidden' } } }}
+        slotProps={{ transition: { onEntered: () => buscador.current?.focus() }, paper: { sx: { mt: 0.75, width: Math.max(ancla?.offsetWidth || 0, simple ? (mayusculas ? 300 : 180) : 360), borderRadius: '12px', border: `1px solid ${BORDE}`, boxShadow: '0 16px 40px var(--t86)', overflow: 'hidden' } } }}
       >
         <Autocomplete
           open autoHighlight={!!busqueda} disableCloseOnSelect={multiple} options={opciones} value={null} inputValue={busqueda}
@@ -87,16 +88,16 @@ export default function Desplegable({
           onChange={(_, o) => { if (!o || deshabilitado) return; onElegir(o.valor); if (!multiple) cerrar(); }}
           onClose={(_, razon) => { if (razon === 'escape') cerrar(); }}
           filterOptions={filtrarOpciones} getOptionLabel={(o) => o.texto} getOptionDisabled={() => deshabilitado}
-          noOptionsText="Sin coincidencias" forcePopupIcon={false}
+          noOptionsText={validar && escribiendo ? 'Escriba el nombre con letras, sin números' : 'Sin coincidencias'} forcePopupIcon={false}
           slots={{ popper: EnLinea, paper: Plano }}
           slotProps={{ listbox: { sx: { maxHeight: 280, p: 0.75 } } }}
           renderInput={(params) => (
             <TextField
-              {...params} autoFocus inputRef={buscador} size="small" placeholder="Buscar…"
-              sx={{ ...campoSx, p: simple ? 0 : 1, ...(simple ? { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', opacity: 0, pointerEvents: 'none' } : { borderBottom: '1px solid #f1f5f9' }) }}
+              {...params} autoFocus inputRef={buscador} size="small" placeholder={escribiendo ? 'Escríbalo aquí y presione Enter…' : 'Buscar…'}
+              sx={{ ...campoSx, p: simple ? 0 : 1, ...(simple ? { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', opacity: 0, pointerEvents: 'none' } : { borderBottom: '1px solid var(--t15)' }) }}
               slotProps={{
                 htmlInput: { ...params.inputProps, readOnly: simple },
-                input: { ...params.InputProps, startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 18, color: '#94a3b8' }} /></InputAdornment> },
+                input: { ...params.InputProps, startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 18, color: 'var(--t13)' }} /></InputAdornment> },
               }}
             />
           )}
@@ -106,22 +107,22 @@ export default function Desplegable({
             return (
               <Box
                 component="li" key={o.valor} {...props}
-                sx={{ gap: 1, borderRadius: '8px', fontSize: 14, minHeight: '36px !important', mb: '2px', color: '#334155', ...(si ? { background: '#eff6ff', fontWeight: 600, color: '#1d4ed8' } : {}) }}
+                sx={{ gap: 1, borderRadius: '8px', fontSize: 14, minHeight: '36px !important', mb: '2px', color: 'var(--t6)', ...(si ? { background: 'var(--t9)', fontWeight: 600, color: 'var(--t2)' } : {}) }}
               >
-                {multiple && <Casilla sx={{ fontSize: 19, color: si ? AZUL : '#cbd5e1' }} />}
+                {multiple && <Casilla sx={{ fontSize: 19, color: si ? AZUL : 'var(--t70)' }} />}
                 {o.color && <span style={{ width: 10, height: 10, borderRadius: '50%', background: o.color, flex: 'none' }} />}
-                <span style={{ flex: 1 }}>{o.texto}</span>
+                <span style={{ flex: 1, textTransform: mayusculas ? 'uppercase' : undefined }}>{o.texto}</span>
                 {!multiple && si && <CheckIcon sx={{ fontSize: 18, color: AZUL }} />}
               </Box>
             );
           }}
         />
-        {permitirOtro && simple && (
-          <Box component="button" type="button" onClick={escribir} sx={{ display: 'block', width: '100%', textAlign: 'left', px: 1.75, py: 1, border: 0, borderTop: '1px solid #f1f5f9', background: '#fff', color: AZUL, fontSize: 13, fontWeight: 600, cursor: 'pointer', '&:hover': { background: '#eff6ff' } }}>
-            Escribir otro…
+        {permitirOtro && !escribiendo && (
+          <Box component="button" type="button" onClick={escribir} sx={{ display: 'block', width: '100%', textAlign: 'left', px: 1.75, py: 1, border: 0, borderTop: '1px solid var(--t15)', background: 'var(--t3)', color: AZUL, fontSize: 13, fontWeight: 600, cursor: 'pointer', '&:hover': { background: 'var(--t9)' } }}>
+            Otro (escribirlo)…
           </Box>
         )}
-        {pie && <Box sx={{ px: 1.75, py: 0.75, borderTop: '1px solid #f1f5f9', fontSize: 12, color: '#64748b' }}>{pie}</Box>}
+        {pie && <Box sx={{ px: 1.75, py: 0.75, borderTop: '1px solid var(--t15)', fontSize: 12, color: 'var(--t10)' }}>{pie}</Box>}
       </Popover>
     </>
   );

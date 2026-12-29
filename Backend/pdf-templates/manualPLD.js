@@ -21,7 +21,7 @@ const path = require('path');
 
 function cargarLogoBase64() {
   try {
-    const logoPath = path.join(__dirname, 'asstes', 'logo.png');
+    const logoPath = path.join(__dirname, 'asstes', 'logo-n17.png');
     if (fs.existsSync(logoPath)) {
       return `data:image/png;base64,${fs.readFileSync(logoPath).toString('base64')}`;
     }

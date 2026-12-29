@@ -1,9 +1,9 @@
 /* components/ui/scroll.css — barras de desplazamiento iguales en todo el sistema. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-::-webkit-scrollbar-thumb { background: #cbd5e1; border: 2px solid transparent; border-radius: 999px; background-clip: padding-box; min-height: 40px; }
-::-webkit-scrollbar-thumb:hover { background-color: #94a3b8; }
-::-webkit-scrollbar-thumb:active { background-color: #64748b; }
+::-webkit-scrollbar-thumb { background: var(--t70); border: 2px solid transparent; border-radius: 999px; background-clip: padding-box; min-height: 40px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--t80); }
+::-webkit-scrollbar-thumb:active { background-color: var(--t95); }
 ::-webkit-scrollbar-button { display: none; }
 /* que la barra no se meta en las esquinas redondeadas */
 ::-webkit-scrollbar-track { margin: 4px; }
@@ -11,5 +11,5 @@
 .MuiDialogContent-root::-webkit-scrollbar-track, .ui-panel-cuerpo::-webkit-scrollbar-track, .MuiAutocomplete-listbox::-webkit-scrollbar-track { margin: 10px 0; }
 /* Firefox no entiende lo anterior (en Chrome estas dos líneas lo anularían) */
 @supports not selector(::-webkit-scrollbar) {
-  * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+  * { scrollbar-width: thin; scrollbar-color: var(--t70) transparent; }
 }

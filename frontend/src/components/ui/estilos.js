@@ -1,18 +1,18 @@
 // components/ui/estilos.js — apariencia compartida de los controles.
-export const AZUL = '#2563eb';
-export const BORDE = '#e2e8f0';
+export const AZUL = 'var(--t8)';
+export const BORDE = 'var(--t7)';
 
 export const campoSx = {
   // todos los campos de un renglón miden lo mismo que el botón grande
   '& .MuiOutlinedInput-root:not(.MuiInputBase-multiline)': { height: 38 },
   '& .MuiOutlinedInput-root': {
     borderRadius: '10px',
-    background: '#fff',
+    background: 'var(--t3)',
     fontSize: 14,
     transition: 'box-shadow .15s',
     '& fieldset': { borderColor: BORDE, top: 0, '& legend': { display: 'none' } },
-    '&:hover fieldset': { borderColor: '#94a3b8' },
-    '&.Mui-focused': { boxShadow: '0 0 0 3px rgba(37, 99, 235, .14)' },
+    '&:hover fieldset': { borderColor: 'var(--t63)' },
+    '&.Mui-focused': { boxShadow: '0 0 0 3px var(--t87)' },
     '&.Mui-focused fieldset': { borderColor: AZUL, borderWidth: '1.5px' },
   },
   // evita que los estilos globales de "input" dibujen un segundo borde

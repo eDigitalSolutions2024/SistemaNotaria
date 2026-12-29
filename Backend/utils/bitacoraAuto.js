@@ -3,6 +3,8 @@
 // el módulo no haya anotado por su cuenta, se anota aquí. Así no se duplican renglones.
 const jwt = require('jsonwebtoken');
 const { registrar } = require('./bitacora');
+const { contexto, datosEnviados } = require('./bitacoraCambios');
+const Bitacora = require('../models/Bitacora');
 
 const t = (v, max = 160) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const nota = (b, campo = 'notas') => (t(b?.[campo]) ? ` — ${t(b[campo])}` : '');
@@ -95,8 +97,74 @@ function usuarioDelToken(req) {
   try { return jwt.verify(token, process.env.JWT_SECRET || 'dev_secret'); } catch { return null; }
 }
 
+// Consultas y descargas que también se anotan (quién vio qué).
+const nombreDoc = (id) => modelo('ExpedienteDocumento').findById(id).select('nombreOriginal categoria').lean().catch(() => null);
+const verDocumento = async ({ m, req }) => {
+  const d = await nombreDoc(m[2]);
+  return {
+    accion: req.query?.descargar ? 'DESCARGAR_DOCUMENTO' : 'VER_DOCUMENTO',
+    detalle: `${req.query?.descargar ? 'Descargó' : 'Abrió'} el documento "${t(d?.nombreOriginal)}" (${t(d?.categoria)})`,
+    entidadId: Number(m[1]),
+  };
+};
+const exporto = (que) => ({ req }) => {
+  const filtros = Object.entries(req.query || {}).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(', ');
+  return { detalle: `Descargó el Excel de ${que}${filtros ? ` (${t(filtros)})` : ''}` };
+};
+const consultas = new Map(); // para no repetir la misma consulta de expediente cada que se recarga
+const CONSULTAS = [
+  [`/expediente-digital/cliente/(\\d+)/archivo/${OID}`, 'VER_DOCUMENTO', 'ExpedienteDocumento', verDocumento],
+  [`/expediente-digital/(\\d+)/archivo/${OID}`, 'VER_DOCUMENTO', 'ExpedienteDocumento', verDocumento],
+  ['/expediente-digital/cliente/(\\d+)', 'CONSULTAR_EXPEDIENTE', 'Cliente', async ({ m, req }) => {
+    const llave = `${req.usuarioBitacora.id}:${m[1]}`;
+    if (Date.now() - (consultas.get(llave) || 0) < 10 * 60 * 1000) return null;
+    consultas.set(llave, Date.now());
+    const c = await modelo('Cliente').findById(Number(m[1])).select('nombre').lean().catch(() => null);
+    return { detalle: `Abrió el expediente de ${t(c?.nombre) || `cliente #${m[1]}`}`, entidadId: Number(m[1]), clienteId: m[1] };
+  }],
+  ['/clientes-generales/pdf/(\\d+)', 'DESCARGAR_GENERALES', 'ClienteGeneral', ({ m }) => ({ detalle: `Descargó el PDF de datos generales del cliente #${m[1]}`, clienteId: m[1] })],
+  ['/recibos/export', 'EXPORTAR_RECIBOS', 'Recibo', exporto('recibos')],
+  ['/protocolito/export', 'EXPORTAR_PROTOCOLITO', 'Protocolito', exporto('Protocolito')],
+  ['/escrituras/export', 'EXPORTAR_ESCRITURAS', 'Escritura', exporto('Escrituras')],
+  ['/cerveceria/export', 'EXPORTAR_CERVECERIA', 'CerveceriaTramite', exporto('gestiones especiales')],
+].map(([ruta, accion, entidad, describir]) => ({ rx: new RegExp(`^/api${ruta}/?$`, 'i'), accion, entidad, describir }));
+
+function anotarConsulta(req, res) {
+  const ruta = req.originalUrl.split('?')[0];
+  const regla = CONSULTAS.find((x) => x.rx.test(ruta));
+  if (!regla) return;
+  req.usuarioBitacora = usuarioDelToken(req);
+  if (!req.usuarioBitacora) return;
+  res.on('finish', async () => {
+    try {
+      if (req.bitacoraAnotada || res.statusCode >= 400) return;
+      const d = await regla.describir({ m: ruta.match(regla.rx), req });
+      if (d) await registrar(req, { accion: regla.accion, entidad: regla.entidad, ...d });
+    } catch (e) {
+      console.error('BITACORA CONSULTA:', e.message);
+    }
+  });
+}
+
+// Al movimiento anotado se le agrega qué cambió; si nada lo anotó, se anota ahora.
+async function completar(req, ctx) {
+  const cambios = ctx.cambios;
+  const datos = datosEnviados(req);
+  if (ctx.recortado) cambios.push({ modelo: '', registro: '', tipo: 'modificó', campo: 'Hay más cambios de los que se muestran', antes: '', despues: '' });
+  if (!req.bitacoraIds?.length) {
+    if (!cambios.length || !req.usuarioBitacora) return;
+    const [primero] = cambios;
+    await registrar(req, { accion: 'CAMBIO_DATOS', entidad: primero.modelo, entidadId: primero.registro, detalle: `${primero.tipo[0].toUpperCase()}${primero.tipo.slice(1)} información` });
+  }
+  if (req.bitacoraIds?.length && (cambios.length || datos.length)) {
+    await Bitacora.updateOne({ _id: req.bitacoraIds[0] }, { $set: { ...(cambios.length ? { cambios } : {}), ...(datos.length ? { datos } : {}) } });
+  }
+}
+
 async function bitacoraAuto(req, res, next) {
+  if (req.method === 'GET') { anotarConsulta(req, res); return next(); }
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
+  const ctx = { cambios: [] };
   req.usuarioBitacora = usuarioDelToken(req);
   const ruta = req.originalUrl.split('?')[0];
   const regla = REGLAS.find((x) => x.metodo === req.method && x.rx.test(ruta));
@@ -107,8 +175,7 @@ async function bitacoraAuto(req, res, next) {
   const enviar = res.json.bind(res);
   res.json = (cuerpo) => { respuesta = cuerpo; return enviar(cuerpo); };
 
-  res.on('finish', async () => {
-    try {
+  const anotar = async () => {
       if (req.bitacoraAnotada) return; // el módulo ya la anotó
       // intento de hacer algo para lo que no se tiene permiso
       if (res.statusCode === 403 && req.usuarioBitacora) {
@@ -119,11 +186,16 @@ async function bitacoraAuto(req, res, next) {
       const d = await regla.describir({ m, b: req.body || {}, r: respuesta, antes, req });
       if (!d) return;
       await registrar(req, { accion: regla.accion, entidad: regla.entidad, ...(typeof d === 'string' ? { detalle: d } : d) });
+  };
+  res.on('finish', async () => {
+    try {
+      await anotar();
+      if (res.statusCode < 400) await completar(req, ctx);
     } catch (e) {
       console.error('BITACORA AUTO:', e.message);
     }
   });
-  return next();
+  return contexto.run(ctx, next);
 }
 
 module.exports = { bitacoraAuto, REGLAS };

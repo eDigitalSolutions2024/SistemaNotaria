@@ -36,6 +36,7 @@ const Beneficiario = require('../models/Beneficiario');
 const { pendientesRiesgo, gradoDe } = require('../utils/riesgoCliente');
 const { registrar } = require('../utils/bitacora');
 const { camposFaltantes, checklistDocumentos, pendientesBC, requiereBC, documentosBC, nombreBC, esMoral } = require('../utils/expedienteIdentificacion');
+const { reglaBasica, esContratoPrivado } = require('../utils/documentosTramite');
 const { revisionPendiente } = require('../utils/historialExpediente');
 const { puedeEditarExpediente } = require('../utils/accesoExpediente');
 const { movimientosDeCliente } = require('../utils/movimientosExpediente');
@@ -49,7 +50,7 @@ const MAX_ARCHIVOS = 20;            // por lote
 
 const CATEGORIAS = [
   'Escrituras (antecedente)', 'Identificación', 'CURP', 'Acta de nacimiento',
-  'Acta de matrimonio', 'Const. Sit. Fiscal', 'Contrato de fideicomiso', 'Documento migratorio', 'Plano y avalúo', 'Zonificación',
+  'Acta de matrimonio', 'Acta de defunción', 'Documento a ratificar', 'Const. Sit. Fiscal', 'Contrato de fideicomiso', 'Documento migratorio', 'Plano y avalúo', 'Zonificación',
   'Predial', 'Agua', 'Luz', 'Poder', 'Constancias judiciales', 'Subdivisión',
   'Oficial', 'Comprobante de domicilio', 'Acta constitutiva',
   'Constancia Beneficiario Controlador', 'Soporte Beneficiario Controlador',
@@ -364,6 +365,8 @@ router.get('/clientes', async (req, res) => {
     const user = getUser(req);
     const q = String(req.query.q || '').trim().slice(0, 80);
     let filtro;
+    let idsRecientes = null; // sin búsqueda: trámites recién capturados
+    let nombresRecientes = [];
     if (!q) {
       const [es, ps] = await Promise.all([
         Escritura.find().sort({ createdAt: -1 }).limit(80).select('cliente clienteId').lean(),
@@ -371,7 +374,9 @@ router.get('/clientes', async (req, res) => {
       ]);
       const ids = [...new Set([...es.map((e) => e.clienteId ?? numOrNull(e.cliente)), ...ps.map((p) => p.clienteId)].filter((x) => x != null))];
       const nombresRec = [...new Set([...es.map((e) => e.cliente), ...ps.map((p) => p.cliente)].filter((n) => n && n !== '—' && numOrNull(n) == null))];
-      filtro = { $or: [{ _id: { $in: ids } }, { servicio: /^tr[aá]mite$/i }, ...(nombresRec.length ? [{ nombre: { $in: nombresRec } }] : [])] };
+      filtro = { servicio: /^tr[aá]mite$/i };
+      idsRecientes = ids;
+      nombresRecientes = nombresRec;
     } else if (/^\d+$/.test(q)) {
       filtro = { _id: Number(q) };
     } else {
@@ -394,8 +399,14 @@ router.get('/clientes', async (req, res) => {
       }
       const porActo = { _id: { $in: [...ids] } };
       filtro = q ? { $and: [filtro, porActo] } : porActo;
+      idsRecientes = null;
     }
-    const candidatos = await Cliente.find(filtro).sort({ _id: -1 }).limit(acto || desde || hasta ? 300 : 60).lean();
+    let candidatos = await Cliente.find(filtro).sort(idsRecientes ? { hora_llegada: -1 } : { _id: -1 }).limit(acto || desde || hasta ? 300 : 60).lean();
+    if (idsRecientes) {
+      // un cliente antiguo con un trámite nuevo también es reciente: no puede quedar fuera del corte
+      const conTramite = await Cliente.find({ $or: [{ _id: { $in: idsRecientes } }, { nombre: { $in: nombresRecientes } }] }).lean();
+      candidatos = [...new Map([...conTramite, ...candidatos].map((c) => [c._id, c])).values()];
+    }
     if (!candidatos.length) return res.json({ ok: true, clientes: [] });
 
     const ids = candidatos.map((c) => c._id);
@@ -409,9 +420,9 @@ router.get('/clientes', async (req, res) => {
     ]);
     const nombreUnico = new Set(cuentas.filter((x) => x.n === 1).map((x) => x._id));
     const [es, ps, docs, generales, solicitantes] = await Promise.all([
-      Escritura.find({ $or: [{ clienteId: { $in: ids } }, { cliente: { $in: ids.map(String) } }, { cliente: reNombres }] }).select('cliente clienteId abogado').lean(),
-      Protocolito.find({ $or: [{ clienteId: { $in: ids } }, { clienteId: null, cliente: reNombres }] }).select('clienteId cliente abogado').lean(),
-      ExpedienteDocumento.find({ clienteId: { $in: ids }, anulado: false }).select('clienteId personaId categoria anulado').lean(),
+      Escritura.find({ $or: [{ clienteId: { $in: ids } }, { cliente: { $in: ids.map(String) } }, { cliente: reNombres }] }).select('cliente clienteId abogado createdAt').lean(),
+      Protocolito.find({ $or: [{ clienteId: { $in: ids } }, { clienteId: null, cliente: reNombres }] }).select('clienteId cliente abogado createdAt').lean(),
+      ExpedienteDocumento.find({ clienteId: { $in: ids }, anulado: false }).select('clienteId personaId categoria anulado createdAt').lean(),
       ClienteGeneral.find({ clienteId: { $in: ids }, dado_de_baja: { $ne: true } }).lean(),
       Compareciente.find({ clienteId: { $in: ids } }).lean(),
     ]);
@@ -422,6 +433,10 @@ router.get('/clientes', async (req, res) => {
       const personas = generales.filter((p) => p.clienteId === clienteId);
       const comp = solicitantes.find((s) => s.clienteId === clienteId) || null;
       const deSolicitante = comparecientes.pendientes(comp, comparecientes.resolver(comp, personas), docs.filter((d) => d.clienteId === clienteId));
+      // contrato privado sin generales: no hay nada que completar
+      if (!personas.length && esContratoPrivado(candidatos.find((c) => c._id === clienteId)?.motivo)) {
+        return { sinGenerales: false, datosFaltantes: 0 };
+      }
       return {
         sinGenerales: !personas.length,
         datosFaltantes: deSolicitante.length + personas.reduce((n, p) => n + camposFaltantes(p).length + pendientesBC(p).length + pendientesRiesgo(p).length, 0),
@@ -453,14 +468,19 @@ router.get('/clientes', async (req, res) => {
         const mio = esMiCliente(user, c);
         if (!mio && ![...misEs, ...misPs].some((t) => esPropio(user, t.abogado))) continue;
       }
+      // lo último que pasó con el cliente: su llegada, un trámite o un documento
+      const ultimo = Math.max(0, ...[c.hora_llegada, ...[...misEs, ...misPs, ...docs.filter((d) => d.clienteId === c._id)].map((x) => x.createdAt)]
+        .map((f) => (f ? new Date(f).getTime() : 0)));
       clientes.push({
+        ultimo,
         id: c._id, nombre: c.nombre, telefono: c.numero_telefono || '', servicio: c.servicio || '',
         escrituras: misEs.length, protocolitos: misPs.length, documentos: nDocs.get(c._id) || 0,
         ...datosPorCompletar(c._id),
         lista: listaDe(c._id),
       });
     }
-    res.json({ ok: true, clientes });
+    clientes.sort((a, b) => b.ultimo - a.ultimo || b.id - a.id);
+    res.json({ ok: true, clientes: idsRecientes ? clientes.slice(0, 60) : clientes });
   } catch (e) {
     res.status(500).json({ ok: false, msg: 'Error buscando clientes', detalle: e.message });
   }
@@ -480,7 +500,13 @@ router.get('/cliente/:clienteId', async (req, res) => {
       docs: docs.filter((d) => !d.anulado && d.control === t.control && (d.tramiteTipo || 'Escritura') === t.tipo).length,
     }));
     const { comp, datos } = await comparecientes.cargar(ctx.clienteId, personas);
-    const solicitante = {
+    // lo que se le pide depende del trámite; si aún no hay número, del acto anotado en sus generales
+    let regla = reglaBasica(tramites.map((t) => t.tramite));
+    if (!tramites.length || regla?.sinDefinir) regla = reglaBasica(personas.map((p) => p.tipo_acto)) || regla;
+    // sin número ni generales todavía: se toma el trámite anotado al liberarlo
+    if (!tramites.length && !personas.length) regla = reglaBasica([ctx.cliente.motivo]);
+    const sinRequisitos = !tramites.length && esContratoPrivado(ctx.cliente.motivo);
+    const solicitante = sinRequisitos ? null : {
       id: comp?.origen === 'OTRA' ? String(comp._id) : '', // solo el tercero se agrega al selector
       nombre: datos?.nombre_completo || '',
       pendientes: comparecientes.pendientes(comp, datos, docs),
@@ -490,7 +516,7 @@ router.get('/cliente/:clienteId', async (req, res) => {
         id: String(b._id),
         nombre: b.nombre,
         presentado: !!b.presentado,
-        documentos: b.presentado ? checklistDocumentos(b.datos || {}, docs.filter((d) => d.personaId === String(b._id))) : [],
+        documentos: b.presentado ? checklistDocumentos(b.datos || {}, docs.filter((d) => d.personaId === String(b._id)), regla) : [],
       }));
     const presupuestos = await Presupuesto.find({ cliente: ctx.clienteId })
       .sort({ createdAt: -1 })
@@ -499,17 +525,23 @@ router.get('/cliente/:clienteId', async (req, res) => {
     res.json({
       ok: true,
       presupuestos,
+      reglaTramite: regla && {
+        titulo: regla.titulo,
+        nota: regla.nota,
+        porPersona: personas.length ? [] : regla.basicos('').map((r) => ({ etiqueta: r.etiqueta, opcional: !!r.opcional, ok: docs.some((d) => !d.anulado && r.categorias.includes(d.categoria)) })),
+        documentos: regla.delTramite.map((r) => ({ etiqueta: r.etiqueta, opcional: !!r.opcional, ok: docs.some((d) => !d.anulado && r.categorias.includes(d.categoria)) })),
+      },
       beneficiarios,
       solicitante,
-      cliente: { id: ctx.cliente._id, nombre: ctx.cliente.nombre, telefono: ctx.cliente.numero_telefono || '', servicio: ctx.cliente.servicio || '' },
+      cliente: { sinRequisitos, id: ctx.cliente._id, nombre: ctx.cliente.nombre, telefono: ctx.cliente.numero_telefono || '', servicio: ctx.cliente.servicio || '' },
       puedeEditar: await puedeEditarExpediente(ctx.user, ctx.cliente._id),
-      personas: personas.map((p) => ({
+      personas: (sinRequisitos ? [] : personas).map((p) => ({
         id: String(p._id), nombre: p.nombre_completo, rol: p.rol || '',
         tipo: p.tipo_persona || 'FISICA',
         faltantes: camposFaltantes(p),
         ultimaActualizacion: p.ultima_actualizacion?.fecha ? p.ultima_actualizacion : null,
         revisionPendiente: revisionPendiente(p),
-        documentos: checklistDocumentos(p, docs.filter((d) => d.personaId === String(p._id))),
+        documentos: checklistDocumentos(p, docs.filter((d) => d.personaId === String(p._id)), regla),
         bcPendientes: pendientesBC(p),
         gradoRiesgo: gradoDe(p),
         riesgoPendientes: pendientesRiesgo(p),

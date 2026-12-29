@@ -142,7 +142,7 @@ export default function Detalle({ clave, onVolver }) {
         <Boton tipo="borde" startIcon={<ArrowBackIcon />} onClick={onVolver}>Volver</Boton>
         {d && (
           <span className="ui-conteo">
-            <strong className="ui-may" style={{ fontSize: '1rem', color: '#0f172a' }}>{d.persona.nombre}</strong>{' · '}
+            <strong className="ui-may" style={{ fontSize: '1rem', color: 'var(--t11)' }}>{d.persona.nombre}</strong>{' · '}
             {d.persona.identificado ? [d.persona.rfc && `RFC ${d.persona.rfc}`, d.persona.curp && `CURP ${d.persona.curp}`].filter(Boolean).join(' · ') : 'Sin RFC ni CURP: agrupado por nombre, confirme que sea la misma persona.'}
           </span>
         )}

@@ -1,10 +1,10 @@
 /* franja del volumen: un solo renglón, de color, sin animaciones que distraigan */
-.aviso-vol { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 8px; padding: 5px 10px; border-radius: 12px; color: #fff; background: linear-gradient(100deg, #1e3a8a, #2563eb); box-shadow: 0 4px 12px rgba(37, 99, 235, .25); }
+.aviso-vol { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 8px; padding: 5px 10px; border-radius: 12px; color: var(--t3); background: linear-gradient(100deg, var(--t57), var(--t8)); box-shadow: 0 4px 12px var(--t58); }
 .aviso-vol.ambar { background: linear-gradient(100deg, #b45309, #ea580c); box-shadow: 0 4px 12px rgba(234, 88, 12, .3); }
 .aviso-vol.rojo { background: linear-gradient(100deg, #991b1b, #dc2626); box-shadow: 0 4px 12px rgba(220, 38, 38, .35); }
 .aviso-vol-icono { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: rgba(255, 255, 255, .2); }
 .aviso-vol-icono svg { font-size: 21px; }
-.aviso-vol-numero { display: flex; align-items: baseline; gap: 7px; flex: none; padding: 3px 14px; border-radius: 10px; background: #fff; color: #1d4ed8; line-height: 1.15; }
+.aviso-vol-numero { display: flex; align-items: baseline; gap: 7px; flex: none; padding: 3px 14px; border-radius: 10px; background: var(--t3); color: var(--t2); line-height: 1.15; }
 .aviso-vol.ambar .aviso-vol-numero { color: #c2410c; }
 .aviso-vol.rojo .aviso-vol-numero { color: #b91c1c; }
 .aviso-vol-numero small { font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
@@ -15,17 +15,17 @@
 .aviso-vol-avance { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 110px; max-width: 320px; }
 .aviso-vol-avance small { font-size: .74rem; opacity: .9; }
 .aviso-vol-barra { display: block; flex: 1; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .28); overflow: hidden; }
-.aviso-vol-barra > span { display: block; height: 100%; min-width: 8px; border-radius: inherit; background: #fff; }
+.aviso-vol-barra > span { display: block; height: 100%; min-width: 8px; border-radius: inherit; background: var(--t3); }
 .aviso-vol-lado { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-left: auto; font-size: .84rem; }
-.aviso-vol .esc-tira-estado { margin: 0; padding: 2px 4px 2px 10px; border-radius: 10px; background: #fff; color: #334155; }
-.aviso-vol .esc-tira-estado strong { color: #0f172a; }
+.aviso-vol .esc-tira-estado { margin: 0; padding: 2px 4px 2px 10px; border-radius: 10px; background: var(--t3); color: var(--t6); }
+.aviso-vol .esc-tira-estado strong { color: var(--t11); }
 /* el módulo y sus botones van sobre el color, sin caja blanca alrededor */
-.aviso-vol .esc-tira-estado { padding: 0; background: transparent; color: #fff; }
-.aviso-vol .esc-tira-estado strong { color: #fff; }
+.aviso-vol .esc-tira-estado { padding: 0; background: transparent; color: var(--t3); }
+.aviso-vol .esc-tira-estado strong { color: var(--t3); }
 /* título de la pantalla dentro de la franja */
 .aviso-vol { min-height: 58px; padding: 8px 12px; }
 .aviso-vol-icono { width: 40px; height: 40px; }
-.aviso-vol h2 { margin: 0; padding: 0 16px 0 0; border: 0; border-right: 1px solid rgba(255, 255, 255, .3); color: #fff; font-size: 1.3rem; font-weight: 700; line-height: 34px; text-align: left; }
+.aviso-vol h2 { margin: 0; padding: 0 16px 0 0; border: 0; border-right: 1px solid rgba(255, 255, 255, .3); color: var(--t3); font-size: 1.3rem; font-weight: 700; line-height: 34px; text-align: left; }
 /* pantallas angostas: sin la barra, para que todo quede en un renglón */
 @media (max-width: 1500px) {
   .aviso-vol { gap: 10px; }

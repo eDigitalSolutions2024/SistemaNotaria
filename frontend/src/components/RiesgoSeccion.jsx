@@ -62,13 +62,13 @@ function GradoAutomatico({ calculo: c, vigente }) {
   if (!c) return <p className="help-text">El grado se calcula solo al guardar el expediente.</p>;
   const posicion = Math.min(100, Math.max(0, ((c.puntaje - 1) / 2) * 100));
   return (
-    <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: 14, marginBottom: 12, background: '#fff' }}>
+    <div style={{ border: '1px solid var(--t16)', borderRadius: 10, padding: 14, marginBottom: 12, background: 'var(--t3)' }}>
       <strong style={{ fontSize: 15 }}>Evaluación de riesgo del compareciente</strong>
       {(c.factores || []).map((f) => (
-        <div key={f.nombre} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
+        <div key={f.nombre} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--t15)' }}>
           <div>
             <div style={{ fontSize: 14, fontWeight: 600 }}>{f.nombre}</div>
-            <div style={{ fontSize: 12, color: '#64748b' }}>{f.peso != null ? `Ponderación: ${f.peso}% · ` : ''}{f.detalle}</div>
+            <div style={{ fontSize: 12, color: 'var(--t10)' }}>{f.peso != null ? `Ponderación: ${f.peso}% · ` : ''}{f.detalle}</div>
           </div>
           <span style={{ background: TONOS[f.valor]?.[0], color: TONOS[f.valor]?.[1], borderRadius: 8, padding: '4px 10px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }}>{NIVELES[f.valor] || f.valor}</span>
         </div>
@@ -77,11 +77,11 @@ function GradoAutomatico({ calculo: c, vigente }) {
       {!!c.faltan?.length && <div style={{ fontSize: 13, color: '#b45309', marginTop: 8 }}><strong>Información indispensable sin capturar:</strong> {c.faltan.join(', ')}.</div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 12 }}>
         <div>
-          <div style={{ fontSize: 12, color: '#64748b' }}>Riesgo calculado</div>
-          <div style={{ fontSize: 24, fontWeight: 800, color: COLORES[vigente] || '#374151' }}>{vigente || 'SIN DETERMINAR'}</div>
+          <div style={{ fontSize: 12, color: 'var(--t10)' }}>Riesgo calculado</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: COLORES[vigente] || 'var(--t54)' }}>{vigente || 'SIN DETERMINAR'}</div>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 12, color: '#64748b' }}>Puntuación ponderada</div>
+          <div style={{ fontSize: 12, color: 'var(--t10)' }}>Puntuación ponderada</div>
           <div style={{ fontSize: 20, fontWeight: 700 }}>{c.puntaje != null ? `${c.puntaje.toFixed(2)} / 3` : '—'}</div>
         </div>
       </div>
@@ -90,13 +90,13 @@ function GradoAutomatico({ calculo: c, vigente }) {
           <div style={{ display: 'flex', gap: 3 }}>
             {TRAMOS.map(([color, ancho]) => <div key={color} style={{ width: `${ancho}%`, height: 12, borderRadius: 4, background: color }} />)}
           </div>
-          <div style={{ position: 'absolute', top: -5, left: `${posicion}%`, transform: 'translateX(-50%)', width: 4, height: 22, borderRadius: 2, background: '#111827' }} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#64748b', marginTop: 6 }}>
+          <div style={{ position: 'absolute', top: -5, left: `${posicion}%`, transform: 'translateX(-50%)', width: 4, height: 22, borderRadius: 2, background: 'var(--t55)' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--t10)', marginTop: 6 }}>
             <span>1.00 Bajo</span><span>2.00 Medio</span><span>3.00 Alto</span>
           </div>
         </div>
       )}
-      <p style={{ fontSize: 12, color: '#64748b', margin: '8px 0 0' }}>Suma ponderada de los factores. Los que aún no aplican (por ejemplo, sin operación) no cuentan.</p>
+      <p style={{ fontSize: 12, color: 'var(--t10)', margin: '8px 0 0' }}>Suma ponderada de los factores. Los que aún no aplican (por ejemplo, sin operación) no cuentan.</p>
     </div>
   );
 }

@@ -7,8 +7,8 @@ const MAX_FOTOS = 2;
 const MAX_BYTES = 10 * 1024 * 1024;
 
 const boton = {
-  width: "auto", padding: "10px 16px", borderRadius: 8, border: "1px solid #2563eb",
-  background: "#fff", color: "#2563eb", fontWeight: 600, cursor: "pointer",
+  width: "auto", padding: "10px 16px", borderRadius: 8, border: "1px solid var(--t8)",
+  background: "var(--t3)", color: "var(--t8)", fontWeight: 600, cursor: "pointer",
 };
 
 export default function FotoIdentificacion({ fotos = [], onChange }) {
@@ -19,6 +19,7 @@ export default function FotoIdentificacion({ fotos = [], onChange }) {
   const [error, setError] = useState("");
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const nativaRef = useRef(null);
   const turnoRef = useRef(0); // descarta cámaras que terminan de abrir después de cerrar
 
   const apagar = useCallback(() => {
@@ -61,8 +62,26 @@ export default function FotoIdentificacion({ fotos = [], onChange }) {
     return apagar;
   }, [abierta, camaraId, apagar]);
 
-  const agregar = (file) => {
-    if (!file || fotos.length >= MAX_FOTOS) return;
+  // las fotos de la cámara de una tablet pesan de más: se reducen antes de agregarlas
+  const reducir = async (file) => {
+    try {
+      const img = await createImageBitmap(file);
+      const escala = Math.min(1, 2200 / Math.max(img.width, img.height));
+      if (escala === 1 && file.size <= MAX_BYTES) return file;
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * escala);
+      canvas.height = Math.round(img.height * escala);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.9));
+      return blob ? new File([blob], `identificacion-${Date.now()}.jpg`, { type: "image/jpeg" }) : file;
+    } catch {
+      return file;
+    }
+  };
+
+  const agregar = async (original) => {
+    if (!original || fotos.length >= MAX_FOTOS) return;
+    const file = await reducir(original);
     if (file.size > MAX_BYTES) { setError("Cada foto debe pesar máximo 10 MB."); return; }
     setError("");
     onChange([...fotos, { file, url: URL.createObjectURL(file) }]);
@@ -74,9 +93,11 @@ export default function FotoIdentificacion({ fotos = [], onChange }) {
   };
 
   const abrirCamara = () => {
-    // los navegadores solo permiten la cámara en HTTPS o localhost
+    // La cámara dentro de la pantalla solo existe en HTTPS o localhost. En las
+    // tablets (http) se abre la cámara del propio equipo.
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      setError("El navegador bloquea la cámara porque esta dirección no es segura (HTTPS). Puedes usar “Subir imagen” o pedir a Sistemas que habilite la cámara en este equipo.");
+      setError("");
+      nativaRef.current?.click();
       return;
     }
     setError("");
@@ -107,16 +128,16 @@ export default function FotoIdentificacion({ fotos = [], onChange }) {
   };
 
   return (
-    <div style={{ marginTop: 16, padding: 16, border: "1px dashed #cbd5e1", borderRadius: 10 }}>
+    <div style={{ marginTop: 16, padding: 16, border: "1px dashed var(--t14)", borderRadius: 10 }}>
       <strong>Foto de identificación (opcional)</strong>
-      <div style={{ fontSize: 13, color: "#64748b", margin: "4px 0 12px" }}>
+      <div style={{ fontSize: 13, color: "var(--t10)", margin: "4px 0 12px" }}>
         Hasta {MAX_FOTOS} imágenes, por ejemplo frente y reverso.
       </div>
 
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         {fotos.map((f, i) => (
           <div key={f.url} style={{ textAlign: "center" }}>
-            <img src={f.url} alt={`Identificación ${i + 1}`} style={{ width: 220, height: 140, objectFit: "contain", background: "#f1f5f9", borderRadius: 8, display: "block" }} />
+            <img src={f.url} alt={`Identificación ${i + 1}`} style={{ width: 220, height: 140, objectFit: "contain", background: "var(--t48)", borderRadius: 8, display: "block" }} />
             <button type="button" style={{ ...boton, borderColor: "#dc2626", color: "#dc2626", marginTop: 6, padding: "6px 12px" }} onClick={() => quitar(i)}>
               Quitar
             </button>
@@ -127,6 +148,10 @@ export default function FotoIdentificacion({ fotos = [], onChange }) {
       {fotos.length < MAX_FOTOS && (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: fotos.length ? 12 : 0 }}>
           <button type="button" style={{ ...boton, display: "inline-flex", alignItems: "center", gap: 6 }} onClick={abrirCamara}><PhotoCameraOutlinedIcon fontSize="small" /> Tomar foto</button>
+          <input
+            ref={nativaRef} type="file" accept="image/*" capture="environment" style={{ display: "none" }}
+            onChange={(e) => { agregar(e.target.files?.[0]); e.target.value = ""; }}
+          />
           <label style={{ ...boton, display: "inline-block", margin: 0 }}>
             Subir imagen
             <input
@@ -144,7 +169,7 @@ export default function FotoIdentificacion({ fotos = [], onChange }) {
           <video ref={videoRef} autoPlay playsInline muted onLoadedData={() => setLista(true)} style={{ maxWidth: "100%", maxHeight: "75vh", borderRadius: 10 }} />
           {error && <div style={{ color: "#fecaca", textAlign: "center" }}>{error}</div>}
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "center" }}>
-            <button type="button" style={{ ...boton, background: "#2563eb", color: "#fff", fontSize: 18 }} onClick={capturar} disabled={!lista}>
+            <button type="button" style={{ ...boton, background: "var(--t8)", color: "var(--t3)", fontSize: 18 }} onClick={capturar} disabled={!lista}>
               Capturar
             </button>
             {camaras.length > 1 && <button type="button" style={boton} onClick={cambiarCamara}>Cambiar cámara</button>}

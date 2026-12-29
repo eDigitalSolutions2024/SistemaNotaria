@@ -53,6 +53,7 @@ import ExpedientesClientes from '../components/ExpedientesClientes';
 import ConsolidadoClientes from '../components/ConsolidadoClientes';
 import MetodologiaRiesgos from '../components/MetodologiaRiesgos';
 import CustodiaPendientesBanner from '../components/custodia/CustodiaPendientesBanner';
+import CustodiaPorRecibirBanner from '../components/custodia/CustodiaPorRecibirBanner';
 import AnunciosAdmin      from '../components/anuncios/AnunciosAdmin';
 import AnunciosDisplay    from '../components/anuncios/AnunciosDisplay';
 import BarraNotificaciones from '../components/BarraNotificaciones';
@@ -297,6 +298,14 @@ function AuthedApp() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // otra pantalla pide cambiar de sección (p. ej. "usar este registro" al registrar)
+  useEffect(() => {
+    const ir = (e) => go(e.detail);
+    window.addEventListener('ir-seccion', ir);
+    return () => window.removeEventListener('ir-seccion', ir);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const renderContenido = () => {
     if (role === 'PROTOCOLITO') return <RegistrarGenerales />;
 
@@ -359,6 +368,35 @@ function AuthedApp() {
     }
   };
 
+  // el submenú flota junto a su opción (no empuja el resto del menú)
+  const colocarSubmenu = useCallback((ul) => {
+    const boton = ul?.previousElementSibling;
+    if (!boton) return;
+    const r = boton.getBoundingClientRect();
+    ul.style.top = `${Math.max(8, Math.min(r.top, window.innerHeight - ul.offsetHeight - 8))}px`;
+    ul.style.left = `${Math.max(8, Math.min(r.right + 14, window.innerWidth - ul.offsetWidth - 8))}px`;
+  }, []);
+  const hayFlotante = mostrarSubmenu || mostrarSubmenuRecibos || mostrarSubmenuEscrituras || mostrarSubmenuGestiones;
+  useEffect(() => {
+    if (!hayFlotante) return undefined;
+    const cerrar = () => {
+      setMostrarSubmenu(false);
+      setMostrarSubmenuRecibos(false);
+      setMostrarSubmenuEscrituras(false);
+      setMostrarSubmenuGestiones(false);
+    };
+    const fuera = (e) => { if (!e.target.closest('.nav-submenu, .nav-item')) cerrar(); };
+    const tecla = (e) => { if (e.key === 'Escape') cerrar(); };
+    document.addEventListener('pointerdown', fuera);
+    document.addEventListener('keydown', tecla);
+    window.addEventListener('resize', cerrar);
+    return () => {
+      document.removeEventListener('pointerdown', fuera);
+      document.removeEventListener('keydown', tecla);
+      window.removeEventListener('resize', cerrar);
+    };
+  }, [hayFlotante]);
+
   const registrarActive = ['registrar-cliente', 'registrar-generales', 'consultar-generales', 'registrar-abogado'].includes(seccion);
   const recibosActive   = ['recibo', 'recibos-consultar'].includes(seccion);
   const escriturasActive = ['Escrituras', 'ExpedientesPLD'].includes(seccion);
@@ -401,11 +439,11 @@ function AuthedApp() {
         <div className="sidebar-brand">
           {sidebarOpen ? (
             <>
-              <img src="/logo.png" alt="Notaría 17" className="sidebar-logo" />
+              <img src="/logo-n17.svg" alt="Notaría 17" className="sidebar-logo" />
               <span className="sidebar-brand-text">Notaría 17</span>
             </>
           ) : (
-            <img src="/logo.png" alt="Notaría 17" className="sidebar-logo" />
+            <img src="/logo-n17.svg" alt="Notaría 17" className="sidebar-logo" />
           )}
         </div>
 
@@ -447,7 +485,7 @@ function AuthedApp() {
                 )}
               </li>
               {sidebarOpen && mostrarSubmenu && (
-                <ul className="nav-submenu">
+                <ul className="nav-submenu" ref={colocarSubmenu}>
                   <li className={`nav-sub-item ${seccion === 'registrar-cliente' ? 'active' : ''}`}
                       onClick={() => go('registrar-cliente')}>
                     <PersonAddIcon sx={{ fontSize: 17 }} />
@@ -498,7 +536,7 @@ function AuthedApp() {
                     )}
                   </li>
                   {sidebarOpen && mostrarSubmenuRecibos && (
-                    <ul className="nav-submenu">
+                    <ul className="nav-submenu" ref={colocarSubmenu}>
                       <li className={`nav-sub-item ${seccion === 'recibo' ? 'active' : ''}`}
                           onClick={() => go('recibo')}>
                         <AddCardIcon sx={{ fontSize: 17 }} />
@@ -546,7 +584,7 @@ function AuthedApp() {
                 )}
               </li>
               {sidebarOpen && puedeVerExpedientesPLD && mostrarSubmenuEscrituras && (
-                <ul className="nav-submenu">
+                <ul className="nav-submenu" ref={colocarSubmenu}>
                   <li className={`nav-sub-item ${seccion === 'Escrituras' ? 'active' : ''}`}
                       onClick={() => go('Escrituras')}>
                     <MenuBookIcon sx={{ fontSize: 17 }} />
@@ -637,7 +675,7 @@ function AuthedApp() {
                 )}
               </li>
               {sidebarOpen && mostrarSubmenuGestiones && (
-                <ul className="nav-submenu">
+                <ul className="nav-submenu" ref={colocarSubmenu}>
                   {modulosGestion.map((m) => {
                     const Icono = ICONOS_MODULO[m.nombre] || StorefrontIcon;
                     const key = `gm:${m.nombre}`;
@@ -729,6 +767,7 @@ function AuthedApp() {
           {/* cada pantalla lleva su propio título; aquí no se repite */}
           <div className="topbar-title" />
           <div className="topbar-right">
+            <CustodiaPorRecibirBanner />
             <CustodiaPendientesBanner />
             <BarraNotificaciones onVerAlertas={puedeVerExpedientes ? (foco) => { setAlertaFoco(foco || { abierta: true }); go('consolidado'); } : undefined} />
             <span className="topbar-date">{today}</span>

@@ -1,0 +1,50 @@
+/* Ajustes que solo aplican al tema oscuro */
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --bs-body-bg: #211f1d; --bs-body-color: #eae4d9; --bs-border-color: #4a433c; --bs-secondary-color: #aaa198; --bs-link-color: #d8c6a4; --bs-link-color-rgb: 216, 198, 164;
+}
+[data-tema="oscuro"] body { background: #211f1d; color: #eae4d9; }
+
+/* menú */
+[data-tema="oscuro"] .main-layout .sidebar { --sidebar-bg: #1a1817; --sidebar-border: #3f3934; --nav-text: #cfc7ba; --nav-text-hover: #eae4d9; box-shadow: 1px 0 0 #3f3934, 6px 0 18px rgba(0, 0, 0, .35); background: #1a1817; }
+[data-tema="oscuro"] .sidebar .nav-item { color: #cfc7ba; }
+[data-tema="oscuro"] .sidebar .nav-item:hover { background: #2c2926; color: #eae4d9; }
+[data-tema="oscuro"] .sidebar .nav-item.active { background: #493126; color: #f7f3ea; box-shadow: inset 3px 0 0 #b29a70; }
+[data-tema="oscuro"] .sidebar .nav-item svg { color: #b29a70; }
+[data-tema="oscuro"] .sidebar .nav-item.active svg { color: #f7f3ea; }
+[data-tema="oscuro"] .sidebar .nav-sub-item { color: #aaa198; }
+[data-tema="oscuro"] .sidebar .nav-sub-item:hover, [data-tema="oscuro"] .sidebar .nav-sub-item.active { background: #2c2926; color: #eae4d9; }
+[data-tema="oscuro"] .sidebar-brand-text, [data-tema="oscuro"] .sidebar .user-name { color: #eae4d9; }
+[data-tema="oscuro"] .sidebar .user-meta { color: #aaa198; }
+[data-tema="oscuro"] .sidebar-logo { background: #eae4d9; border-radius: 50%; padding: 3px; box-sizing: border-box; width: 62px; }
+[data-tema="oscuro"] .sidebar .btn-logout { background: rgba(220, 80, 80, .16); color: #f0a7a7; }
+
+/* botón principal: café institucional con un filo dorado para que se distinga */
+[data-tema="oscuro"] .MuiButton-containedPrimary { background-color: #493126; color: #f7f3ea; box-shadow: inset 0 0 0 1px rgba(178, 154, 112, .55); }
+[data-tema="oscuro"] .MuiButton-containedPrimary:hover { background-color: #624638; }
+[data-tema="oscuro"] .btn-primary { box-shadow: inset 0 0 0 1px rgba(178, 154, 112, .55); }
+[data-tema="oscuro"] input, [data-tema="oscuro"] textarea, [data-tema="oscuro"] select { color: #eae4d9; }
+[data-tema="oscuro"] input::placeholder, [data-tema="oscuro"] textarea::placeholder { color: #968d84; }
+/* las citas van en tonos pastel: su texto sigue oscuro */
+[data-tema="oscuro"] .fc-event, [data-tema="oscuro"] .fc-event * { color: #211f1d !important; }
+[data-tema="oscuro"] .cal-page .fc { --fc-border-color: #3f3934; --fc-page-bg-color: #2c2926; --fc-neutral-bg-color: #35312d; }
+
+/* inicio de sesión */
+[data-tema="oscuro"] .fondo-n17, [data-tema="oscuro"] .lg-marca { background: #211f1d; }
+[data-tema="oscuro"] .lg-caja { background: #2c2926; }
+[data-tema="oscuro"] .lg .lg-form { background: #2c2926; }
+[data-tema="oscuro"] .lg .lg-form > :not(.olas):not(header) { max-width: 380px; }
+[data-tema="oscuro"] .lg-form header h2 { color: #eae4d9; }
+[data-tema="oscuro"] .lg-form header p, [data-tema="oscuro"] .lg-campo > span, [data-tema="oscuro"] .lg-campo label { color: #aaa198; }
+[data-tema="oscuro"] .lg-campo > div { background: #211f1d; border-color: #5b5148; }
+[data-tema="oscuro"] .lg-campo > div:hover { border-color: #8d7a58; }
+[data-tema="oscuro"] .lg-campo > div:focus-within { border-color: #b29a70; box-shadow: 0 0 0 3px rgba(178, 154, 112, .25); }
+[data-tema="oscuro"] .lg-campo input { color: #eae4d9; -webkit-text-fill-color: #eae4d9; caret-color: #b29a70; }
+[data-tema="oscuro"] .lg-campo input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #211f1d inset; }
+[data-tema="oscuro"] .lg-campo > div > svg, [data-tema="oscuro"] .lg button.lg-ojo { color: #b29a70; }
+[data-tema="oscuro"] .lg .lg-form .MuiButton-root { background: #624638; color: #f7f3ea; box-shadow: inset 0 0 0 1px rgba(178, 154, 112, .5); }
+[data-tema="oscuro"] .lg .lg-form .MuiButton-root:hover { background: #735343; }
+[data-tema="oscuro"] .lg .olas path { stroke: rgba(178, 154, 112, .22); }
+[data-tema="oscuro"] .lg .olas .c1 path { fill: rgba(73, 49, 38, .22); }
+[data-tema="oscuro"] .lg .olas .c2 path { fill: rgba(98, 70, 56, .2); }
+[data-tema="oscuro"] .lg .olas .c3 path { fill: rgba(178, 154, 112, .1); }

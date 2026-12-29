@@ -412,7 +412,7 @@ export default function Calendario() {
                 ...ev,
                 backgroundColor: bg,
                 borderColor: bg,
-                textColor: "#1f2937",
+                textColor: "var(--t17)",
                 extendedProps: { ...ev.extendedProps, baseColor: base },
               };
             })

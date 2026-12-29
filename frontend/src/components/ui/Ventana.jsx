@@ -6,7 +6,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import Boton from './Boton';
 import './base.css';
 
-const TONOS = { azul: ['#eff6ff', '#1d4ed8'], rojo: ['#fee2e2', '#b91c1c'], verde: ['#dcfce7', '#166534'], gris: ['#f1f5f9', '#475569'] };
+const TONOS = { azul: ['var(--t9)', 'var(--t2)'], rojo: ['#fee2e2', '#b91c1c'], verde: ['#dcfce7', '#166534'], gris: ['var(--t48)', 'var(--t12)'] };
 
 export function Datos({ filas }) {
   return (
@@ -36,16 +36,16 @@ export default function Ventana(props) {
   const [fondo, color] = TONOS[tono] || TONOS.azul;
   return (
     <Dialog open={abierta} onClose={onCerrar} maxWidth={ancho} fullWidth>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2.5, py: 2, borderBottom: '1px solid #f1f5f9' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2.5, py: 2, borderBottom: '1px solid var(--t15)' }}>
         {Icono && <Box sx={{ display: 'inline-flex', p: 1, borderRadius: '12px', background: fondo, color }}><Icono /></Box>}
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Box sx={{ fontSize: '1.08rem', fontWeight: 700, color: '#0f172a', wordBreak: 'break-word' }}>{titulo}</Box>
-          {subtitulo && <Box sx={{ fontSize: 13, color: '#64748b' }}>{subtitulo}</Box>}
+          <Box sx={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--t11)', wordBreak: 'break-word' }}>{titulo}</Box>
+          {subtitulo && <Box sx={{ fontSize: 13, color: 'var(--t10)' }}>{subtitulo}</Box>}
         </Box>
         <IconButton size="small" aria-label="Cerrar" onClick={onCerrar}><CloseIcon fontSize="small" /></IconButton>
       </Box>
       <DialogContent sx={{ px: 2.5, py: 2 }}>{children}</DialogContent>
-      <DialogActions sx={{ borderTop: '1px solid #f1f5f9' }}>
+      <DialogActions sx={{ borderTop: '1px solid var(--t15)' }}>
         {acciones}
         <Boton tipo="borde" onClick={onCerrar}>Cerrar</Boton>
       </DialogActions>

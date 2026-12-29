@@ -151,11 +151,11 @@ export default function ExpedienteDigital({ control, tipo = 'Escritura', onCober
 
       {/* Cola de subida */}
       {cola.length > 0 && (
-        <div style={{ marginTop: 10, padding: 10, background: '#f7faff', borderRadius: 8 }}>
+        <div style={{ marginTop: 10, padding: 10, background: 'var(--t46)', borderRadius: 8 }}>
           {cola.map((c, i) => (
             <div key={`${c.file.name}-${i}`} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0' }}>
               <span style={{ flex: 1, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {c.file.name} <span style={{ color: '#777' }}>· {fmtSize(c.file.size)}</span>
+                {c.file.name} <span style={{ color: 'var(--t47)' }}>· {fmtSize(c.file.size)}</span>
               </span>
               <Selector
                 label="Categoría"
@@ -182,9 +182,9 @@ export default function ExpedienteDigital({ control, tipo = 'Escritura', onCober
 
       {/* Historial de escaneos */}
       <div style={{ marginTop: 12 }}>
-        {loading && !lotes.length ? <span style={{ fontSize: 12, color: '#666' }}>Cargando…</span> : null}
+        {loading && !lotes.length ? <span style={{ fontSize: 12, color: 'var(--t32)' }}>Cargando…</span> : null}
         {!loading && !lotes.length && !error ? (
-          <span style={{ fontSize: 12, color: '#666' }}>Aún no hay documentos digitalizados para {tipo === 'Protocolito' ? 'este protocolito' : 'esta escritura'}.</span>
+          <span style={{ fontSize: 12, color: 'var(--t32)' }}>Aún no hay documentos digitalizados para {tipo === 'Protocolito' ? 'este protocolito' : 'esta escritura'}.</span>
         ) : null}
 
         {lotes.map((l, idx) => {

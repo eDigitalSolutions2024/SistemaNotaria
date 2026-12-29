@@ -5,7 +5,7 @@ import React from 'react';
 import { Box, Chip } from '@mui/material';
 import Desplegable from './Desplegable';
 
-const etiqueta = { background: '#eff6ff', color: '#1d4ed8', fontWeight: 600, fontSize: 12 };
+const etiqueta = { background: 'var(--t9)', color: 'var(--t2)', fontWeight: 600, fontSize: 12 };
 
 export default function SelectorMultiple({ values, onToggle, opciones, textoVacio = 'Ninguno', cargando = false, label, sx, acciones }) {
   const elegidas = opciones.filter((o) => values.includes(o.valor));
@@ -16,7 +16,7 @@ export default function SelectorMultiple({ values, onToggle, opciones, textoVaci
         : <Chip size="small" label={elegidas[0].texto} sx={{ ...etiqueta, minWidth: 0 }} />}
       {elegidas.length > 1 && elegidas.length < opciones.length && <Chip size="small" label={`+${elegidas.length - 1}`} sx={etiqueta} />}
     </Box>
-  ) : <Box sx={{ color: '#94a3b8', whiteSpace: 'nowrap', fontSize: 14 }}>{textoVacio}</Box>;
+  ) : <Box sx={{ color: 'var(--t13)', whiteSpace: 'nowrap', fontSize: 14 }}>{textoVacio}</Box>;
 
   return (
     <Desplegable

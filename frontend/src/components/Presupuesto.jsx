@@ -7,6 +7,8 @@ import SelectorForm from './ui/SelectorForm';
 import Ventana from './ui/Ventana';
 import CampoTexto from './ui/CampoTexto';
 import Boton from './ui/Boton';
+import { pedirTexto, confirmar } from './ui/dialogos';
+import { Switch } from '@mui/material';
 import Presencia from './ui/Presencia';
 import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined';
 import { useAuth } from '../auth/AuthContext';
@@ -337,11 +339,11 @@ useEffect(() => {
 
   const nombres = express.nombres.trim();
   const paterno = express.paterno.trim();
-  const materno = express.materno.trim();
+  const materno = express.sinMaterno ? '' : express.materno.trim();
   setErrorExpress('');
 
-  if (nombres.length < 2 || paterno.length < 2 || materno.length < 2) {
-    setErrorExpress('Escribe el nombre, el apellido paterno y el materno del cliente.');
+  if (nombres.length < 2 || paterno.length < 2 || (!express.sinMaterno && materno.length < 2)) {
+    setErrorExpress(express.sinMaterno ? 'Escribe el nombre y el apellido del cliente.' : 'Escribe el nombre, el apellido paterno y el materno del cliente.');
     return;
   }
   const nombre = [nombres, paterno, materno].filter(Boolean).join(' ');
@@ -351,11 +353,23 @@ useEffect(() => {
 
     const body = {
       nombre,
+      nombres,
+      primer_apellido: paterno,
+      segundo_apellido: materno,
       servicio: 'Presupuesto',
       responsable: form.responsable || '',
     };
 
-    const res = await api.post('/clientes/express-presupuesto', body);
+    let res;
+    try {
+      res = await api.post('/clientes/express-presupuesto', body);
+    } catch (err) {
+      // ya hay alguien parecido registrado hoy: solo continúa con un motivo
+      if (err.response?.data?.code !== 'CLIENTE_REPETIDO') throw err;
+      const motivo = await pedirTexto(`${err.response.data.mensaje} Si es el mismo, cierre y elíjalo en la lista. Si es otra persona u otro presupuesto, escriba el motivo:`);
+      if (!motivo || motivo.trim().length < 5) throw err;
+      res = await api.post('/clientes/express-presupuesto', { ...body, motivoRepetido: motivo.trim() });
+    }
 
     const nuevoCliente = res.data;
 
@@ -748,6 +762,7 @@ const honorariosMinOk = useMemo(
                   onClick={() => {
                     setExpress({ nombres: '', paterno: '', materno: '' });
                     setErrorExpress('');
+                    setErrorExpress('');
                     setOpenClienteExpress(true);
                   }}
                 >
@@ -992,14 +1007,14 @@ const honorariosMinOk = useMemo(
             style={{
               width: '100%',
               maxWidth: 480,
-              background: '#fff',
+              background: 'var(--t3)',
               borderRadius: 12,
               padding: 20,
               boxShadow: '0 20px 50px rgba(0,0,0,0.2)',
             }}
           >
             <h3 style={{ marginTop: 0, marginBottom: 8 }}>Motivo de la modificación</h3>
-            <p style={{ marginTop: 0, marginBottom: 16, color: '#555' }}>
+            <p style={{ marginTop: 0, marginBottom: 16, color: 'var(--t53)' }}>
               Se guardará la versión anterior y la nueva del presupuesto, junto con este motivo
               y tu usuario como responsable del cambio.
             </p>
@@ -1091,11 +1106,23 @@ const honorariosMinOk = useMemo(
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!savingClienteExpress) handleCrearClienteExpress(); } }}
           />
           <CampoTexto
-            label="Apellido materno *" placeholder="Ej. López" value={express.materno}
+            label={express.sinMaterno ? 'Apellido materno' : 'Apellido materno *'} placeholder={express.sinMaterno ? '' : 'Ej. López'} value={express.sinMaterno ? '' : express.materno} disabled={!!express.sinMaterno}
             onChange={(v) => { setExpress((p) => ({ ...p, materno: v })); setErrorExpress(''); }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!savingClienteExpress) handleCrearClienteExpress(); } }}
           />
           </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0, fontSize: 14, cursor: 'pointer' }}>
+            <Switch
+              size="small" checked={!!express.sinMaterno}
+              onChange={async () => {
+                // se confirma contra la identificación, para que no sea un atajo
+                if (!express.sinMaterno && !await confirmar('¿Revisó su identificación y de verdad no tiene apellido materno? Si aún no la ha visto, pídasela antes de continuar. (Marcarlo no bloquea nada para continuar, pero siempre es necesario revisar para completar los datos correctamente.)')) return;
+                setExpress((p) => ({ ...p, sinMaterno: !p.sinMaterno, materno: '' }));
+                setErrorExpress('');
+              }}
+            />
+            <span>No tiene apellido materno</span>
+          </label>
           {errorExpress && (
             <div role="alert" style={{ padding: '8px 12px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', fontSize: 13 }}>{errorExpress}</div>
           )}

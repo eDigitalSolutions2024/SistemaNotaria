@@ -42,7 +42,7 @@
 
 /* rayita azul en el renglón donde está el cursor, en todas las tablas */
 .contenido tbody tr > td:first-child, .MuiDialog-paper tbody tr > td:first-child { transition: box-shadow .15s; }
-.contenido tbody tr:not(.vacio):hover > td:first-child, .MuiDialog-paper tbody tr:not(.vacio):hover > td:first-child { box-shadow: inset 3px 0 0 #2563eb; }
+.contenido tbody tr:not(.vacio):hover > td:first-child, .MuiDialog-paper tbody tr:not(.vacio):hover > td:first-child { box-shadow: inset 3px 0 0 var(--t8); }
 
 /* al cerrar (ver Presencia.jsx): el mismo movimiento, de regreso */
 .ui-presencia { display: contents; }

@@ -68,9 +68,9 @@ export default function Calendario({ value, onChange, label, min, max, sx, escri
               <InputAdornment position="start">
                 {escribir ? (
                   <IconButton size="small" aria-label="Abrir calendario" disabled={disabled} onClick={abrir} sx={{ width: 'auto', p: 0.25 }}>
-                    <CalendarMonthIcon sx={{ fontSize: 18, color: '#64748b' }} />
+                    <CalendarMonthIcon sx={{ fontSize: 18, color: 'var(--t10)' }} />
                   </IconButton>
-                ) : <CalendarMonthIcon sx={{ fontSize: 18, color: '#94a3b8' }} />}
+                ) : <CalendarMonthIcon sx={{ fontSize: 18, color: 'var(--t13)' }} />}
               </InputAdornment>
             ),
             endAdornment: value && !disabled ? (
@@ -85,11 +85,11 @@ export default function Calendario({ value, onChange, label, min, max, sx, escri
       <Popover
         open={!!ancla} anchorEl={ancla} onClose={() => setAncla(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        slotProps={{ paper: { sx: { mt: 0.5, p: 1.5, width: 280, borderRadius: '12px', boxShadow: '0 12px 32px rgba(15,23,42,.14)' } } }}
+        slotProps={{ paper: { sx: { mt: 0.5, p: 1.5, width: 280, borderRadius: '12px', boxShadow: '0 12px 32px var(--t66)' } } }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
           <IconButton size="small" aria-label="Mes anterior" onClick={() => mover(-1)}><ChevronLeftIcon fontSize="small" /></IconButton>
-          <Button size="small" title="Elegir año y mes" onClick={() => setVista(vista === 'dias' ? 'anios' : 'dias')} sx={{ fontWeight: 700, fontSize: 14, color: '#0f172a', textTransform: 'none' }}>
+          <Button size="small" title="Elegir año y mes" onClick={() => setVista(vista === 'dias' ? 'anios' : 'dias')} sx={{ fontWeight: 700, fontSize: 14, color: 'var(--t11)', textTransform: 'none' }}>
             {MESES[mes.getMonth()]} {mes.getFullYear()} ▾
           </Button>
           <IconButton size="small" aria-label="Mes siguiente" onClick={() => mover(1)}><ChevronRightIcon fontSize="small" /></IconButton>
@@ -110,7 +110,7 @@ export default function Calendario({ value, onChange, label, min, max, sx, escri
           </Box>
         )}
         <Box sx={{ display: vista === 'dias' ? 'grid' : 'none', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px', textAlign: 'center' }}>
-          {DIAS.map((d) => <Box key={d} sx={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', py: 0.5 }}>{d}</Box>)}
+          {DIAS.map((d) => <Box key={d} sx={{ fontSize: 11, fontWeight: 700, color: 'var(--t13)', py: 0.5 }}>{d}</Box>)}
           {Array.from({ length: huecos }, (_, i) => <span key={`h${i}`} />)}
           {Array.from({ length: dias }, (_, i) => {
             const iso = aISO(new Date(mes.getFullYear(), mes.getMonth(), i + 1));
@@ -122,8 +122,8 @@ export default function Calendario({ value, onChange, label, min, max, sx, escri
                 sx={{
                   border: iso === hoy && !activa ? `1px solid ${AZUL}` : '1px solid transparent', borderRadius: '8px', p: 0, height: 32,
                   cursor: fuera ? 'default' : 'pointer', font: 'inherit', fontSize: 13,
-                  background: activa ? AZUL : 'transparent', color: activa ? '#fff' : fuera ? '#cbd5e1' : '#334155',
-                  '&:hover': { background: activa ? AZUL : fuera ? 'transparent' : '#eff6ff' },
+                  background: activa ? AZUL : 'transparent', color: activa ? 'var(--t3)' : fuera ? 'var(--t70)' : 'var(--t6)',
+                  '&:hover': { background: activa ? AZUL : fuera ? 'transparent' : 'var(--t9)' },
                 }}
               >
                 {i + 1}

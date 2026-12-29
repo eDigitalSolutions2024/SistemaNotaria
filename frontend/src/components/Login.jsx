@@ -10,7 +10,7 @@ import '../css/Login.css';
 import Olas from './ui/Olas';
 import { transicion } from './ui/Transicion';
 
-const logo = '/logo.png';
+const logo = '/logo-n17.svg';
 const API  = process.env.REACT_APP_API_URL || 'http://localhost:8010';
 
 export default function Login() {

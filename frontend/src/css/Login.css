@@ -1,10 +1,10 @@
 /* Inicio de sesión a pantalla dividida: la marca a la izquierda, los datos a la derecha */
-.lg { min-height: 100vh; background: #fff; }
+.lg { min-height: 100vh; background: var(--t3); }
 .lg-caja { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
-.lg-marca { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 28px; background: #0f172a; color: #fff; }
+.lg-marca { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px 28px; background: var(--t11); color: var(--t3); }
 .lg-marca img { width: 210px; height: 186px; object-fit: contain; margin-bottom: 24px; }
-.lg-marca h1 { margin: 0; font-size: 1.9rem; font-weight: 700; color: #fff; line-height: 1.3; }
-.lg-marca p { margin: 10px 0 0; font-size: 1rem; color: #94a3b8; }
+.lg-marca h1 { margin: 0; font-size: 1.9rem; font-weight: 700; color: var(--t3); line-height: 1.3; }
+.lg-marca p { margin: 10px 0 0; font-size: 1rem; color: var(--t13); }
 .lg-marca > * { animation: lg-entra .6s cubic-bezier(.2, .7, .3, 1) both; }
 .lg-marca h1 { animation-delay: .1s; }
 .lg-marca p { animation-delay: .18s; }
@@ -13,24 +13,24 @@
 .lg-form > :nth-child(2) { animation-delay: .18s; }
 .lg-form > :nth-child(3) { animation-delay: .24s; }
 .lg-form > :nth-child(n+4) { animation-delay: .3s; }
-.lg .lg-form { display: flex; flex-direction: column; justify-content: center; gap: 16px; margin: 0; padding: 44px 40px; max-width: none; border: 0; border-radius: 0; box-shadow: none; background: #fff; }
-.lg-form header h2 { margin: 0; padding: 0; border: 0; text-align: left; font-size: 1.5rem; font-weight: 700; color: #0f172a; }
-.lg-form header p { margin: 4px 0 4px; font-size: .9rem; color: #64748b; text-align: left; }
+.lg .lg-form { display: flex; flex-direction: column; justify-content: center; gap: 16px; margin: 0; padding: 44px 40px; max-width: none; border: 0; border-radius: 0; box-shadow: none; background: var(--t3); }
+.lg-form header h2 { margin: 0; padding: 0; border: 0; text-align: left; font-size: 1.5rem; font-weight: 700; color: var(--t11); }
+.lg-form header p { margin: 4px 0 4px; font-size: .9rem; color: var(--t10); text-align: left; }
 .lg .lg-campo { display: block; margin: 0; }
-.lg-campo > span { display: block; margin-bottom: 5px; font-size: .8rem; font-weight: 600; color: #475569; }
-.lg-campo > div { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; transition: border-color .18s, box-shadow .18s; }
-.lg-campo > div:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .15); }
-.lg-campo > div > svg { flex: none; font-size: 21px; color: #94a3b8; transition: color .18s; }
-.lg-campo > div:focus-within > svg { color: #2563eb; }
-.lg .lg-campo input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; outline: none; box-shadow: none; background: transparent; font-size: .95rem; color: #0f172a; }
-.lg button.lg-ojo { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: #94a3b8; cursor: pointer; }
-.lg button.lg-ojo:hover { background: #f1f5f9; color: #2563eb; }
+.lg-campo > span { display: block; margin-bottom: 5px; font-size: .8rem; font-weight: 600; color: var(--t12); }
+.lg-campo > div { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border: 1px solid var(--t14); border-radius: 12px; background: var(--t3); transition: border-color .18s, box-shadow .18s; }
+.lg-campo > div:focus-within { border-color: var(--t8); box-shadow: 0 0 0 3px var(--t159); }
+.lg-campo > div > svg { flex: none; font-size: 21px; color: var(--t13); transition: color .18s; }
+.lg-campo > div:focus-within > svg { color: var(--t8); }
+.lg .lg-campo input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; outline: none; box-shadow: none; background: transparent; font-size: .95rem; color: var(--t11); }
+.lg button.lg-ojo { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--t13); cursor: pointer; }
+.lg button.lg-ojo:hover { background: var(--t48); color: var(--t8); }
 .lg button.lg-ojo svg { font-size: 20px; }
-.lg button.lg-entrar { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 48px; margin: 6px 0 0; padding: 0; border: 0; border-radius: 12px; background: #2563eb; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; transition: background-color .18s, transform .1s, box-shadow .18s; }
-.lg button.lg-entrar:hover:not(:disabled) { background: #1d4ed8; box-shadow: 0 8px 20px rgba(37, 99, 235, .35); }
+.lg button.lg-entrar { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 48px; margin: 6px 0 0; padding: 0; border: 0; border-radius: 12px; background: var(--t8); color: var(--t3); font-size: 1rem; font-weight: 700; cursor: pointer; transition: background-color .18s, transform .1s, box-shadow .18s; }
+.lg button.lg-entrar:hover:not(:disabled) { background: var(--t2); box-shadow: 0 8px 20px var(--t160); }
 .lg button.lg-entrar:active:not(:disabled) { transform: scale(.98); }
 .lg button.lg-entrar:disabled { opacity: .75; cursor: default; }
-.lg-entrar i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .4); border-top-color: #fff; animation: lg-gira .7s linear infinite; }
+.lg-entrar i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .4); border-top-color: var(--t3); animation: lg-gira .7s linear infinite; }
 .lg-aviso { padding: 10px 12px; border-radius: 10px; font-size: .86rem; animation: lg-entra .25s ease-out both; }
 .lg-aviso.error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
 .lg-aviso.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
@@ -40,15 +40,15 @@
 @media (prefers-reduced-motion: reduce) { .lg-marca > *, .lg-form > *, .lg-aviso { animation: none; } }
 
 /* fondo liso, el mismo en la bienvenida y en el inicio de sesión */
-.fondo-n17 { background: #0f172a; }
-.bienvenida { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; text-align: center; color: #fff; transition: opacity .55s ease; }
+.fondo-n17 { background: var(--t11); }
+.bienvenida { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--t3); transition: opacity .55s ease; }
 .bienvenida.saliendo { opacity: 0; }
 .bienvenida > div { display: flex; flex-direction: column; align-items: center; animation: lg-entra .6s ease both; }
 .bienvenida img { width: 140px; height: 124px; object-fit: contain; margin-bottom: 18px; }
-.bienvenida h1 { margin: 0; font-size: 1.5rem; font-weight: 700; color: #fff; }
-.bienvenida p { margin: 6px 0 0; font-size: .9rem; color: #94a3b8; }
+.bienvenida h1 { margin: 0; font-size: 1.5rem; font-weight: 700; color: var(--t3); }
+.bienvenida p { margin: 6px 0 0; font-size: .9rem; color: var(--t13); }
 .bienvenida-barra { display: block; width: 180px; height: 3px; margin-top: 26px; border-radius: 999px; background: rgba(255, 255, 255, .1); overflow: hidden; }
-.bienvenida-barra i { display: block; height: 100%; background: #3b82f6; animation: bienvenida-llena linear both; }
+.bienvenida-barra i { display: block; height: 100%; background: var(--t120); animation: bienvenida-llena linear both; }
 @keyframes bienvenida-llena { from { width: 0; } to { width: 100%; } }
 /* todo el formulario en una sola columna centrada */
 .lg .lg-form { align-items: center; }
@@ -73,3 +73,4 @@
 @media (prefers-reduced-motion: reduce) { .bienvenida img, .bienvenida h1, .bienvenida p { animation: none; } .bienvenida { transition: opacity .3s ease; } .bienvenida.saliendo { transform: none; opacity: 0; } }
 /* Edge agrega su propio ojo y su tachita a las contraseñas: se ocultan, ya está el nuestro */
 .lg input::-ms-reveal, .lg input::-ms-clear { display: none; }
+

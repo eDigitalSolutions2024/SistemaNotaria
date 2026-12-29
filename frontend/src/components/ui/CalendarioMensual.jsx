@@ -8,7 +8,7 @@ import { AZUL, BORDE } from './estilos';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-const TONOS = { azul: ['#dbeafe', '#1d4ed8'], rojo: ['#fee2e2', '#b91c1c'], gris: ['#f1f5f9', '#64748b'] };
+const TONOS = { azul: ['var(--t45)', 'var(--t2)'], rojo: ['#fee2e2', '#b91c1c'], gris: ['var(--t48)', 'var(--t10)'] };
 const dos = (n) => String(n).padStart(2, '0');
 export const diaISO = (d) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
 
@@ -26,11 +26,11 @@ export default function CalendarioMensual({ eventos = [], elegido, onElegir }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
         <IconButton size="small" aria-label="Mes anterior" onClick={() => mover(-1)}><ChevronLeftIcon /></IconButton>
-        <Box sx={{ fontWeight: 700, color: '#0f172a' }}>{MESES[mes.getMonth()]} {mes.getFullYear()}</Box>
+        <Box sx={{ fontWeight: 700, color: 'var(--t11)' }}>{MESES[mes.getMonth()]} {mes.getFullYear()}</Box>
         <IconButton size="small" aria-label="Mes siguiente" onClick={() => mover(1)}><ChevronRightIcon /></IconButton>
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gridTemplateRows: `auto repeat(${semanas}, minmax(0, 1fr))`, gap: '4px', flex: 1, minHeight: 0 }}>
-        {DIAS.map((d) => <Box key={d} sx={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', textAlign: 'center' }}>{d}</Box>)}
+        {DIAS.map((d) => <Box key={d} sx={{ fontSize: 11, fontWeight: 700, color: 'var(--t13)', textAlign: 'center' }}>{d}</Box>)}
         {Array.from({ length: huecos }, (_, i) => <span key={`h${i}`} />)}
         {Array.from({ length: dias }, (_, i) => {
           const iso = diaISO(new Date(mes.getFullYear(), mes.getMonth(), i + 1));
@@ -40,16 +40,16 @@ export default function CalendarioMensual({ eventos = [], elegido, onElegir }) {
             <Box
               key={iso} component="div" role="button" tabIndex={0} onClick={() => onElegir(iso)} onKeyDown={(e) => e.key === 'Enter' && onElegir(iso)}
               sx={{
-                border: `1.5px solid ${activo ? AZUL : BORDE}`, background: activo ? '#eff6ff' : iso < hoy ? '#f8fafc' : '#fff', borderRadius: '10px',
+                border: `1.5px solid ${activo ? AZUL : BORDE}`, background: activo ? 'var(--t9)' : iso < hoy ? 'var(--t5)' : 'var(--t3)', borderRadius: '10px',
                 p: '4px 6px', cursor: 'pointer', overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: '2px', transition: 'border-color .15s',
                 '&:hover': { borderColor: AZUL },
               }}
             >
-              <Box sx={{ fontSize: 12, fontWeight: 700, color: iso === hoy ? AZUL : '#475569' }}>{i + 1}{iso === hoy ? ' · hoy' : ''}</Box>
+              <Box sx={{ fontSize: 12, fontWeight: 700, color: iso === hoy ? AZUL : 'var(--t12)' }}>{i + 1}{iso === hoy ? ' · hoy' : ''}</Box>
               {suyos.slice(0, 2).map((e) => (
                 <Box key={e.id} title={e.texto} sx={{ fontSize: 11, fontWeight: 600, borderRadius: '6px', px: 0.75, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', background: TONOS[e.tono || 'azul'][0], color: TONOS[e.tono || 'azul'][1] }}>{e.texto}</Box>
               ))}
-              {suyos.length > 2 && <Box sx={{ fontSize: 11, color: '#64748b' }}>+{suyos.length - 2} más</Box>}
+              {suyos.length > 2 && <Box sx={{ fontSize: 11, color: 'var(--t10)' }}>+{suyos.length - 2} más</Box>}
             </Box>
           );
         })}

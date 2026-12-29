@@ -50,6 +50,7 @@ export default function CustodiaControl({ tipoTramite, control, custodia, abogad
       if (data?.ok) {
         notificar(`${tipoTramite} #${control}: ${HECHO[accion]}`);
         onChanged?.(data.data.custodia);
+        window.dispatchEvent(new Event('custodia-cambio')); // actualiza el aviso de arriba
       } else {
         setError(data?.msg || "No se pudo actualizar");
       }
@@ -114,7 +115,7 @@ export default function CustodiaControl({ tipoTramite, control, custodia, abogad
         </span>
       )}
       {accionBoton}
-      {sinEstado && !busy && !botones.length && <span style={{ color: "#94a3b8" }}>—</span>}
+      {sinEstado && !busy && !botones.length && <span style={{ color: "var(--t13)" }}>—</span>}
       {error && <small style={{ color: "#b91c1c" }}>{error}</small>}
     </div>
   );

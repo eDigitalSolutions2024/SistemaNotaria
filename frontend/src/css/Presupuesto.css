@@ -16,12 +16,12 @@
   margin: 0;
   font-size: 24px;
   font-weight: 700;
-  color: #111827;
+  color: var(--t55);
 }
 
 .pres-header p {
   margin: 4px 0 0;
-  color: #6b7280;
+  color: var(--t18);
   font-size: 14px;
 }
 
@@ -62,13 +62,13 @@
   margin: 0 0 10px;
   font-size: 15px;
   font-weight: 600;
-  color: #111827;
+  color: var(--t55);
 }
 
 .pres-subtitle {
   margin: 6px 0 8px;
   font-size: 13px;
-  color: #4b5563;
+  color: var(--t155);
 }
 
 /* Filas y campos */
@@ -105,25 +105,25 @@
 
 .pres-field label {
   font-size: 12px;
-  color: #4b5563;
+  color: var(--t155);
 }
 
 .pres-field input,
 .pres-field textarea {
   border-radius: 8px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--t157);
   padding: 6px 10px;
   font-size: 13px;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  background: #f9fafb;
+  background: var(--t20);
 }
 
 .pres-field input:focus,
 .pres-field textarea:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.3);
-  background: #ffffff;
+  border-color: var(--t8);
+  box-shadow: 0 0 0 1px var(--t166);
+  background: var(--t104);
 }
 
 .pres-field textarea {
@@ -137,7 +137,7 @@
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #374151;
+  color: var(--t54);
 }
 
 .pres-switch input[type="checkbox"] {
@@ -149,12 +149,12 @@
 .pres-select__control {
   min-height: 36px !important;
   border-radius: 8px !important;
-  border-color: #d1d5db !important;
+  border-color: var(--t157) !important;
   box-shadow: none !important;
 }
 .pres-select__control--is-focused {
-  border-color: #2563eb !important;
-  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.3) !important;
+  border-color: var(--t8) !important;
+  box-shadow: 0 0 0 1px var(--t166) !important;
 }
 .pres-select__value-container {
   padding: 0 8px !important;
@@ -175,17 +175,17 @@
 .pres-summary-line {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--t16);
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-size: 13px;
-  color: #374151;
+  color: var(--t54);
 }
 
 .pres-summary-amount {
   font-weight: 600;
-  color: #111827;
+  color: var(--t55);
 }
 
 /* Footer inferior */
@@ -203,10 +203,10 @@
   gap: 6px;
   padding: 12px 16px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--t8), var(--t2));
+  color: var(--t104);
   min-width: 260px;
-  box-shadow: 0 10px 25px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 10px 25px var(--t111);
 }
 
 .pres-footer-label {
@@ -226,16 +226,16 @@
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
-  background: #ffffff;
-  color: #1d4ed8;
+  background: var(--t104);
+  color: var(--t2);
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
 
 .pres-btn-primary:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
-  background: #e0ebff;
+  box-shadow: 0 6px 16px var(--t167);
+  background: var(--t168);
 }
 
 .pres-btn-primary:disabled {
@@ -245,7 +245,7 @@
 
 /* Divider sutil */
 .pres-divider {
-  border-top: 1px dashed #e5e7eb;
+  border-top: 1px dashed var(--t16);
   margin: 8px 0;
 }
 
@@ -277,20 +277,20 @@
 }
 .pres-modal{
   width: min(980px, 95vw);
-  background: #fff;
+  background: var(--t3);
   border-radius: 12px;
   padding: 14px;
-  box-shadow: 0 20px 60px rgba(0,0,0,.25);
+  box-shadow: 0 20px 60px var(--t169);
 }
 .pres-modal-header{
   display:flex; align-items:center; justify-content:space-between;
-  gap: 10px; padding-bottom: 10px; border-bottom: 1px solid #eee;
+  gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--t43);
 }
 .pres-modal-toolbar{
   display:flex; gap: 10px; padding: 12px 0;
 }
 .pres-modal-toolbar input{
-  flex: 1; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px;
+  flex: 1; padding: 10px 12px; border: 1px solid var(--t23); border-radius: 8px;
 }
 .pres-modal-body{ max-height: 55vh; overflow: auto; }
 .pres-table{
@@ -298,7 +298,7 @@
   border-collapse: collapse;
 }
 .pres-table th, .pres-table td{
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--t43);
   padding: 10px;
   text-align: left;
 }
@@ -308,16 +308,16 @@
 }
 .pres-btn{
   padding: 8px 12px;
-  border: 1px solid #ddd;
-  background: #fff;
+  border: 1px solid var(--t23);
+  background: var(--t3);
   border-radius: 8px;
   cursor:pointer;
 }
 .pres-btn-primary{
   padding: 8px 12px;
   border: 0;
-  background: #111827;
-  color: #fff;
+  background: var(--t55);
+  color: var(--t3);
   border-radius: 8px;
   cursor:pointer;
 }
@@ -340,9 +340,9 @@
   min-width: 160px;
   white-space: nowrap;
 
-  background: #2563eb;
-  color: #fff;
-  border: 1px solid #2563eb;
+  background: var(--t8);
+  color: var(--t3);
+  border: 1px solid var(--t8);
   border-radius: 8px;
   padding: 10px 16px;
   font-weight: 600;
@@ -351,8 +351,8 @@
 }
 
 .pres-cliente-btn:hover {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
+  background: var(--t2);
+  border-color: var(--t2);
 }
 
 .pres-cliente-btn:disabled {
@@ -366,7 +366,7 @@
 .pres-principal .pres-card { padding: 12px 14px; box-sizing: border-box; }
 .pres-layout input:not([type="checkbox"]):not(.MuiInputBase-input):not(.ui-lista-requerido), .pres-layout textarea { width: 100%; margin: 0; box-sizing: border-box; }
 .pres-layout .form-group { margin: 0; min-width: 0; }
-.pres-layout .form-group > label, .pres-layout .pres-field > label { display: block; margin: 0 0 4px; font-size: 12px; font-weight: 600; color: #475569; line-height: 1.3; }
+.pres-layout .form-group > label, .pres-layout .pres-field > label { display: block; margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--t12); line-height: 1.3; }
 .pres-layout .ui-lista .MuiOutlinedInput-root, .pres-datos > .pres-field input, .pres-layout .pres-valores input { height: 38px !important; }
 .pres-datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; align-items: end; }
 .pres-cliente { grid-column: 1 / -1; display: flex; gap: 10px; align-items: flex-end; }
@@ -377,32 +377,32 @@
 .pres-coincide.ok { color: #167d3d; }
 
 .pres-columnas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
-.pres-concepto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(104px, 44%); gap: 8px; align-items: center; min-height: 32px; border-bottom: 1px solid #f1f5f9; }
+.pres-concepto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(104px, 44%); gap: 8px; align-items: center; min-height: 32px; border-bottom: 1px solid var(--t15); }
 .pres-concepto:last-child { border-bottom: 0; }
-.pres-concepto > label { margin: 0; font-size: 12px; font-weight: 500; color: #334155; line-height: 1.2; }
+.pres-concepto > label { margin: 0; font-size: 12px; font-weight: 500; color: var(--t6); line-height: 1.2; }
 .pres-porcentaje { margin-bottom: 6px; }
 
 .pres-dinero { position: relative; display: block; }
-.pres-dinero::before { content: '$'; position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 12px; color: #94a3b8; pointer-events: none; }
-.pres-layout .pres-dinero input { height: 28px; padding: 0 8px 0 18px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; font-size: 13px; text-align: right; outline: none; -moz-appearance: textfield; }
+.pres-dinero::before { content: '$'; position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--t13); pointer-events: none; }
+.pres-layout .pres-dinero input { height: 28px; padding: 0 8px 0 18px; border: 1px solid var(--t7); border-radius: 8px; background: var(--t3); font-size: 13px; text-align: right; outline: none; -moz-appearance: textfield; }
 .pres-layout .pres-dinero input::-webkit-inner-spin-button, .pres-layout .pres-dinero input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.pres-layout .pres-dinero input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .14); }
-.pres-layout .pres-dinero.calculado input, .pres-layout input.pres-auto { background: #eef2f7; }
-.pres-layout .pres-dinero input:disabled { background: #f8fafc; color: #94a3b8; cursor: not-allowed; }
-.pres-layout .pres-dinero.calculado input:disabled { background: #eef2f7; }
+.pres-layout .pres-dinero input:focus { border-color: var(--t8); box-shadow: 0 0 0 3px var(--t170); }
+.pres-layout .pres-dinero.calculado input, .pres-layout input.pres-auto { background: var(--t69); }
+.pres-layout .pres-dinero input:disabled { background: var(--t5); color: var(--t13); cursor: not-allowed; }
+.pres-layout .pres-dinero.calculado input:disabled { background: var(--t69); }
 .pres-layout textarea { min-height: 38px !important; max-height: 110px; field-sizing: content; resize: none; }
 
-.pres-resumen { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 84px 10px 16px; border-radius: 14px 14px 0 0; background: #fff; border: 1px solid #e2e8f0; border-top: 3px solid #2563eb; box-shadow: 0 -6px 18px rgba(15, 23, 42, .1); text-align: left; }
+.pres-resumen { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 84px 10px 16px; border-radius: 14px 14px 0 0; background: var(--t3); border: 1px solid var(--t7); border-top: 3px solid var(--t8); box-shadow: 0 -6px 18px var(--t71); text-align: left; }
 .pres-resumen dl { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; }
-.pres-resumen dt { font-size: 11px; font-weight: 600; color: #64748b; }
-.pres-resumen dd { margin: 0; font-size: 14px; font-weight: 700; color: #0f172a; }
-.pres-resumen p { flex: 1; min-width: 160px; margin: 0; font-size: 12px; color: #64748b; line-height: 1.35; }
+.pres-resumen dt { font-size: 11px; font-weight: 600; color: var(--t10); }
+.pres-resumen dd { margin: 0; font-size: 14px; font-weight: 700; color: var(--t11); }
+.pres-resumen p { flex: 1; min-width: 160px; margin: 0; font-size: 12px; color: var(--t10); line-height: 1.35; }
 .pres-resumen-final { display: flex; flex-direction: column; align-items: flex-end; }
-.pres-resumen-final span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #64748b; }
-.pres-resumen-final strong { font-size: 24px; font-weight: 800; color: #0f172a; line-height: 1.1; }
-.pres-resumen .pres-guardar { width: auto; margin: 0; padding: 10px 22px; border: 0; border-radius: 10px; background: #2563eb; color: #fff; font-weight: 700; font-size: 14px; }
-.pres-resumen .pres-guardar:disabled { background: #cbd5e1; cursor: not-allowed; }
-.pres-leyenda i { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -2px; border-radius: 3px; background: #eef2f7; border: 1px solid #cbd5e1; }
+.pres-resumen-final span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--t10); }
+.pres-resumen-final strong { font-size: 24px; font-weight: 800; color: var(--t11); line-height: 1.1; }
+.pres-resumen .pres-guardar { width: auto; margin: 0; padding: 10px 22px; border: 0; border-radius: 10px; background: var(--t8); color: var(--t3); font-weight: 700; font-size: 14px; }
+.pres-resumen .pres-guardar:disabled { background: var(--t70); cursor: not-allowed; }
+.pres-leyenda i { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -2px; border-radius: 3px; background: var(--t69); border: 1px solid var(--t14); }
 
 /* columnas parejas; Observaciones ocupa lo que sobra bajo Honorarios */
 .pres-columna { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -420,7 +420,7 @@
 }
 @media (max-width: 800px) { .pres-columnas, .pres-datos, .pres-valores { grid-template-columns: 1fr; } }
 
-.pant-presupuesto .pres-principal .pres-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 1px 3px rgba(15, 23, 42, .05); }
+.pant-presupuesto .pres-principal .pres-card { background: var(--t3); border: 1px solid var(--t7); border-radius: 14px; box-shadow: 0 1px 3px var(--t59); }
 .pres-layout .form-group > label { font-size: 12px !important; }
 
 /* para que el total se quede fijo, sus contenedores no deben crear su propio desplazamiento (solo en esta pantalla) */

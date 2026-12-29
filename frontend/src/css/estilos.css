@@ -1,23 +1,23 @@
 body {
   font-family: Arial, sans-serif;
-  background-color: #f3f3f3;
+  background-color: var(--t136);
   padding: 40px;
-  color: #333;
+  color: var(--t39);
 }
 
 h1, h2 {
-  color: #333;
+  color: var(--t39);
   text-align: center;
   margin-bottom: 20px;
 }
 
 form {
-  background-color: white;
+  background-color: var(--t137);
   padding: 20px;
   border-radius: 10px;
   max-width: 400px;
   margin: 0 auto 40px auto;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 12px var(--t138);
 }
 
 form label {
@@ -29,12 +29,12 @@ form input {
   padding: 8px;
   margin-top: 6px;
   margin-bottom: 16px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--t139);
   border-radius: 4px;
 }
 
-form button {
-  background-color: #2563eb;
+form button:where(:not([class*="Mui"])) {
+  background-color: var(--t2);
   color: white;
   padding: 10px;
   width: 100%;
@@ -43,8 +43,8 @@ form button {
   cursor: pointer;
 }
 
-form button:hover {
-  background-color: #1d4ed8;
+form button:where(:not([class*="Mui"])):hover {
+  background-color: var(--t140);
 }
 
 #mensaje {
@@ -56,9 +56,9 @@ form button:hover {
 table.dataTable {
   width: 90% !important;
   margin: 0 auto;
-  background-color: white;
+  background-color: var(--t141);
   border-radius: 6px;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+  box-shadow: 0 4px 8px var(--t138);
 }
 
 #btnLiberar {
@@ -66,7 +66,7 @@ table.dataTable {
   margin: 0 auto 30px auto;
   padding: 10px 20px;
   font-size: 16px;
-  background-color: #28a745;
+  background-color: var(--t142);
   color: white;
   border: none;
   border-radius: 4px;
@@ -74,7 +74,7 @@ table.dataTable {
 }
 
 #btnLiberar:hover {
-  background-color: #218838;
+  background-color: var(--t143);
 }
 /* Estilo para el botón de liberar */
 .btn-liberar {
@@ -89,34 +89,34 @@ table.dataTable {
 }
 
 .btn-liberar:hover {
-  background-color: #bd2130;
+  background-color: var(--t144);
 }
 
 /* Estilo para el select box */
 .select-accion {
   width: 100%;
   padding: 5px;
-  border: 1px solid #ced4da;
+  border: 1px solid var(--t145);
   border-radius: 4px;
   font-size: 13px;
-  background-color: #f8f9fa;
+  background-color: var(--t118);
   transition: border-color 0.3s ease;
 }
 
 .select-accion:focus {
-  border-color: #80bdff;
+  border-color: var(--t146);
   outline: none;
 }
 
 /* Estilo para el textarea de motivos */
 .motivo-container textarea {
-  border: 1px solid #ced4da;
+  border: 1px solid var(--t145);
   border-radius: 4px;
   resize: vertical;
   padding: 4px;
   font-family: inherit;
   font-size: 13px;
-  background-color: #fdfdfd;
+  background-color: var(--t147);
 }
 .contenedor-flex {
   display: flex;
@@ -155,10 +155,10 @@ table.dataTable {
 
 /* Abogados */
 .tabla-abogados {
-  background-color: #f8f9fa;
+  background-color: var(--t148);
   padding: 15px;
   border-radius: 10px;
-  box-shadow: 0 0 10px rgba(0,0,0,0.05);
+  box-shadow: 0 0 10px var(--t149);
   font-size: 12px;
   width: 100%;
 }
@@ -166,10 +166,10 @@ table.dataTable {
 .tabla-sala {
   width: 100%;
   min-width: 280px;
-  background-color: #f3f3f3;
+  background-color: var(--t150);
   padding: 10px;
   border-radius: 8px;
-  box-shadow: 0 0 8px rgba(0,0,0,0.1);
+  box-shadow: 0 0 8px var(--t138);
 }
 
 .tabla-sala h2 {
@@ -185,10 +185,10 @@ table.dataTable {
 /* Formulario */
 .formulario-clientes {
   flex: 1;
-  background-color: #fff;
+  background-color: var(--t151);
   padding: 20px;
   border-radius: 10px;
-  box-shadow: 0 0 10px rgba(0,0,0,0.08);
+  box-shadow: 0 0 10px var(--t152);
 }
 
 /* Tabla de clientes abajo */
@@ -252,7 +252,7 @@ table.dataTable {
   width: 100%;
   padding: 8px;
   font-size: 14px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--t139);
   border-radius: 6px;
 }
 
@@ -260,7 +260,7 @@ table.dataTable {
 #formCliente button {
   width: 100%;
   padding: 12px;
-  background-color: #2563eb;
+  background-color: var(--t8);
   color: white;
   border: none;
   border-radius: 8px;
@@ -271,7 +271,7 @@ table.dataTable {
 }
 
 #formCliente button:hover {
-  background-color: #1d4ed8;
+  background-color: var(--t2);
 }
 
 .form-group {
@@ -298,19 +298,19 @@ table.dataTable {
   padding: 8px;
   font-size: 14px;
   border-radius: 5px;
-  border: 1px solid #ccc;
+  border: 1px solid var(--t139);
 }
 
 input[type="checkbox"] {
   transform: scale(1.1);
-  accent-color: #2563eb;
+  accent-color: var(--t8);
 }
 
 .btn-registrar {
   width: 100%;
   padding: 10px;
   font-size: 15px;
-  background-color: #2563eb;
+  background-color: var(--t2);
   color: white;
   border: none;
   border-radius: 6px;
@@ -319,6 +319,6 @@ input[type="checkbox"] {
 }
 
 .btn-registrar:hover {
-  background-color: #1d4ed8;
+  background-color: var(--t2);
 }
 

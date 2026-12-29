@@ -24,7 +24,7 @@ const PESTANAS = [
   { id: 'clientes', texto: 'Clientes', Icono: GroupsIcon, detalle: 'Cada cliente con todos sus actos, su grado de riesgo y lo acumulado.' },
   { id: 'alertas', texto: 'Alertas', Icono: NotificationsActiveIcon, detalle: 'Lo que hay que revisar, separado por cliente.' },
   { id: 'listas', texto: 'Listas y búsqueda', Icono: ManageSearchIcon, detalle: 'Listas oficiales y búsqueda por nombre, RFC o CURP.' },
-  { id: 'efectivo', texto: 'Efectivo y metales', Icono: PaymentsIcon, detalle: 'Pagos en efectivo y metales preciosos.', soloAdmin: true },
+  { id: 'efectivo', texto: 'Efectivo', Icono: PaymentsIcon, detalle: 'Pagos en efectivo.', soloAdmin: true },
   { id: 'urgentes', texto: 'Avisos de 24 horas', Icono: TimerIcon, detalle: 'Avisos urgentes y su plazo.', soloAdmin: true },
 ];
 

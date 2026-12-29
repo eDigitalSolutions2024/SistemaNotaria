@@ -44,16 +44,16 @@ export default function Alertas({ filtros: f, onFiltros, resaltada, onResaltadaV
 
   return (
     <>
-      <div className="ui-toolbar ui-filtros ui-una-fila ui-nombre-largo">
-        <Selector label="Cliente" textoVacio="Todos los clientes" value={f.cliente} onChange={poner('cliente')} sx={{ width: 300 }}
+      <div className="ui-toolbar ui-filtros ui-una-fila ui-nombre-largo al-filtros">
+        <Selector label="Cliente" textoVacio="Todos los clientes" value={f.cliente} onChange={poner('cliente')} sx={{ flex: '0 1 250px' }}
           opciones={porCliente(todas).map(([nombre]) => ({ valor: nombre, texto: nombre }))} />
-        <Selector label="Tipo de alerta" textoVacio="Todos los tipos" value={f.tipo} onChange={poner('tipo')} sx={{ width: 230 }}
+        <Selector label="Tipo de alerta" textoVacio="Todos los tipos" value={f.tipo} onChange={poner('tipo')} sx={{ flex: '0 0 200px' }}
           opciones={[...new Set(todas.map((a) => a.tipo))].map((t) => ({ valor: t, texto: TIPOS[t] || t }))} />
-        <Selector label="Estado" textoVacio="Todas" sinBusqueda value={f.estado} onChange={poner('estado')} sx={{ width: 160 }}
+        <Selector label="Estado" textoVacio="Todas" sinBusqueda value={f.estado} onChange={poner('estado')} sx={{ flex: '0 0 160px' }}
           opciones={Object.entries(ESTADOS).map(([valor, texto]) => ({ valor, texto }))} />
         <Calendario label="Desde" value={f.desde} onChange={poner('desde')} max={f.hasta || undefined} />
         <Calendario label="Hasta" value={f.hasta} onChange={poner('hasta')} min={f.desde || undefined} />
-        <Buscador principal label="Buscar" placeholder="Ej. Juan, SAT, efectivo…" value={f.q} onChange={poner('q')} sx={{ flex: 1, minWidth: 200 }} />
+        <Buscador principal label="Buscar" placeholder="Ej. Juan, SAT, efectivo…" value={f.q} onChange={poner('q')} sx={{ flex: 1, minWidth: 170 }} />
         <LimpiarFiltros activo={hayFiltros} onClick={limpiar} />
       </div>
       <div className="ui-fila" style={{ justifyContent: 'space-between', marginBottom: 8 }}>

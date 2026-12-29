@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { IconButton, LinearProgress } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
 import Boton from '../ui/Boton';
 import Buscador from '../ui/Buscador';
 import CampoTexto from '../ui/CampoTexto';
@@ -20,7 +21,7 @@ const fmtDT = (v) => {
 };
 const claveTramite = (t) => `${t.tipo}:${t.control}`;
 
-export default function Documentos({ exp, cola, onCambiar, onQuitar, nota, onNota, onSubir, progreso, abiertos, onAbrirLote, filtro, onFiltro, etiquetaTramite, esAdmin, onVer, onAnular }) {
+export default function Documentos({ exp, cola, onCambiar, onQuitar, nota, onNota, onSubir, progreso, abiertos, onAbrirLote, filtro, onFiltro, etiquetaTramite, esAdmin, onVer, onAnular, onElegir }) {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -42,15 +43,42 @@ export default function Documentos({ exp, cola, onCambiar, onQuitar, nota, onNot
 
   return (
     <div className="ui-pila">
-      <Tarjeta titulo="Documentos básicos del trámite">
-        <div className="ui-fila">
-          {BASICAS.map((c) => {
-            const n = exp.cobertura[c] || 0;
-            return <span key={c} className={`ui-estado${n ? ' si' : ''}`}>{n ? '✓' : '✗'} {c}{n > 1 ? ` (${n})` : ''}</span>;
-          })}
-        </div>
+      {exp.cliente?.sinRequisitos ? (
+        <Tarjeta titulo="Documentos básicos del trámite">
+          <span className="ui-conteo">Contrato privado: no necesita documentos, solo su recibo.</span>
+        </Tarjeta>
+      ) : (
+      <Tarjeta titulo={`Documentos básicos del trámite${exp.reglaTramite ? ` · ${exp.reglaTramite.titulo}` : ''}`}>
+        {!exp.reglaTramite && (
+          <div className="ui-fila">
+            {BASICAS.map((c) => {
+              const n = exp.cobertura[c] || 0;
+              return <span key={c} className={`ui-estado${n ? ' si' : ''}`}>{n ? '✓' : '✗'} {c}{n > 1 ? ` (${n})` : ''}</span>;
+            })}
+          </div>
+        )}
+        {/* con regla del trámite: lo que le toca a cada persona y lo del asunto */}
+        {exp.reglaTramite && [
+          ...exp.personas.map((p) => ({ id: p.id, nombre: p.rol ? `${p.nombre} · ${p.rol}` : p.nombre, documentos: (p.documentos || []).filter((d) => !d.opcional || d.delTipo) })),
+          { id: 'solicitante', nombre: 'Quien hace el trámite', documentos: exp.reglaTramite.porPersona || [] },
+          { id: 'tramite', nombre: 'Del trámite', documentos: exp.reglaTramite.documentos || [] },
+        ].filter((g) => g.documentos.length).map((g) => (
+          <div key={g.id} className="ui-fila">
+            <span className="ui-conteo" style={{ minWidth: 220 }}>{g.nombre}</span>
+            {/* primero lo obligatorio; lo opcional va aparte, punteado, y no cuenta como faltante */}
+            {[...g.documentos].sort((x, y) => Number(!!x.opcional) - Number(!!y.opcional)).map((d) => (
+              <span
+                key={d.etiqueta} className={`ui-estado${d.ok ? ' si' : ''}`}
+                style={d.opcional && !d.ok ? { background: 'transparent', border: '1px dashed var(--t7)', fontWeight: 400 } : undefined}
+              >
+                {d.ok ? '✓' : d.opcional ? '○' : '✗'} {d.etiqueta}{d.opcional ? ' (opcional)' : ''}
+              </span>
+            ))}
+          </div>
+        ))}
         {exp.personas.length > 0 && <span className="ui-conteo">Al subir un documento, elija la «Persona» para que cuente en su expediente.</span>}
       </Tarjeta>
+      )}
 
       {cola.length > 0 && (
         <Tarjeta titulo={`Por subir (${cola.length})`}>
@@ -75,6 +103,7 @@ export default function Documentos({ exp, cola, onCambiar, onQuitar, nota, onNot
         <div className="ui-fila" style={{ alignItems: 'flex-end' }}>
           <Buscador label="Buscar" placeholder="Ej. INE, predial, Juan, escritura 48…" value={q} onChange={(v) => { setQ(v); setPage(1); }} sx={{ flex: 1, minWidth: 220 }} />
           <Selector label="Ver" textoVacio="Todo el expediente" value={filtro === 'TODOS' ? '' : filtro} onChange={(v) => { onFiltro(v || 'TODOS'); setPage(1); }} sx={{ width: 280 }} opciones={destinos} />
+          <Boton tipo="primario" grande startIcon={<UploadFileIcon />} onClick={onElegir} disabled={subiendo}>Agregar documentos</Boton>
         </div>
         {!lotes.length && <span className="ui-conteo">{exp.lotes.length ? 'Ningún documento coincide con los filtros.' : 'Aún no hay documentos digitalizados.'}</span>}
         {lotes.slice((actual - 1) * limit, actual * limit).map((l) => {

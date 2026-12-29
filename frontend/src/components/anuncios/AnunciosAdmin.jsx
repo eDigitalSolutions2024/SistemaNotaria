@@ -46,6 +46,36 @@ const MAX_MB = 5;
 const alternar = (lista, v) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
 const destinatarios = (a) => [...(a.destinatarioRoles || []), ...(a.destinatarios || []).map((d) => d.usuarioNombre)];
 
+// Quién ya lo vio (y cuándo) y quién falta, en dos listas alineadas.
+function Lecturas({ anuncio, usuarios }) {
+  const vistos = [...(anuncio.vistoPor || [])].sort((x, y) => new Date(x.vistoEn) - new Date(y.vistoEn));
+  const yaVieron = new Set(vistos.map((v) => Number(v.usuarioId)));
+  const ids = new Set((anuncio.destinatarios || []).map((d) => Number(d.usuarioId)));
+  const roles = new Set(anuncio.destinatarioRoles || []);
+  const faltan = usuarios
+    .filter((u) => anuncio.alcance !== 'SEGMENTO' || ids.has(Number(u._id)) || roles.has(u.role))
+    .filter((u) => !yaVieron.has(Number(u._id)))
+    .sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es'));
+  return (
+    <>
+      <Seccion titulo={`Visto por ${anuncio.vistoCount} de ${anuncio.totalObjetivo}`}>
+        {!vistos.length ? <span className="ui-conteo">Nadie lo ha visto todavía.</span> : (
+          <ul className="anuncios-lecturas">
+            {vistos.map((v) => <li key={v.usuarioId}><span className="ui-may">{v.usuarioNombre || v.usuarioId}</span><small>{fmtFechaHora(v.vistoEn)}</small></li>)}
+          </ul>
+        )}
+      </Seccion>
+      {faltan.length > 0 && (
+        <Seccion titulo={`Faltan por verlo (${faltan.length})`}>
+          <ul className="anuncios-lecturas faltan">
+            {faltan.map((u) => <li key={u._id}><span className="ui-may">{u.nombre}</span></li>)}
+          </ul>
+        </Seccion>
+      )}
+    </>
+  );
+}
+
 // horas cada 15 minutos, de 6:00 a 22:00
 const HORAS = Array.from({ length: 65 }, (_, i) => {
   const m = 360 + i * 15;
@@ -387,7 +417,7 @@ export default function AnunciosAdmin() {
                       <td><span className="ui-accion">{a.tipo === 'AUTOMATICO' ? 'Automático' : 'Manual'}</span></td>
                       <td><span className={`ui-accion${a.urgencia === 'URGENTE' ? ' alerta' : ''}`}>{a.urgencia === 'URGENTE' ? 'Urgente' : 'Normal'}</span></td>
                       <td title={para.join(', ')}>{a.alcance !== 'SEGMENTO' ? 'Todos' : `${para[0] || '—'}${para.length > 1 ? ` +${para.length - 1}` : ''}`}</td>
-                      <td>{a.creadoPorNombre || '—'}</td>
+                      <td className="bit-nombre">{a.creadoPorNombre || '—'}</td>
                       <td><strong>{a.vistoCount} / {a.totalObjetivo}</strong></td>
                       <td>
                         {a.activo
@@ -435,15 +465,7 @@ export default function AnunciosAdmin() {
                 {abierto.alcance !== 'SEGMENTO' ? <Chip size="small" label="Todos" /> : destinatarios(abierto).map((n) => <Chip key={n} size="small" label={n} />)}
               </div>
             </Seccion>
-            <Seccion titulo={`Visto por ${abierto.vistoCount} de ${abierto.totalObjetivo}`}>
-              <div className="anuncios-chips">
-                {(abierto.vistoPor || []).length === 0 ? <span className="ui-conteo">Nadie lo ha visto todavía.</span> : (
-                  abierto.vistoPor.slice().sort((x, y) => new Date(x.vistoEn) - new Date(y.vistoEn)).map((v) => (
-                    <Chip key={v.usuarioId} size="small" variant="outlined" label={`${v.usuarioNombre || v.usuarioId} — ${fmtFechaHora(v.vistoEn)}`} />
-                  ))
-                )}
-              </div>
-            </Seccion>
+            <Lecturas anuncio={abierto} usuarios={abogados} />
           </>
         )}
       </Ventana>

@@ -71,7 +71,7 @@ export default function AnuncioImagenes({ anuncio, altura = 140, llenar = false,
                 borderRadius: 6,
                 border: '1px solid rgba(0,0,0,.2)',
                 cursor: ampliar ? 'zoom-in' : 'pointer',
-                background: '#fff',
+                background: 'var(--t3)',
               }}
             />
           ) : (

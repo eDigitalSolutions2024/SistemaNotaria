@@ -98,7 +98,7 @@ export default function UsuariosCandados() {
     <>
       <div className="ui-toolbar">
         <Buscador value={q} onChange={setQ} placeholder="Ej. Ana López, abogado, 12…" sx={{ width: 340 }} />
-        <span className="ui-conteo">{filtrados.length} de {usuarios.length} usuarios</span>
+        <span className="ui-conteo" style={{ alignSelf: 'center' }}>{filtrados.length} de {usuarios.length} usuarios</span>
       </div>
 
       {error && (

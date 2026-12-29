@@ -6,17 +6,17 @@
   margin: 0 !important;          /* que NO se centre con auto */
   min-height: 100vh !important;
   padding: 30px 60px !important; /* un poco más de aire a los lados */
-  background: #f8f9fa !important;
+  background: var(--t118) !important;
   box-sizing: border-box !important;
 }
 
 .registrar-generales-container h2 {
-  color: #1a202c;
+  color: var(--t119);
   font-size: 28px;
   font-weight: 600;
   margin-bottom: 24px;
   text-align: center;
-  border-bottom: 3px solid #3b82f6;
+  border-bottom: 3px solid var(--t120);
   padding-bottom: 12px;
 }
 
@@ -25,10 +25,10 @@
   width: 100% !important;
   max-width: 100% !important;        /* que deje de ser angosto */
   margin: 24px 0 0 0 !important;     /* separado del título, sin centrado */
-  background: #ffffff;
+  background: var(--t104);
   border-radius: 12px;
   padding: 24px 32px;                /* espacio interno */
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 10px var(--t152);
   box-sizing: border-box;
 }
 
@@ -41,7 +41,7 @@
 .form-group label {
   display: block;
   font-weight: 600;
-  color: #374151;
+  color: var(--t54);
   margin-bottom: 6px;
   font-size: 13px;
 }
@@ -51,19 +51,19 @@
 .form-group select {
   width: 100%;
   padding: 10px 14px;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--t16);
   border-radius: 8px;
   font-size: 14px;
   transition: all 0.3s ease;
-  background-color: #f9fafb;
+  background-color: var(--t20);
 }
 
 .form-group input:not(.react-select__input):not([type="checkbox"]):focus,
 .form-group select:focus {
   outline: none;
-  border-color: #3b82f6;
-  background-color: #ffffff;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  border-color: var(--t120);
+  background-color: var(--t104);
+  box-shadow: 0 0 0 3px var(--t184);
 }
 
 .form-group input[type="date"] {
@@ -75,7 +75,7 @@
   display: block;
   margin-top: 6px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--t18);
   font-style: italic;
 }
 
@@ -96,13 +96,13 @@
 
 /* Bloque de persona 
 .persona-block {
-  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-  border: 2px solid #bae6fd;
+  background: linear-gradient(135deg, var(--t185) 0%, var(--t186) 100%);
+  border: 2px solid var(--t187);
   border-radius: 12px;
   padding: 20px;
   margin-bottom: 20px;
   position: relative;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 3px var(--t188);
 }*/
 
 .persona-block {
@@ -112,7 +112,7 @@
 }
 
 .persona-block h3 {
-  color: #0369a1;
+  color: var(--t189);
   font-size: 20px;
   font-weight: 600;
   margin-bottom: 16px;
@@ -128,14 +128,14 @@
 
 .persona-block hr {
   border: none;
-  border-top: 1px solid #bae6fd;
+  border-top: 1px solid var(--t187);
   margin: 16px 0;
 }
 
 /* Botones */
 .btn-add-persona,
 .btn-remove-persona,
-button[type="submit"] {
+button[type="submit"]:where(:not([class*="Mui"])) {
   padding: 12px 24px;
   border: none;
   border-radius: 8px;
@@ -146,53 +146,32 @@ button[type="submit"] {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 4px var(--t138);
 }
 
-.btn-add-persona {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: white;
-  width: 100%;
-  justify-content: center;
-  margin-bottom: 20px;
-}
+/* acciones secundarias: compactas y en contorno */
+.btn-add-persona, .btn-remove-persona { width: auto; background: var(--t3); border: 1px solid; font-size: 13.5px; padding: 8px 16px; box-shadow: none; }
+.btn-add-persona { color: var(--t8); border-color: var(--t8); margin: 4px 0 16px; }
+.btn-remove-persona { color: #b91c1c; border-color: #fecaca; margin-top: 12px; }
+.btn-add-persona:hover { background: var(--t9); }
+.btn-remove-persona:hover { background: #fef2f2; }
 
-.btn-add-persona:hover {
-  background: linear-gradient(135deg, #059669 0%, #047857 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(16, 185, 129, 0.3);
-}
-
-.btn-remove-persona {
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  color: white;
-  font-size: 14px;
-  padding: 10px 20px;
-  margin-top: 12px;
-}
-
-.btn-remove-persona:hover {
-  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(239, 68, 68, 0.3);
-}
-
-button[type="submit"] {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+button[type="submit"]:where(:not([class*="Mui"])) {
+  background: linear-gradient(135deg, var(--t120) 0%, var(--t8) 100%);
   color: white;
   width: 100%;
   font-size: 16px;
   padding: 14px 28px;
 }
 
-button[type="submit"]:hover:not(:disabled) {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+button[type="submit"]:where(:not([class*="Mui"])):hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--t8) 0%, var(--t2) 100%);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+  box-shadow: 0 4px 12px var(--t190);
 }
 
-button[type="submit"]:disabled {
-  background: #9ca3af;
+button[type="submit"]:where(:not([class*="Mui"])):disabled {
+  background: var(--t122);
   cursor: not-allowed;
   opacity: 0.6;
   transform: none;
@@ -221,14 +200,14 @@ button[type="submit"]:disabled {
 /* Separador */
 .registrar-generales-container > form > hr {
   border: none;
-  border-top: 2px solid #e5e7eb;
+  border-top: 2px solid var(--t16);
   margin: 32px 0;
 }
 
 /* Loading state */
 .registrar-generales-container p {
   text-align: center;
-  color: #6b7280;
+  color: var(--t18);
   font-size: 15px;
   padding: 20px;
 }
@@ -272,7 +251,7 @@ button[type="submit"]:disabled {
     font-size: 14px;
   }
   
-  button[type="submit"],
+  button[type="submit"]:where(:not([class*="Mui"])),
   .btn-add-persona {
     padding: 12px 20px;
     font-size: 14px;
@@ -281,7 +260,7 @@ button[type="submit"]:disabled {
 
 /* Mejoras de accesibilidad */
 input:required:invalid {
-  border-color: #e5e7eb;
+  border-color: var(--t16);
 }
 
 input:required:valid {
@@ -314,16 +293,16 @@ input:required:valid {
 .react-select__control {
   min-height: 48px;                  /* altura similar a tus inputs */
   border-radius: 8px;
-  border: 2px solid #e5e7eb;
-  background-color: #f9fafb;
+  border: 2px solid var(--t16);
+  background-color: var(--t20);
   box-shadow: none;
   font-size: 15px;
 }
 
 /* cuando está en focus */
 .react-select__control--is-focused {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  border-color: var(--t120);
+  box-shadow: 0 0 0 3px var(--t184);
 }
 
 /* Espacio interno donde se escribe el texto */
@@ -362,7 +341,7 @@ input:required:valid {
   display: block;
   font-size: 12px;
   margin: 6px 0 6px;
-  color: #4b5563;
+  color: var(--t155);
   font-weight: 600;
 }
 
@@ -388,19 +367,19 @@ input:required:valid {
   align-items: center;
   gap: 7px;
   padding: 8px 16px;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--t16);
   border-radius: 999px;
-  background: #f9fafb;
+  background: var(--t20);
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
-  color: #374151;
+  color: var(--t54);
   transition: all 0.2s ease;
   user-select: none;
 }
 
 .rol-pill input[type="checkbox"] {
-  accent-color: #3b82f6;
+  accent-color: var(--t120);
   width: 15px;
   height: 15px;
   cursor: pointer;
@@ -408,19 +387,19 @@ input:required:valid {
 }
 
 .rol-pill:hover {
-  border-color: #3b82f6;
-  background: #eff6ff;
+  border-color: var(--t120);
+  background: var(--t9);
 }
 
 .rol-pill.activo {
-  border-color: #3b82f6;
-  background: #eff6ff;
-  color: #1d4ed8;
+  border-color: var(--t120);
+  background: var(--t9);
+  color: var(--t2);
 }
 
 .rol-pill.activo-poderdante {
   border-color: #7c3aed;
-  background: #f5f3ff;
+  background: var(--t191);
   color: #5b21b6;
 }
 
@@ -432,8 +411,8 @@ input:required:valid {
 .pf-titulo {
   margin: 18px 0 10px;
   font-size: 15px;
-  color: #0369a1;
-  border-bottom: 1px solid #bae6fd;
+  color: var(--t189);
+  border-bottom: 1px solid var(--t187);
   padding-bottom: 4px;
 }
 
@@ -450,7 +429,7 @@ input:required:valid {
   margin: 6px 0 10px;
   text-align: left;
   font-size: 14px;
-  color: #374151;
+  color: var(--t54);
   cursor: pointer;
 }
 
@@ -462,7 +441,7 @@ input:required:valid {
   min-width: 0;
   margin: 0 !important;
   padding: 0 !important;
-  accent-color: #3b82f6;
+  accent-color: var(--t120);
   cursor: pointer;
 }
 
@@ -484,10 +463,10 @@ input:required:valid {
 .pf-btn {
   margin: 6px 0 0 8px;
   padding: 6px 12px;
-  border: 1px solid #2563eb;
+  border: 1px solid var(--t8);
   border-radius: 6px;
-  background: #fff;
-  color: #1d4ed8;
+  background: var(--t3);
+  color: var(--t2);
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
@@ -509,7 +488,7 @@ input:required:valid {
 
 /* Beneficiario Controlador */
 .pf-beneficiario {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--t16);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 12px;
@@ -532,8 +511,31 @@ input:required:valid {
 /* cajas de texto con el mismo aspecto que los selectores y las fechas */
 .form-group > input:not([type="checkbox"]):not([type="file"]), .form-group > select,
 .form-group > input:required:valid, .form-group > input:required:invalid {
-  height: 44px; box-sizing: border-box; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 14px;
+  height: 44px; box-sizing: border-box; background: var(--t3); border: 1px solid var(--t7); border-radius: 10px; font-size: 14px;
 }
-.form-group > input:not([type="checkbox"]):hover { border-color: #94a3b8; }
-.form-group > input:not([type="checkbox"]):focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .14); }
+.form-group > input:not([type="checkbox"]):hover { border-color: var(--t63); }
+.form-group > input:not([type="checkbox"]):focus { border-color: var(--t8); box-shadow: 0 0 0 3px var(--t170); }
 .pf-beneficiario > h4, .pf-beneficiario > strong, .pf-beneficiario > b { display: block; margin-bottom: 10px; }
+
+/* Rol en el trámite: opciones compactas de un renglón; la elegida queda rellena */
+.form-group .rol-selector { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.form-group .rol-selector label.rol-pill {
+  position: relative; display: inline-flex; flex-direction: row; align-items: center; gap: 6px; width: auto; min-height: 0; height: 38px;
+  margin: 0; padding: 0 16px; border: 1px solid var(--t14); border-radius: 10px; background: var(--t3);
+  color: var(--t11); font-size: 13.5px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; box-shadow: none; transform: none;
+}
+.form-group .rol-selector label.rol-pill span { font-weight: 500; }
+.form-group .rol-selector label.rol-pill:hover { border-color: var(--t8); }
+.form-group .rol-selector label.rol-pill input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.form-group .rol-selector label.rol-pill.activo { background: var(--t8); border-color: var(--t8); color: var(--t3); }
+.form-group .rol-selector label.rol-pill.activo::before { content: '✓'; }
+.form-group .rol-selector label.rol-pill:focus-within { outline: 2px solid var(--t8); outline-offset: 2px; }
+/* el rol ocupa dos columnas para que sus opciones quepan juntas, a la par del campo de al lado */
+.form-row .form-group:has(> .rol-selector) { grid-column: span 2; }
+.form-group .rol-selector { flex-wrap: nowrap; }
+.form-group .rol-selector label.rol-pill { flex: 0 1 240px; justify-content: center; height: 44px; }
+@media (max-width: 700px) {
+  .form-row .form-group:has(> .rol-selector) { grid-column: auto; }
+  .form-group .rol-selector { flex-wrap: wrap; }
+}
+.form-row .form-group:has(> .rol-selector) > label { margin-bottom: 2px !important; }

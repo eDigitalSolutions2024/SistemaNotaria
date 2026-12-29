@@ -187,14 +187,14 @@ router.get('/registro.xlsx', consulta, async (req, res) => {
     const { filas: todas, desde, hasta } = await registro(req);
     const filas = comoEnPantalla(todas, req.query);
     const libro = new ExcelJS.Workbook();
-    const hoja = libro.addWorksheet('Efectivo y metales');
+    const hoja = libro.addWorksheet('Efectivo');
     hoja.columns = [['Fecha', 'fecha', 12], ['Origen', 'origen', 20], ['Referencia', 'referencia', 18], ['Cliente', 'quien', 34], ['Concepto', 'concepto', 30], ['Abogado', 'abogado', 22], ['Forma de pago', 'forma', 18], ['Monto', 'monto', 16], ['Prohibido (art. 32)', 'prohibido', 18]]
       .map(([header, key, width]) => ({ header, key, width }));
     filas.forEach((f) => hoja.addRow({ ...f, forma: FORMAS_PAGO[f.forma], prohibido: f.prohibido ? 'Sí' : '' }));
     hoja.getColumn('monto').numFmt = '#,##0.00';
     hoja.getRow(1).font = { bold: true };
     await registrar(req, { accion: 'EXPORTAR_EFECTIVO', entidad: 'Escritura', entidadId: 'registro', detalle: `Exportó el registro de efectivo (${desde || 'inicio'} a ${hasta || 'hoy'}): ${filas.length} renglones` });
-    res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="efectivo-y-metales.xlsx"' });
+    res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': 'attachment; filename="efectivo.xlsx"' });
     res.end(Buffer.from(await libro.xlsx.writeBuffer()));
   } catch (error) {
     console.error('Excel de efectivo:', error);

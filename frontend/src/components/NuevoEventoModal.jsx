@@ -380,7 +380,7 @@ export default function NuevoEventoModal({
                   const on = form.cats.includes(c.name);
                   return (
                     <button
-                      type="button" key={c.name} className={`cal-cat${on ? " cal-cat--on" : ""}`} style={{ "--cat": c.color || "#94a3b8" }} aria-pressed={on}
+                      type="button" key={c.name} className={`cal-cat${on ? " cal-cat--on" : ""}`} style={{ "--cat": c.color || "var(--t13)" }} aria-pressed={on}
                       onClick={() => set({ cats: on ? form.cats.filter((x) => x !== c.name) : [...form.cats, c.name] })}
                     >
                       <i />

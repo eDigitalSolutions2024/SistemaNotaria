@@ -11,10 +11,10 @@ import "../css/GuiaDatosGenerales.css";
 
 const AYUDA = {
   "Cliente": "Busque su nombre en la lista. Puede escribir las primeras letras. Si no aparece, pida ayuda en recepción.",
-  "Tipo de acto u operación": "Es el trámite que viene a hacer, por ejemplo compraventa, testamento o poder. Si no lo sabe, pregunte a su abogado.",
+  "Tipo de acto u operación": "Es el trámite que viene a hacer. Toque el cuadro y elíjalo. Si es un poder, fíjese si es «Poder revocable» o «Poder irrevocable». Si no está en la lista, toque «Otro (escribirlo)». Si no lo sabe, pregunte a su abogado.",
   "Tipo de persona": "Si el trámite es a su nombre, deje «Persona física». «Persona moral» es para empresas o asociaciones. «Fideicomiso» solo si el trámite es a nombre de un fideicomiso.",
   "Condición de estancia en México": "Si es extranjero: «Residente» si tiene residencia temporal o permanente; «Visitante» si está de paso, como turista o con otro permiso.",
-  "Rol en el trámite": "Marque cuál es su papel en el trámite. En un poder: el Poderdante es quien otorga el poder, es decir, quien da a otra persona la autorización para actuar en su nombre. El Apoderado es quien recibe ese poder y actúa en nombre del poderdante. Si no está seguro, pregunte a su abogado.",
+  "Rol en el trámite": "Toque el botón que dice cuál es su papel; el elegido se pinta. En un poder: el Poderdante es quien otorga el poder, es decir, quien da a otra persona la autorización para actuar en su nombre. El Apoderado es quien recibe ese poder y actúa en nombre del poderdante. Si no está seguro, pregunte a su abogado.",
   "Nombre(s)": "Escriba solo su nombre o nombres, sin apellidos, como aparecen en su identificación. Ejemplo: María Guadalupe.",
   "Primer apellido": "Su apellido paterno. Ejemplo: Hernández.",
   "Segundo apellido": "Su apellido materno. Si no tiene, déjelo en blanco.",
@@ -25,7 +25,7 @@ const AYUDA = {
   "Estado o provincia de nacimiento": "El estado o provincia donde nació.",
   "Ciudad o municipio de nacimiento": "La ciudad o municipio donde nació. Si no aparece en la lista, escríbalo y elija «Usar».",
   "Ciudad de nacimiento": "La ciudad donde nació.",
-  "Actividad u ocupación": "A qué se dedica. Ejemplos: ama de casa, jubilado, comerciante, empleado, estudiante.",
+  "Actividad u ocupación": "A qué se dedica. Toque el cuadro y elíjalo de la lista; puede escribir las primeras letras para buscarlo. Si no está, toque «Otro (escribirlo)», escríbalo con palabras y presione Enter.",
   "Estado civil": "Elija si es soltero, casado, viudo, divorciado, separado o vive en unión libre.",
   "Con quién se casó": "El nombre completo de su esposo o esposa.",
   "Lugar y fecha": "Dónde y cuándo se casó. Ejemplo: Ciudad Juárez, 15/01/1980.",
@@ -67,7 +67,7 @@ function leerPaso(el) {
     return {
       el,
       titulo: "Guardar",
-      texto: "Revise sus datos. Si todo está bien, presione el botón azul «Guardar datos generales». Si tiene dudas, pida ayuda en recepción.",
+      texto: "Revise sus datos. Si todo está bien, presione el botón «Guardar datos generales». Si tiene dudas, pida ayuda en recepción.",
       obligatorio: false,
       esGuardar: true,
     };

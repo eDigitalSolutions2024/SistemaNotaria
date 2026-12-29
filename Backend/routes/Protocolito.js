@@ -13,6 +13,7 @@ const Protocolito = require('../models/Protocolito');
 const Cliente     = require('../models/Cliente');
 const Abogado     = require('../models/Abogado');
 const Recibo = require('../models/Recibo');
+const ClienteGeneral = require('../models/ClienteGeneral');
 const ProtocolitoConfig = require('../models/ProtocolitoConfig');
 const Anuncio = require('../models/Anuncio');
 
@@ -56,6 +57,7 @@ const uploadPoder = multer({
 // --- buscar logo (png/jpg) en ubicaciones típicas + ENV ---
 const LOGO_PATH =
   process.env.PDF_LOGO_PATH || ([
+    path.join(__dirname, '..', '..', 'frontend', 'public', 'logo-n17.png'),
     path.join(__dirname, '..', 'assets', 'logo.png'),
     path.join(__dirname, '..', 'assets', 'logo.jpg'),
     path.join(__dirname, '..', '..', 'frontend', 'public', 'logo.png'),
@@ -548,6 +550,17 @@ router.post('/', auth, bloquearSiDeshabilitado, async (req, res) => {
 
     const { clienteId } = req.body;
     let { tipoTramite, cliente, fecha, abogado, motivo } = req.body;
+
+    // 🔒 Sin datos generales capturados no se entrega número
+    const tieneGenerales = Number.isFinite(Number(clienteId)) && await ClienteGeneral.exists({
+      clienteId: Number(clienteId), dado_de_baja: { $ne: true }, rol: { $ne: 'Testigo' },
+    });
+    if (!tieneGenerales) {
+      return res.status(403).json({
+        code: 'SIN_GENERALES',
+        mensaje: 'Este cliente no tiene datos generales capturados. Captúrelos en Registrar generales y después tome el número.',
+      });
+    }
 
     // --- Completar desde Cliente (si se manda clienteId) ---
     if (clienteId) {
@@ -1139,6 +1152,7 @@ router.get('/export', auth, async (req, res) => {
 
       // --- buscar logo (png/jpg) en ubicaciones típicas ---
       const LOGO_CANDIDATES = [
+        path.join(__dirname, '..', '..', 'frontend', 'public', 'logo-n17.png'),
         path.join(__dirname, '..', '..', 'frontend', 'public', 'logo.png'),
         path.join(process.cwd(), 'frontend', 'public', 'logo.png'),
       ];

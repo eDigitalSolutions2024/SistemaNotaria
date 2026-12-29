@@ -924,8 +924,8 @@ const summary = buildEscriturasSummary(docs);
 
       // --- logo opcional (igual a protocolito) ---
       const LOGO_CANDIDATES = [
-        path.join(__dirname, '..', '..', 'frontend', 'public', 'logo.png'),
-        path.join(process.cwd(), 'frontend', 'public', 'logo.png'),
+        path.join(__dirname, '..', '..', 'frontend', 'public', 'logo-n17.png'),
+        path.join(process.cwd(), 'frontend', 'public', 'logo-n17.png'),
       ];
       const LOGO_PATH = LOGO_CANDIDATES.find(p => { try { return fs.existsSync(p); } catch { return false; } });
 

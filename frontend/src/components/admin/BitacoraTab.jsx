@@ -5,7 +5,7 @@ import axios from "axios";
 import HistoryIcon from "@mui/icons-material/History";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import Ventana, { Datos, Seccion } from "../ui/Ventana";
-import { leerDetalle, nombreEquipo, nombreModulo, resumenDetalle } from "./detalleBitacora";
+import { leerDetalle, nombreCampo, nombreEquipo, nombreModulo, nombreNavegador, resumenDetalle } from "./detalleBitacora";
 import { useAuth } from "../../auth/AuthContext";
 import API_URL from "../../api";
 import { fmtFechaHora } from "../custodia/custodiaConstants";
@@ -21,6 +21,15 @@ const ACCION_LABEL = {
   LOGIN_OK: "Inicio de sesión",
   LOGIN_FALLIDO: "Inicio de sesión fallido",
   CREAR_RECIBO: "Crear recibo",
+  VER_DOCUMENTO: "Abrir documento",
+  DESCARGAR_DOCUMENTO: "Descargar documento",
+  CONSULTAR_EXPEDIENTE: "Abrir expediente",
+  DESCARGAR_GENERALES: "Descargar generales",
+  EXPORTAR_RECIBOS: "Excel de recibos",
+  EXPORTAR_PROTOCOLITO: "Excel de Protocolito",
+  EXPORTAR_ESCRITURAS: "Excel de Escrituras",
+  EXPORTAR_CERVECERIA: "Excel de gestiones",
+  CAMBIO_DATOS: "Cambio de datos",
   ENVIAR_RECIBO_WHATSAPP: "Recibo por WhatsApp",
   CANCELAR_RECIBO: "Cancelar recibo",
   CREAR_PRESUPUESTO: "Crear presupuesto",
@@ -33,7 +42,9 @@ const ACCION_LABEL = {
   EDITAR_PROTOCOLITO: "Editar Protocolito",
   ELIMINAR_PROTOCOLITO: "Eliminar Protocolito",
   CREAR_CLIENTE: "Registrar cliente",
+  CLIENTE_REPETIDO: "Registró un cliente repetido",
   CREAR_DATOS_GENERALES: "Crear datos generales",
+  FALLO_DATOS_GENERALES: "No se guardaron generales",
   EDITAR_DATOS_GENERALES: "Editar datos generales",
   ELIMINAR_DATOS_GENERALES: "Eliminar datos generales",
   CREAR_USUARIO: "Crear usuario",
@@ -172,7 +183,7 @@ export default function BitacoraTab() {
       <div className="ui-table-wrap">
         <table className="ui-table ui-bitacora">
           <colgroup>
-            <col style={{ width: 172 }} /><col style={{ width: 140 }} /><col style={{ width: 90 }} /><col style={{ width: 176 }} /><col />
+            <col style={{ width: 172 }} /><col style={{ width: 210 }} /><col style={{ width: 128 }} /><col style={{ width: 176 }} /><col />
           </colgroup>
           <thead>
             <tr>
@@ -187,7 +198,7 @@ export default function BitacoraTab() {
             {items.map((ev) => (
               <tr key={ev._id} className="clic" tabIndex={0} title="Ver detalle completo" onClick={() => setAbierto(ev)} onKeyDown={(e) => e.key === "Enter" && setAbierto(ev)}>
                 <td>{fmtFechaHora(ev.createdAt)}</td>
-                <td>{ev.usuarioNombre || "Desconocido"}</td>
+                <td className="bit-nombre">{ev.usuarioNombre || "Desconocido"}</td>
                 <td className="ui-ip">{ev.ip || "—"}</td>
                 <td><span className={claseAccion(ev.accion)}>{nombreAccion(ev.accion)}</span></td>
                 <td>{resumenDetalle(ev)}</td>
@@ -215,6 +226,7 @@ export default function BitacoraTab() {
             <Datos filas={[
               ["Quién lo hizo", abierto.usuarioNombre || "Desconocido"],
               ["Desde qué equipo", nombreEquipo(abierto.ip)],
+              ["Navegador", nombreNavegador(abierto.navegador)],
               ["Módulo", nombreModulo(abierto.entidad)],
               ["Número de registro", abierto.entidadId],
               ["Cliente", abierto.clienteId ? `#${abierto.clienteId}` : ""],
@@ -229,6 +241,29 @@ export default function BitacoraTab() {
                 </ul>
               )}
             </Seccion>
+            {abierto.cambios?.length > 0 && (
+              <Seccion titulo="Qué cambió">
+                <table className="bit-cambios">
+                  <thead><tr><th>Dato</th><th>Antes</th><th>Después</th></tr></thead>
+                  <tbody>
+                    {abierto.cambios.map((x, i) => (
+                      <tr key={i}>
+                        <td>{nombreCampo(x.campo)}{x.modelo && <small>{nombreModulo(x.modelo)} · {x.tipo}</small>}</td>
+                        <td className="antes">{x.antes || "—"}</td>
+                        <td>{x.despues || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Seccion>
+            )}
+            {!abierto.cambios?.length && abierto.datos?.length > 0 && (
+              <Seccion titulo="Lo que capturó">
+                <table className="bit-cambios">
+                  <tbody>{abierto.datos.map((x, i) => <tr key={i}><td>{nombreCampo(x.campo)}</td><td>{x.valor}</td></tr>)}</tbody>
+                </table>
+              </Seccion>
+            )}
           </>
         )}
       </Ventana>

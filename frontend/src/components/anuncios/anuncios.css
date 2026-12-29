@@ -14,36 +14,43 @@
 .anuncios-dia-lista { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .anuncios-dia-aviso {
   display: flex; flex-direction: column; align-items: flex-start; width: 100%; margin: 0; padding: 8px 12px; text-align: left; cursor: pointer;
-  background: #f8fafc; color: #334155; border: 1px solid #e2e8f0; border-radius: 10px;
+  background: var(--t5); color: var(--t6); border: 1px solid var(--t7); border-radius: 10px;
 }
-.anuncios-dia-aviso:hover { border-color: #2563eb; background: #eff6ff; color: #334155; }
-.anuncios-dia-aviso span, .anuncios-dia-aviso small { font-size: .74rem; color: #64748b; }
+.anuncios-dia-aviso:hover { border-color: var(--t8); background: var(--t9); color: var(--t6); }
+.anuncios-dia-aviso span, .anuncios-dia-aviso small { font-size: .74rem; color: var(--t10); }
 
-.anuncios-muestra { border: 1px solid #e2e8f0; border-left: 4px solid #2563eb; border-radius: 12px; padding: 14px 16px; background: #f8fafc; word-break: break-word; }
+.anuncios-muestra { border: 1px solid var(--t7); border-left: 4px solid var(--t8); border-radius: 12px; padding: 14px 16px; background: var(--t5); word-break: break-word; }
 .anuncios-muestra.urgente { border-left-color: #dc2626; background: #fef2f2; }
-.anuncios-muestra-tipo { display: block; font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: #2563eb; margin-bottom: 4px; }
+.anuncios-muestra-tipo { display: block; font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--t8); margin-bottom: 4px; }
 .anuncios-muestra.urgente .anuncios-muestra-tipo { color: #dc2626; }
-.anuncios-muestra strong { display: block; font-size: 1rem; color: #0f172a; }
-.anuncios-muestra p { margin: 6px 0 0; font-size: .88rem; color: #475569; white-space: pre-line; max-height: 180px; overflow-y: auto; }
-.anuncios-para { font-size: .86rem; color: #334155; }
-.anuncios-para span { font-weight: 700; color: #64748b; margin-right: 8px; }
+.anuncios-muestra strong { display: block; font-size: 1rem; color: var(--t11); }
+.anuncios-muestra p { margin: 6px 0 0; font-size: .88rem; color: var(--t12); white-space: pre-line; max-height: 180px; overflow-y: auto; }
+.anuncios-para { font-size: .86rem; color: var(--t6); }
+.anuncios-para span { font-weight: 700; color: var(--t10); margin-right: 8px; }
 .anuncios-error { color: #b91c1c; font-size: .86rem; font-weight: 600; }
 
-.anuncios-admin tr.apagado td { color: #94a3b8; }
+.anuncios-admin tr.apagado td { color: var(--t13); }
 
 .anuncios-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* ---- Capturas adjuntas ---- */
-.anuncios-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border: 1.5px dashed #cbd5e1; border-radius: 12px; transition: background .15s, border-color .15s; }
-.anuncios-drop.is-over { background: #eff6ff; border-color: #2563eb; }
-.anuncios-drop-hint { font-size: 12.5px; color: #64748b; }
+.anuncios-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border: 1.5px dashed var(--t14); border-radius: 12px; transition: background .15s, border-color .15s; }
+.anuncios-drop.is-over { background: var(--t9); border-color: var(--t8); }
+.anuncios-drop-hint { font-size: 12.5px; color: var(--t10); }
 .anuncios-thumbs { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; margin-top: 6px; }
 .anuncios-thumb { position: relative; }
-.anuncios-thumbs img { height: 84px; border-radius: 8px; border: 1px solid #e2e8f0; display: block; background: #fff; }
-.anuncios-thumb button { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: #b91c1c; color: #fff; font-size: 14px; line-height: 20px; cursor: pointer; }
+.anuncios-thumbs img { height: 84px; border-radius: 8px; border: 1px solid var(--t7); display: block; background: var(--t3); }
+.anuncios-thumb button { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: #b91c1c; color: var(--t3); font-size: 14px; line-height: 20px; cursor: pointer; }
 
 /* css/estilos.css da estilo a TODOS los <form> (400px, caja blanca, botones al 100%);
    aquí se anula para que las dos columnas usen todo el ancho. */
 .anuncios-admin form.anuncios-nuevo { max-width: none; margin: 0; padding: 0; background: none; box-shadow: none; }
 .anuncios-admin form input { margin: 0; }
 .anuncios-admin form .MuiIconButton-root { width: auto; padding: 4px; }
+
+/* quién lo vio: dos columnas alineadas, nombre a la izquierda y hora a la derecha */
+.anuncios-lecturas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); column-gap: 24px; }
+.anuncios-lecturas li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--t15); font-size: .84rem; }
+.anuncios-lecturas small { flex: none; color: var(--t10); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.anuncios-lecturas.faltan { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.anuncios-lecturas.faltan li { color: #b45309; }

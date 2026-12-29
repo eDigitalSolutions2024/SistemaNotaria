@@ -11,6 +11,7 @@ import Boton from './ui/Boton';
 import Selector from './ui/Selector';
 import Tarjeta from './ui/Tarjeta';
 import Ventana from './ui/Ventana';
+import { rolesDeTramite } from './listasFrecuentes';
 import "../css/ConsultarGeneralesFichas.css";
 
 // 🔹 Helper para mostrar fecha_nacimiento sin desfase
@@ -81,6 +82,12 @@ const ConsultarGenerales = ({ onIrExpediente }) => {
     setEdicion({ id: r._id, persona: { ...personaDesdeRegistro(r), tipo_acto: r.tipo_acto || datosCliente?.motivo || "" }, anterior: r });
   };
 
+  // un papel de otro trámite no se guarda (p. ej. Apoderado en una compraventa)
+  const sinRolAjeno = (p) => {
+    const roles = rolesDeTramite(p.tipo_acto);
+    return !p.rol || roles.some((r) => r.value === p.rol) ? p : { ...p, rol: "" };
+  };
+
   const guardarEdicion = async (e) => {
     e.preventDefault();
     if (!motivoCompleto(motivo)) {
@@ -90,7 +97,7 @@ const ConsultarGenerales = ({ onIrExpediente }) => {
     setGuardando(true);
     setErrorEdicion("");
     try {
-      await axios.put(`${API_URL}/clientes-generales/${edicion.id}`, { ...datosBasicos(edicion.persona), ...motivo });
+      await axios.put(`${API_URL}/clientes-generales/${edicion.id}`, { ...datosBasicos(sinRolAjeno(edicion.persona)), ...motivo });
       setEdicion(null);
       await fetchGenerales(clienteSeleccionado);
     } catch (error) {
@@ -111,13 +118,6 @@ const ConsultarGenerales = ({ onIrExpediente }) => {
     } catch (error) {
       setErrorGenerales("No se pudo generar el cuestionario.");
     }
-  };
-
-  const rolesDe = (motivo = "") => {
-    const m = String(motivo).toUpperCase();
-    if (m.includes("PODER")) return [{ value: "Apoderado", label: "Apoderado" }, { value: "Poderdante", label: "Poderdante" }];
-    if (m.includes("RATIF") || m.includes("TESTAMENTO")) return [{ value: "Compareciente", label: "Compareciente" }, { value: "Testigo", label: "Testigo" }];
-    return [];
   };
 
   // Cargar clientes al montar
@@ -440,7 +440,7 @@ const ConsultarGenerales = ({ onIrExpediente }) => {
                 id="edicion"
                 persona={edicion.persona}
                 onChange={(persona) => setEdicion((a) => ({ ...a, persona }))}
-                rolesDisponibles={rolesDe(datosCliente?.motivo)}
+                rolesDisponibles={rolesDeTramite(edicion.persona.tipo_acto)}
               />
             </div>
             <MotivoCambio value={motivo} onChange={setMotivo} />

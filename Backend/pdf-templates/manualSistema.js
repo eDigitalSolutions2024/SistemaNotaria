@@ -18,7 +18,7 @@ const path = require('path');
 
 function cargarLogoBase64() {
   try {
-    const logoPath = path.join(__dirname, 'asstes', 'logo.png');
+    const logoPath = path.join(__dirname, 'asstes', 'logo-n17.png');
     if (fs.existsSync(logoPath)) {
       return `data:image/png;base64,${fs.readFileSync(logoPath).toString('base64')}`;
     }
@@ -343,13 +343,14 @@ function generarHTMLManualSistema() {
   <h1 class="chapter-title">1. Bienvenida y cómo usar este manual</h1>
   <div class="chapter-rule"></div>
   <p class="chapter-intro">Este manual explica, módulo por módulo, qué hace cada pantalla y cómo se usa en el trabajo diario de la notaría. No hace falta leerlo de corrido: busque en el índice lo que necesita.</p>
-  <p>El botón azul con un libro, visible en cualquier pantalla (se puede arrastrar para moverlo), abre este mismo manual con su menú de secciones. También está en el menú lateral, como «Manual de usuario», y desde ahí se descarga en PDF.</p>
+  <p>El botón redondo con un libro, visible en cualquier pantalla (se puede arrastrar para moverlo), abre este mismo manual con su menú de secciones. También está en el menú lateral, como «Manual de usuario», y desde ahí se descarga en PDF.</p>
   <h2 class="section-title">Lo que es igual en todas las pantallas</h2>
   <ul>
     <li>El <strong>menú lateral</strong> se puede encoger con la flecha de su borde. Cada persona ve solo los módulos que le corresponden.</li>
     <li>Las tablas traen <strong>buscador arriba</strong> y muestran 10 o 15 renglones por página, según elija.</li>
     <li>Las capturas y ediciones se hacen en <strong>ventanas</strong> sobre la pantalla; se cierran con la X o con «Cerrar».</li>
-    <li>La barra de arriba avisa lo pendiente (por ejemplo, coincidencias en listas sin revisar).</li>
+    <li>La barra de arriba avisa lo pendiente: coincidencias en listas sin revisar, expedientes por confirmar y, en recepción, los que están «Por recibir».</li>
+    <li>En Protocolito, Escrituras y Consultar Recibos, la <strong>flecha «›»</strong> al inicio de cada renglón abre sus opciones.</li>
   </ul>
   <h2 class="section-title">Quién ve qué</h2>
   <table class="tabla">
@@ -382,13 +383,17 @@ function generarHTMLManualSistema() {
   ])}
   <h2 class="section-title">Reglas del nombre</h2>
   <ul>
+    <li>Estas reglas y el interruptor «No tiene apellido materno» aplican igual en «Cliente express», desde Presupuesto.</li>
     <li>Se admiten las abreviaturas «MA.» (María) y «J.» (José) antes del apellido.</li>
     <li>No se aceptan apellidos abreviados (Hdz, Mtz), nombres de relleno («prueba», «cliente») ni títulos («Lic.»).</li>
     <li>Si de verdad no tiene apellido materno, active «No tiene apellido materno»: el sistema pide confirmar que ya revisó su identificación.</li>
   </ul>
   ${callout('importante', `<p>El sistema no puede saber si un nombre está bien escrito. Cotéjelo siempre contra la identificación.</p>`)}
+  <h2 class="section-title">No registrar dos veces</h2>
+  <p>Si en la última hora ya se registró alguien con ese nombre (completo o parecido), sale la ventana <strong>«Se registró hace poco»</strong>. Use ese registro, para que el trámite y los generales queden juntos. Si es otra persona u otro trámite, se puede registrar escribiendo el motivo, que queda en la bitácora.</p>
   <h2 class="section-title">Agendar cita</h2>
-  <p>Con «Agendar cita» no se registra una llegada: se abre la ventana de Nuevo evento con el nombre y el teléfono ya puestos. En la tabla de clientes, la acción «Registro cita» hace lo mismo para alguien ya registrado.</p>
+  <p>Con «Agendar cita» no se registra una llegada: se abre la ventana de Nuevo evento con el nombre y el teléfono ya puestos.</p>
+  <p>Para liberar a un cliente se elige la acción y, de la lista, el trámite (o el motivo si no quiso hacerlo). Si no está en la lista, use «Otro (escribirlo)»; se aceptan palabras, no números sueltos.</p>
   <h2 class="section-title">Terminar la atención</h2>
   <p>En la tabla de clientes, elija la acción, escriba el motivo y pulse <strong>Liberar</strong>. Se desocupan el abogado y su sala, y si alguien esperaba a ese abogado, se le asigna.</p>
 </section>
@@ -432,6 +437,10 @@ function generarHTMLManualSistema() {
   <p>«Generales» son los datos personales de cada persona que interviene en un trámite: nombre, CURP, RFC, domicilio, lugar de nacimiento, estado civil, nacionalidad, ocupación e identificación. Se capturan una o varias personas, ligadas a un cliente.</p>
   <p>Al elegir al cliente, el nombre y los apellidos capturados en recepción <strong>se llenan solos</strong>. El botón «¿Necesita ayuda?» guía paso a paso.</p>
   ${figura('v2-generales.png', 4, 'Registrar Generales.')}
+  <h2 class="section-title">Quien ya había venido</h2>
+  <p>Si el cliente elegido no tiene generales pero ya vino antes con el mismo nombre, aparece un aviso con el registro anterior y el botón <strong>Copiar sus datos</strong>. Confirme que es la misma persona, revise los datos, tome la foto de identificación y presione <strong>Guardar</strong>: hasta entonces no se guarda nada. La foto y los documentos anteriores no se copian.</p>
+  <h2 class="section-title">Foto en tablets y avisos al guardar</h2>
+  <p>En las tablets, «Tomar foto» abre la cámara del equipo. Al guardar, el sistema confirma si los datos <strong>se guardaron</strong>; si no, dice el motivo y lo capturado sigue en pantalla para corregirlo.</p>
   <p><strong>Consultar Generales</strong> sirve para buscar un cliente y ver o corregir lo ya capturado.</p>
   ${figura('v2-consultar-generales.png', 5, 'Consultar Generales.')}
   ${callout('consejo', `<p>Capture con cuidado: son los datos que usa la revisión con Inteligencia Artificial de los Poderes (capítulo 8) y el expediente del cliente.</p>`)}
@@ -454,12 +463,13 @@ function generarHTMLManualSistema() {
   ${figura('v2-protocolito.png', 7, 'Protocolito. Los nombres de clientes aparecen difuminados.')}
   <h2 class="section-title">Cómo se usa</h2>
   ${pasos([
-    { titulo: 'Agregar trámite.', detalle: 'Da de alta el trámite con sus datos básicos y toma su número.' },
-    { titulo: 'Abrir el trámite.', detalle: 'Al hacer clic en el renglón se abre un panel a la derecha con sus acciones y observaciones.' },
+    { titulo: 'Agregar trámite.', detalle: 'Se elige el cliente (salen primero los que llegaron hoy) y se toma su número.' },
+    { titulo: 'Abrir el trámite.', detalle: 'Con la flecha «›» del renglón se abre un panel a la derecha con sus acciones y observaciones.' },
     { titulo: 'Generar el documento.', detalle: 'Con «Descargar», el sistema llena la plantilla con los datos capturados.' },
     { titulo: 'Cobrar y entregar.', detalle: 'Desde el mismo panel: recibo o justificante, y «Entregar».' },
   ])}
-  ${callout('advertencia', `<p><strong>Candado:</strong> no se pueden tener más de 2 trámites de Protocolito sin recibo o justificante por abogado.</p>`)}
+  ${callout('advertencia', `<p><strong>Candados:</strong> no se entrega número si el cliente <strong>no tiene datos generales</strong> capturados. Tampoco se pueden tener 5 o más trámites de Protocolito sin recibo o justificante por abogado.</p>`)}
+  <p>Arriba de la tabla se puede filtrar por abogado, por si tiene recibo y por fechas. Escrituras tiene los mismos filtros.</p>
   <p>El encabezado muestra el volumen actual y cuánto falta para cambiar. Con acceso de administrador se pueden configurar las alertas de volumen o deshabilitar el módulo. La tabla se puede importar y exportar en Excel.</p>
 </section>
 
@@ -474,7 +484,8 @@ function generarHTMLManualSistema() {
   ${callout('advertencia', `<p><strong>Candado:</strong> no se pueden tener más de 5 Escrituras sin recibo ni justificante. Si el sistema lo rechaza, primero cierre alguna pendiente.</p>`)}
   <h2 class="section-title">En cada Escritura</h2>
   <ul>
-    <li>Al hacer clic en el renglón se abre su panel: datos, importes, acciones y observaciones.</li>
+    <li>Con la flecha «›» del renglón se abre su panel: datos, importes, acciones y observaciones.</li>
+    <li>La tabla se filtra por abogado, por si tiene recibo y por fechas.</li>
     <li>Se puede editar, entregar, adjuntar justificante, cancelar folios o marcarlos como no entregados (según permisos).</li>
     <li>La columna Custodia dice quién tiene el expediente en papel (capítulo 10).</li>
     <li>La tabla se puede exportar a Excel.</li>
@@ -500,7 +511,7 @@ function generarHTMLManualSistema() {
   <div class="chapter-eyebrow">Parte 3 · Expedientes y trámites</div>
   <h1 class="chapter-title">9. Expedientes digitales</h1>
   <div class="chapter-rule"></div>
-  <p>El expediente de cada cliente en digital: sus datos, sus documentos y lo que ha pasado con ellos. Se busca por nombre o número, y se puede filtrar por tipo de acto o por monto.</p>
+  <p>El expediente de cada cliente en digital: sus datos, sus documentos y lo que ha pasado con ellos. Se busca por nombre o número, y se puede filtrar y ordenar (por ejemplo, para ver primero lo más nuevo). El botón para subir documentos está arriba y en la sección Documentos.</p>
   ${figura('v2-expedientes.png', 9, 'Expedientes digitales.')}
   <table class="tabla">
     <thead><tr><th>Sección</th><th>Para qué sirve</th></tr></thead>
@@ -530,7 +541,7 @@ function generarHTMLManualSistema() {
     { titulo: 'Entregar.', detalle: 'Recepción marca a quién se lo entregó.' },
     { titulo: 'Confirmar.', detalle: 'Solo ese abogado, desde su sesión, confirma que lo recibió.' },
   ])}
-  <p>«Historial completo» muestra todos los movimientos; no se editan ni se borran. Un aviso en la parte superior recuerda los pendientes de confirmar.</p>
+  <p>«Historial completo» muestra todos los movimientos; no se editan ni se borran. Un aviso en la parte superior recuerda los pendientes de confirmar. A recepción le aparece <strong>«Por recibir»</strong>, desde donde puede marcar «Marcar recibido» sin entrar al módulo.</p>
 </section>
 
 <section class="capitulo" id="presupuestos">
@@ -586,7 +597,7 @@ function generarHTMLManualSistema() {
       <tr><td style="width:30%"><strong>Clientes</strong></td><td>Grado de riesgo y por qué, montos acumulados y alertas de cada quien.</td></tr>
       <tr><td style="width:30%"><strong>Alertas</strong></td><td>Lo que hay que revisar; cada una se atiende o se descarta.</td></tr>
       <tr><td style="width:30%"><strong>Listas y búsqueda</strong></td><td>Búsqueda en las listas oficiales y su actualización.</td></tr>
-      <tr><td style="width:30%"><strong>Efectivo y metales</strong></td><td>Registro de los pagos en efectivo o metales.</td></tr>
+      <tr><td style="width:30%"><strong>Efectivo</strong></td><td>Registro de los pagos en efectivo. Las cantidades de arriba suman lo que esté filtrado.</td></tr>
       <tr><td style="width:30%"><strong>Avisos de 24 horas</strong></td><td>Los avisos urgentes y su folio de presentación.</td></tr>
     </tbody>
   </table>
@@ -616,7 +627,7 @@ function generarHTMLManualSistema() {
   ${figura('v2-calendario.png', 17, 'Vista mensual. Las citas aparecen difuminadas.')}
   <p>Al agendar se elige calendario, horario y sala (capítulo 3). Las categorías son las etiquetas de color de Outlook.</p>
   <h2 class="section-title">Anuncios</h2>
-  <p>Avisos para el personal. Pueden ser <strong>Normales</strong> o <strong>Urgentes</strong> (bloquean la pantalla), para todos o para ciertos roles o personas, y enviarse al momento o quedar <strong>programados</strong>. El historial conserva los enviados.</p>
+  <p>Avisos para el personal. En el historial, al abrir un anuncio se ve quién lo vio y quién falta. Pueden ser <strong>Normales</strong> o <strong>Urgentes</strong> (bloquean la pantalla), para todos o para ciertos roles o personas, y enviarse al momento o quedar <strong>programados</strong>. El historial conserva los enviados.</p>
   ${figura('v2-anuncios.png', 18, 'Nuevo anuncio.')}
 </section>
 
@@ -636,7 +647,7 @@ function generarHTMLManualSistema() {
   <h2 class="section-title">Bitácora</h2>
   <p>Registra entradas al sistema, altas, cambios, borrados, citas y salas, custodia, documentos, recibos, avisos y los intentos de hacer algo sin permiso. Se filtra por texto, usuario, acción y fecha; al hacer clic en un renglón se ve completo. Las acciones delicadas salen en rojo.</p>
   ${figura('v2-bitacora.png', 19, 'Bitácora. El detalle aparece difuminado.')}
-  ${callout('nota', `<p>Ver o descargar un documento, en general, no queda registrado: la bitácora anota sobre todo lo que cambia algo.</p>`)}
+  ${callout('nota', `<p>Al abrir un renglón se ve <strong>qué cambió</strong> (antes y después), desde qué equipo y con qué navegador. También queda quién abrió un expediente, y quién vio o descargó sus documentos. Los recibos y presupuestos en PDF que se abren en otra pestaña no registran quién los abrió.</p>`)}
 </section>
 
 <section class="capitulo" id="glosario">

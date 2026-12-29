@@ -240,7 +240,7 @@ export default function ComplementoAbogado({ clienteId, personaInicial, solicita
                 {edicion.cambiada && <MotivoCambio value={motivo} onChange={setMotivo} />}
                 <div className="exp-pie-botones">
                   {indice > 0 && <Button onClick={() => setPaso(pasos[indice - 1].id)}>Anterior</Button>}
-                  <Button type="submit" variant="contained" disabled={guardando}>
+                  <Button type="submit" variant="contained" disabled={guardando} sx={{ whiteSpace: 'nowrap' }}>
                     {guardando ? 'Guardando…' : edicion.cambiada || hayFotos(edicion.persona) ? 'Guardar y continuar' : 'Continuar'}
                   </Button>
                 </div>

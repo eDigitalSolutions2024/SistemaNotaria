@@ -33,3 +33,15 @@ export function resumenDetalle(evento) {
   if (!cambios.length) return texto || "—";
   return `${texto} ${cambios.map((c) => `${c.activado ? "activó" : "quitó"} “${c.nombre}”`).join(", ")}`;
 }
+
+// "cargos.isrAdquisicion" → "Cargos › isr adquisicion"
+export const nombreCampo = (campo) => String(campo || "").split(".")
+  .map((p) => p.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase())
+  .join(" › ").replace(/^./, (l) => l.toUpperCase());
+
+export const nombreNavegador = (ua) => {
+  if (!ua) return "";
+  const navegador = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Otro";
+  const equipo = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPad|iPhone/.test(ua) ? "iPad o iPhone" : /Mac OS/.test(ua) ? "Mac" : "";
+  return equipo ? `${navegador} en ${equipo}` : navegador;
+};

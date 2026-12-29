@@ -37,7 +37,7 @@ export default function Pastilla({ tono = 'gris', Icono, texto, conteo, titulo, 
       <Popover
         open={abierta} anchorEl={ancla} onClose={cerrar}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{ paper: { sx: { mt: 1.25, width: 440, maxWidth: 'calc(100vw - 32px)', borderRadius: '14px', border: '1px solid #e2e8f0', boxShadow: '0 20px 50px rgba(15,23,42,.2)' } } }}
+        slotProps={{ paper: { sx: { mt: 1.25, width: 440, maxWidth: 'calc(100vw - 32px)', borderRadius: '14px', border: '1px solid var(--t7)', boxShadow: '0 20px 50px var(--t94)' } } }}
       >
         <div className="ui-panel">
           <h4>{titulo}</h4>

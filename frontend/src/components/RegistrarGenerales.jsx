@@ -6,9 +6,11 @@ import API_URL from "../api";
 import "../css/RegistrarGenerales.css";
 import GuiaDatosGenerales from "./GuiaDatosGenerales";
 import FotoIdentificacion from "./FotoIdentificacion";
+import { avisar } from "./ui/dialogos";
 import { useAuth } from "../auth/AuthContext";
-import PersonaForm, { crearPersonaVacia, datosBasicos, TIPOS_ACTO } from "./PersonaForm";
+import PersonaForm, { crearPersonaVacia, datosBasicos, personaDesdeRegistro, TIPOS_ACTO } from "./PersonaForm";
 import { confirmar } from './ui/dialogos';
+import { rolesDeTramite } from './listasFrecuentes';
 import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined';
 import Boton from './ui/Boton';
 import SelectorForm from './ui/SelectorForm';
@@ -68,6 +70,25 @@ export default function RegistrarGenerales({ onIrExpediente, clienteInicial }) {
   };
 
   const [searchCliente, setSearchCliente] = useState("");
+
+  // si la persona ya había venido, se ofrecen sus generales de entonces
+  const [anterior, setAnterior] = useState(null);
+  useEffect(() => {
+    setAnterior(null);
+    if (!clienteSeleccionado) return undefined;
+    let vigente = true;
+    axios.get(`${API_URL}/clientes-generales/anteriores/${clienteSeleccionado}`, { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } })
+      .then(({ data }) => vigente && setAnterior(data?.personas?.length ? data : null))
+      .catch(() => {});
+    return () => { vigente = false; };
+  }, [clienteSeleccionado]);
+
+  const copiarAnteriores = () => {
+    personas.forEach((p) => (p.fotos || []).forEach((f) => URL.revokeObjectURL(f.url)));
+    setPersonas(anterior.personas.map((r) => ({ ...personaDesdeRegistro(r), rol: "", fotos: [] })));
+    setAnterior(null);
+    setMensaje("Datos copiados. Revíselos, tome la foto de identificación y presione Guardar.");
+  };
 
   // Guarda el borrador con cada cambio; con el formulario en blanco lo elimina
   useEffect(() => {
@@ -130,29 +151,19 @@ export default function RegistrarGenerales({ onIrExpediente, clienteInicial }) {
     return () => socket.disconnect();
   }, []);
 
-  const esPoder = Boolean(
-    clienteData?.motivo && clienteData.motivo.toUpperCase().includes("PODER")
-  );
+  // los papeles salen del tipo de acto elegido (que arranca con el motivo del cliente)
+  const acto = tipoActo.toUpperCase();
+  const esPoder = acto.includes("PODER");
+  const esRatificacion = acto.includes("RATIF");
+  const esTestamento = acto.includes("TESTAMENTO");
+  const rolesDisponibles = rolesDeTramite(tipoActo);
 
-  const esRatificacion = Boolean(
-    clienteData?.motivo && clienteData.motivo.toUpperCase().includes("RATIF")
-  );
-
-  const esTestamento = Boolean(
-    clienteData?.motivo && clienteData.motivo.toUpperCase().includes("TESTAMENTO")
-  );
-
-  const rolesDisponibles = esPoder
-    ? [
-        { value: "Apoderado",   label: "Apoderado",   sub: "(quien recibe)" },
-        { value: "Poderdante",  label: "Poderdante",  sub: "(quien otorga)" },
-      ]
-    : (esRatificacion || esTestamento)
-    ? [
-        { value: "Compareciente", label: "Compareciente", sub: "(quien ratifica)" },
-        { value: "Testigo",       label: "Testigo",       sub: "(testigo)" },
-      ]
-    : [];
+  // al cambiar de trámite se quita el papel que ya no existe en el nuevo
+  const cambiarTipoActo = (valor) => {
+    setTipoActo(valor);
+    const validos = rolesDeTramite(valor).map((r) => r.value);
+    setPersonas((prev) => prev.map((p) => (p.rol && !validos.includes(p.rol) ? { ...p, rol: "" } : p)));
+  };
 
   // 🔹 Manejar cambio en el select de cliente
   const handleChangeCliente = (e) => {
@@ -241,11 +252,25 @@ export default function RegistrarGenerales({ onIrExpediente, clienteInicial }) {
     return true;
   };
 
+  // el navegador avisa campo por campo y en algunas tablets ni se ve: un solo aviso claro
+  const avisando = useRef(false);
+  const avisarIncompleto = async () => {
+    if (avisando.current) return;
+    avisando.current = true;
+    const texto = "Falta llenar un campo obligatorio. Los datos NO se han guardado.";
+    setMensaje(texto);
+    await avisar(texto);
+    avisando.current = false;
+  };
+
   // 🔹 Enviar datos al backend
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!validarFormulario()) return;
+    if (!validarFormulario()) {
+      avisar("Todavía NO se han guardado los datos. Revise el mensaje junto al botón Guardar.");
+      return;
+    }
 
     try {
       setGuardando(true);
@@ -272,16 +297,17 @@ export default function RegistrarGenerales({ onIrExpediente, clienteInicial }) {
       personas.forEach((p) => (p.fotos || []).forEach((f) => URL.revokeObjectURL(f.url)));
 
       setMensaje("Datos generales guardados correctamente.");
+      avisar("Datos generales guardados correctamente.");
       setGuardadoId(clienteIdNum);
       // Opcional: limpiar formulario
       setPersonas([crearPersonaVacia()]);
       await subirFotos(fotosNuevas);
     } catch (error) {
       console.error("Error al guardar datos generales:", error);
-      setMensaje(
-        error?.response?.data?.message ||
-          "Error al guardar datos generales. Revisa la consola."
-      );
+      const motivo = error?.response?.data?.message
+        || (error?.response ? "El servidor no pudo guardar." : "No hubo conexión con el servidor. Revise el Wi-Fi de la tablet.");
+      setMensaje(motivo);
+      avisar(`NO se guardaron los datos generales. ${motivo} Lo capturado sigue en pantalla: corrija y vuelva a Guardar.`);
     } finally {
       setGuardando(false);
     }
@@ -364,7 +390,7 @@ export default function RegistrarGenerales({ onIrExpediente, clienteInicial }) {
 
       <GuiaDatosGenerales formRef={formRef} />
 
-      <form ref={formRef} onSubmit={handleSubmit}>
+      <form ref={formRef} onSubmit={handleSubmit} onInvalidCapture={avisarIncompleto}>
         <section className="rgp-paso">
           <header><span>1</span><div><h3>Su trámite</h3><p>Busque su nombre y confirme qué viene a hacer.</p></div></header>
           <div className="rgp-dos">
@@ -374,10 +400,19 @@ export default function RegistrarGenerales({ onIrExpediente, clienteInicial }) {
               opciones={clienteOptions.map((o) => ({ valor: String(o.value), texto: o.label }))}
             />
             <SelectorForm
-              label="Tipo de acto u operación" required permitirOtro sinBusqueda={false} value={tipoActo} onChange={setTipoActo}
+              label="Tipo de acto u operación" required permitirOtro sinBusqueda={false} value={tipoActo} onChange={cambiarTipoActo}
               placeholder="Elija o escriba el trámite" opciones={TIPOS_ACTO.map((t) => ({ valor: t, texto: t }))}
             />
           </div>
+          {anterior && (
+            <div className="rgp-anterior">
+              <div>
+                <strong>Esta persona ya había venido (registro #{anterior.clienteId}{anterior.fecha ? `, ${new Date(anterior.fecha).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}` : ""})</strong>
+                <span>Datos generales de {anterior.personas.map((p) => p.nombre_completo).join(", ")}. Confirme que es la misma persona.</span>
+              </div>
+              <Boton tipo="primario" grande onClick={copiarAnteriores}>Copiar sus datos</Boton>
+            </div>
+          )}
         </section>
 
         {personas.map((p, index) => (
@@ -419,14 +454,14 @@ export default function RegistrarGenerales({ onIrExpediente, clienteInicial }) {
           )}
           {guardadoId && (
             <div className="rgp-aviso ok">
-              Listo. El abogado completa el resto del cliente #{guardadoId} en "Expedientes" → Complemento del abogado,
+              Listo. El abogado completa el resto del cliente #{guardadoId} en "Expedientes digitales" → Complemento del abogado,
               y ahí mismo sube sus documentos.{" "}
               {onIrExpediente && <Boton tipo="borde" onClick={() => onIrExpediente(guardadoId)}>Ir a su expediente</Boton>}
             </div>
           )}
           <div className="rgp-botones">
-            <Boton tipo="borde" grande disabled={guardando} onClick={limpiarCaptura} sx={{ '&.MuiButton-root': { height: 48, fontSize: 16, borderRadius: '12px' } }}>Borrar lo capturado</Boton>
-            <Boton tipo="primario" grande type="submit" ocupado={guardando} disabled={loadingClientes} sx={{ '&.MuiButton-root': { height: 48, minWidth: '320px !important', fontSize: 16, borderRadius: '12px' } }}>
+            <Boton tipo="borde" grande disabled={guardando} onClick={limpiarCaptura}>Borrar lo capturado</Boton>
+            <Boton tipo="primario" grande type="submit" ocupado={guardando} disabled={loadingClientes}>
               {guardando ? "Guardando..." : "Guardar datos generales"}
             </Boton>
           </div>

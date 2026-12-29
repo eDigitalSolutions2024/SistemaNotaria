@@ -9,6 +9,7 @@ import Boton from "../ui/Boton";
 import { Flotante } from "../ui/flotantes";
 import { useAuth } from "../../auth/AuthContext";
 import { confirmar } from '../ui/dialogos';
+import ColoresSistema from './ColoresSistema';
 
 const API = process.env.REACT_APP_API_URL || "http://localhost:8010/api";
 
@@ -36,6 +37,8 @@ export default function SistemaTab() {
   };
 
   return (
+    <>
+    <ColoresSistema />
     <div className="ui-card">
       <span className="ui-card-icono"><SystemUpdateAltIcon /></span>
       <h3>Actualizar el sistema en todas las computadoras</h3>
@@ -50,5 +53,6 @@ export default function SistemaTab() {
       <Flotante mensaje={msg} />
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
     </div>
+    </>
   );
 }

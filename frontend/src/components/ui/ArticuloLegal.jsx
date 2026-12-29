@@ -35,7 +35,7 @@ export default function ArticuloLegal({ numero, indicador }) {
   return (
     <Tooltip
       arrow placement="top" enterTouchDelay={0} leaveTouchDelay={8000}
-      slotProps={{ tooltip: { sx: { maxWidth: 380, p: 0, bgcolor: '#0f172a', borderRadius: '12px' } }, arrow: { sx: { color: '#0f172a' } } }}
+      slotProps={{ tooltip: { sx: { maxWidth: 380, p: 0, bgcolor: 'var(--t11)', borderRadius: '12px' } }, arrow: { sx: { color: 'var(--t11)' } } }}
       title={(
         <div className="ui-ley">
           <strong>Art. {numero}, {donde}</strong>

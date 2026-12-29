@@ -8,6 +8,7 @@ import "../css/RegistrarGenerales.css";
 import { useGeo, CampoLista, esMexico as esPaisMexico, estadosMx, municipiosMx, localidadesMx, ciudadesDeEstado } from "./GeoCampos";
 import CalendarioForm from './ui/CalendarioForm';
 import SelectorForm from './ui/SelectorForm';
+import { OCUPACIONES, esTextoCoherente } from './listasFrecuentes';
 import RiesgoSeccion, { RIESGO_VACIO } from "./RiesgoSeccion";
 import FotoIdentificacion from "./FotoIdentificacion";
 import { confirmar } from './ui/dialogos';
@@ -25,6 +26,11 @@ export const TIPOS_ACTO = [
   "Fideicomiso traslativo de dominio o de garantía",
   "Cesión de derechos de fideicomiso",
   "Poder irrevocable",
+  "Poder revocable",
+  "Poder general para pleitos y cobranzas",
+  "Poder general para pleitos, cobranzas y actos de administración",
+  "Poder para juicio sucesorio o repudio",
+  "Poder especial",
   "Poder",
   "Testamento",
   "Ratificación de firmas",
@@ -213,6 +219,12 @@ export function personaDesdeRegistro(r) {
 const sinAcentos = (v) => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toUpperCase();
 const esMexico = (pais) => ["", "MEXICO", "MX"].includes(sinAcentos(pais));
 
+// Respuestas frecuentes del perfil; siempre se puede escribir otra.
+const opcionesDe = (...textos) => textos.map((t) => ({ valor: t, texto: t }));
+const ORIGENES = opcionesDe('SUELDO', 'NEGOCIO PROPIO', 'AHORROS', 'VENTA DE UN BIEN', 'CRÉDITO BANCARIO O INFONAVIT', 'HERENCIA O DONACIÓN', 'PENSIÓN');
+const DESTINOS = opcionesDe('COMPRA DE CASA HABITACIÓN', 'COMPRA DE TERRENO', 'LOCAL O NEGOCIO', 'INVERSIÓN', 'PAGO DE DEUDAS', 'PATRIMONIO FAMILIAR', 'NO APLICA');
+const PROPOSITOS = opcionesDe('COMPRAVENTA DE INMUEBLE', 'OTORGAR UN PODER', 'TESTAMENTO', 'DONACIÓN', 'SUCESIÓN', 'CONSTITUIR UNA SOCIEDAD', 'RATIFICACIÓN DE DOCUMENTOS', 'CARTA O CONSTANCIA');
+
 function Campo(props) {
   return props.type === 'date' ? <CalendarioForm {...props} /> : <CampoDeTexto {...props} />;
 }
@@ -378,7 +390,7 @@ function Beneficiarios({ persona: p, onChange, geo, conFoto }) {
                 <>
                   <div className="form-row">
                     <CampoLista label="País de nacimiento" value={b.pais_nacimiento} opciones={geo.paises} onChange={(v) => cambiar(i, { pais_nacimiento: v })} />
-                    <Campo label="Actividad u ocupación" value={b.ocupacion} onChange={(v) => cambiar(i, { ocupacion: v })} />
+                    <SelectorForm label="Actividad u ocupación" value={b.ocupacion} onChange={(v) => cambiar(i, { ocupacion: v.toUpperCase() })} permitirOtro sinBusqueda={false} validar={esTextoCoherente} opciones={OCUPACIONES} />
                     <Campo label="Teléfono" value={b.telefono_principal} onChange={(v) => cambiar(i, { telefono_principal: v })} />
                     <Campo label="Correo electrónico" type="email" value={b.correo_electronico} onChange={(v) => cambiar(i, { correo_electronico: v })} />
                   </div>
@@ -534,7 +546,7 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
                 <Campo label="Ciudad de nacimiento" value={p.lugar_nacimiento_ciudad} onChange={set("lugar_nacimiento_ciudad")} />
               </>
             )}
-            <Campo label="Actividad u ocupación" value={p.ocupacion} onChange={set("ocupacion")} required />
+            <SelectorForm label="Actividad u ocupación" value={p.ocupacion} onChange={(v) => setCampo("ocupacion", v.toUpperCase())} required permitirOtro sinBusqueda={false} validar={esTextoCoherente} opciones={OCUPACIONES} />
           </div>
           <div className="form-row">
             <Lista
@@ -586,11 +598,20 @@ export default function PersonaForm({ persona: p, onChange, rolesDisponibles = [
             <Campo label="¿Cuántos actos estima realizar como máximo al mes?" type="number" value={p.actos_mensuales_estimados ?? ""} onChange={set("actos_mensuales_estimados")} />
           </div>
           <div className="form-row">
-            <Campo label="¿De dónde provienen los recursos? (sueldo, ahorros, venta, crédito...)" value={p.origen_recursos} onChange={set("origen_recursos")} />
-            <Campo label="¿Para qué se destinan los recursos o bienes?" value={p.destino_recursos} onChange={set("destino_recursos")} />
+            <SelectorForm
+              label="¿De dónde provienen los recursos?" value={p.origen_recursos} onChange={set("origen_recursos")}
+              permitirOtro sinBusqueda opciones={ORIGENES}
+            />
+            <SelectorForm
+              label="¿Para qué se destinan los recursos o bienes?" value={p.destino_recursos} onChange={set("destino_recursos")}
+              permitirOtro sinBusqueda opciones={DESTINOS}
+            />
           </div>
           <div className="form-row">
-            <Campo label="¿Para qué acude a la notaría? (propósito de la relación)" value={p.proposito_relacion} onChange={set("proposito_relacion")} />
+            <SelectorForm
+              label="¿Para qué acude a la notaría? (propósito de la relación)" value={p.proposito_relacion} onChange={set("proposito_relacion")}
+              permitirOtro sinBusqueda opciones={PROPOSITOS}
+            />
           </div>
         </>
       )}

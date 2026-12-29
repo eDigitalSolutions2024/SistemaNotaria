@@ -2,7 +2,9 @@ const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const Abogado = require('../models/Abogado');
+const ClienteGeneral = require('../models/ClienteGeneral');
 const Cliente = require('../models/Cliente');
+const { registradosRecientes, idsDeHoyConGenerales } = require('../utils/clientesRepetidos');
 const Sala = require('../models/Sala');
 const {
   validateRealClientName,
@@ -26,6 +28,24 @@ function partesNombre(body = {}) {
 
 function stripAccents(s = '') {
   return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+// Si ya hay alguien parecido registrado hoy, responde 409 y no registra. Con
+// "motivoRepetido" (es otra persona u otro trámite) continúa y queda en bitácora.
+async function frenarRepetido(req, res, nombre, esPresupuesto) {
+  const existentes = await registradosRecientes(nombre, esPresupuesto);
+  if (!existentes.length) return false;
+  const motivo = String(req.body.motivoRepetido || '').trim();
+  if (motivo.length >= 5) {
+    await registrar(req, {
+      accion: 'CLIENTE_REPETIDO', entidad: 'Cliente', entidadId: existentes[0].id,
+      detalle: `Volvió a registrar a "${nombre}" (registrado hacía menos de una hora como #${existentes.map((c) => c.id).join(', #')}). Motivo: ${motivo}`,
+    });
+    return false;
+  }
+  const e = existentes[0];
+  res.status(409).json({ code: 'CLIENTE_REPETIDO', mensaje: `Se registró hace menos de una hora como #${e.id}: ${e.nombre}.`, existentes });
+  return true;
 }
 
 router.post('/', auth, async (req, res) => {
@@ -68,7 +88,7 @@ if (!vName.ok) {
 // si quieres guardar el nombre ya limpio:
 const nombreFinal = vName.nombreLimpio;
 
-
+    if (await frenarRepetido(req, res, nombreFinal, tipoServicio === 'Presupuesto')) return;
 
 // ✅ CASO ESPECIAL: PRESUPUESTO
 // - SÍ guarda abogado asignado (para mostrar nombre)
@@ -286,6 +306,9 @@ router.get('/', async (req, res) => {
 });
 
 async function conNombreAbogado(clientes) {
+    // acto anotado en sus datos generales: sirve para proponer el trámite al liberarlo
+    const actos = await ClienteGeneral.find({ tipo_acto: { $ne: '' }, dado_de_baja: { $ne: true } }, { clienteId: 1, tipo_acto: 1 }).lean();
+    const actoDe = new Map(actos.map(a => [String(a.clienteId), a.tipo_acto]));
     const abogados = await Abogado.find({}, { _id: 1, nombre: 1 });
     const mapaAbogados = {};
     abogados.forEach(ab => { mapaAbogados[ab._id] = ab.nombre; });
@@ -310,6 +333,7 @@ async function conNombreAbogado(clientes) {
         estado: cliente.estado,
         accion: cliente.accion || '',
         motivo: cliente.motivo || '',
+        tipoActo: actoDe.get(String(cliente._id)) || '',
         servicio: cliente.servicio || '',
         tieneCita: cliente.tieneCita || false
       };
@@ -475,6 +499,8 @@ router.post('/express-presupuesto', auth, async (req, res) => {
 
     const nombreFinal = vName.nombreLimpio;
 
+    if (await frenarRepetido(req, res, nombreFinal, true)) return;
+
     // Límite: el mismo usuario no puede registrar el mismo nombre más de 2 veces hoy
     const userId = getUserIdFromReq(req);
     const vecesHoy = await contarNombreHoyPorUsuario(nombreFinal, userId);
@@ -500,6 +526,7 @@ router.post('/express-presupuesto', auth, async (req, res) => {
     const nuevoCliente = new Cliente({
       _id: nuevoId,
       nombre: nombreFinal,
+      ...partesNombre(req.body),
       numero_telefono,
       servicio: 'Presupuesto',
       tieneCita: false,
@@ -529,6 +556,16 @@ router.post('/express-presupuesto', auth, async (req, res) => {
   }
 });
 
+
+// Clientes de hoy que ya tienen datos generales (para marcarlos al elegir cliente)
+router.get('/hoy-generales', auth, async (req, res) => {
+  try {
+    res.json(await idsDeHoyConGenerales());
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ mensaje: 'Error al consultar generales de hoy' });
+  }
+});
 
 // GET /clientes/:id  (trae un cliente por _id numérico)
 router.get('/:id', async (req, res) => {

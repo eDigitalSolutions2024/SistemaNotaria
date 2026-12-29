@@ -6,7 +6,7 @@
 // escritura (y viceversa).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { LinearProgress } from '@mui/material';
+import { LinearProgress, IconButton } from '@mui/material';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import HistoryIcon from '@mui/icons-material/History';
@@ -41,6 +41,12 @@ const MAX_MB = 30;
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff,application/pdf,image/*';
 
 
+const ORDENES = {
+  '': (a, b) => (b.ultimo || 0) - (a.ultimo || 0),
+  numero: (a, b) => b.id - a.id,
+  nombre: (a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'),
+};
+
 export default function ExpedientesClientes({ clienteInicial = null, personaInicial = null, onRegistrarGenerales, onVerAlertas }) {
   const [refPantalla, alto] = useAltoDisponible(18, 620);
   const [masFiltros, setMasFiltros] = useState(false);
@@ -63,6 +69,7 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
   const [tiposActo, setTiposActo] = useState([]);
   useEffect(() => { axios.get(`${BASE}/tipos-acto`).then(({ data }) => setTiposActo(data.tipos || [])).catch(() => {}); }, []);
   const filtrando = Object.values(porActo).some(Boolean);
+  const [orden, setOrden] = useState(''); // '' = último movimiento (así llega del servidor)
   const [clientes, setClientes] = useState([]);
   const [buscando, setBuscando] = useState(false);
   const [errLista, setErrLista] = useState('');
@@ -208,7 +215,7 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
   const editable = !!exp?.puedeEditar && !verComo;
   const nDatos = exp ? exp.personas.reduce((n, p) => n + datosPendientes(p).length, 0) + (exp.solicitante?.pendientes.length || 0) : 0;
   const nDocs = exp ? [...exp.personas, ...exp.personas.flatMap((p) => p.beneficiarios || []), ...(exp.beneficiarios || [])]
-    .reduce((n, p) => n + (p.documentos || []).filter((d) => !d.ok).length, 0) : 0;
+    .reduce((n, p) => n + (p.documentos || []).filter((d) => !d.ok && !d.opcional).length, 0) : 0;
   const irACompletar = (id, paso) => { setPersonaACompletar({ id, paso }); setTab('datos'); };
   const irASubir = () => { setTab('documentos'); elegirArchivos(); };
 
@@ -218,36 +225,40 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
     editable && { valor: 'datos', texto: 'Completar datos', conteo: nDatos || undefined },
     { valor: 'documentos', texto: 'Documentos', conteo: exp?.total },
     veAvisos && { valor: 'avisos', texto: 'Avisos PLD' },
-    { valor: 'movimientos', texto: 'Historial de movimientos' },
+    { valor: 'movimientos', texto: 'Historial' },
   ].filter(Boolean);
 
   return (
     <div ref={refPantalla} className="ui-pantalla ui-llena" style={{ height: alto }}>
-      <Encabezado titulo="Expedientes digitales" Icono={FolderSharedIcon} detalle="Busque al cliente para ver o digitalizar su expediente." />
-      <div className="ui-cuerpo exp-dos">
-        {/* ───── columna: buscador ───── */}
-        <aside className="ui-tarjeta exp-lista">
-          <Buscador label="Buscar" placeholder="Ej. Juan Pérez, 2733…" value={q} onChange={setQ} />
-          {esAdminReal && (
-            <Selector label="Ver como" textoVacio="Administrador (todos)" value={verComo} onChange={cambiarVista}
-              opciones={usuarios.map((u) => ({ valor: u.id, texto: `${u.nombre} · ${u.role === 'ASISTENTE' ? 'Asistente' : 'Abogado'}` }))} />
-          )}
-          {verComo && <span className="ui-conteo">Solo lectura: ves exactamente lo que ve esa persona.</span>}
-          <Selector label="Tipo de acto" textoVacio="Todos" value={porActo.acto} onChange={(v) => setPorActo({ ...porActo, acto: v })} opciones={tiposActo.map((x) => ({ valor: x.id, texto: x.nombre }))} />
-          {!(masFiltros || porActo.montoDesde || porActo.montoHasta)
-            ? <button type="button" className="exp-mas" onClick={() => setMasFiltros(true)}>+ Filtrar por monto</button>
-            : <div className="exp-montos">
+      <Encabezado titulo="Expedientes digitales" Icono={FolderSharedIcon} detalle="Busque al cliente para ver o digitalizar su expediente.">
+        {esAdminReal && (
+          <Selector label="Ver como" textoVacio="Administrador (todos)" value={verComo} onChange={cambiarVista} sx={{ width: 200 }}
+            opciones={usuarios.map((u) => ({ valor: u.id, texto: `${u.nombre} · ${u.role === 'ASISTENTE' ? 'Asistente' : 'Abogado'}` }))} />
+        )}
+        <Selector label="Tipo de acto" textoVacio="Todos" value={porActo.acto} onChange={(v) => setPorActo({ ...porActo, acto: v })} sx={{ flex: '1 1 210px', maxWidth: 300 }}
+          opciones={tiposActo.map((x) => ({ valor: x.id, texto: x.nombre }))} />
+        <Selector label="Ordenar por" textoVacio="Lo más reciente primero" value={orden} onChange={setOrden} sx={{ width: 210 }}
+          opciones={[{ valor: 'numero', texto: 'Cliente más nuevo' }, { valor: 'nombre', texto: 'Nombre (A–Z)' }]} />
+        {!(masFiltros || porActo.montoDesde || porActo.montoHasta)
+          ? <button type="button" className="exp-mas" onClick={() => setMasFiltros(true)}>+ Por monto</button>
+          : <div className="exp-montos">
             {[['montoDesde', 'Monto desde'], ['montoHasta', 'Monto hasta']].map(([k, etiqueta]) => (
               <CampoTexto key={k} label={etiqueta} type="number" value={porActo[k]} onChange={(v) => setPorActo({ ...porActo, [k]: v })} inputProps={{ min: 0, 'aria-label': etiqueta }} />
             ))}
           </div>}
-          <LimpiarFiltros activo={filtrando || !!q} onClick={limpiarFiltros} />
-          <span className="ui-conteo">{q || filtrando ? 'Resultados' : 'Recientes'} — clientes de Trámite o con escritura o protocolito</span>
+        <LimpiarFiltros activo={filtrando || !!q} onClick={limpiarFiltros} />
+        {verComo && <span className="ui-conteo">Solo lectura: ves exactamente lo que ve esa persona.</span>}
+      </Encabezado>
+      <div className="ui-cuerpo exp-dos">
+        {/* ───── columna: buscador ───── */}
+        <aside className="ui-tarjeta exp-lista">
+          <Buscador label="Buscar" placeholder="Ej. Juan Pérez, 2733…" value={q} onChange={setQ} />
+          <span className="ui-conteo">{q || filtrando ? 'Resultados' : 'Recientes'} · Trámite, escritura o protocolito</span>
           {errLista && <Nota tono="error">{errLista}</Nota>}
           {buscando && <LinearProgress />}
           <div className="exp-clientes ui-renglones">
             {!buscando && !clientes.length && !errLista && <span className="ui-conteo">Sin resultados.</span>}
-            {clientes.map((c) => {
+            {[...clientes].sort(ORDENES[orden]).map((c) => {
               // el cliente abierto usa el dato recién cargado, por si se acaba de completar
               const faltan = exp && sel === c.id && exp.cliente.id === c.id ? nDatos : c.datosFaltantes;
               const aviso = c.sinGenerales ? 'Faltan datos: no tiene datos generales registrados'
@@ -264,6 +275,7 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
                   </span>
                   {lista && <b>{lista}</b>}
                   <small>Cliente #{c.id} · {c.escrituras} escritura(s) · {c.protocolitos} protocolito(s) · {c.documentos} doc.</small>
+                  {c.ultimo > 0 && <small>Último movimiento: {new Date(c.ultimo).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })}</small>}
                 </button>
               );
             })}
@@ -282,20 +294,20 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
               <section key={exp.cliente.id} className="ui-tarjeta exp-ficha anim-subseccion">
                 <div className="exp-cab">
                   <div className="exp-avatar chico">{String(exp.cliente.nombre || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase()}</div>
-                  <div style={{ flex: 1, minWidth: 180 }}>
+                  <div className="exp-quien">
                     <h3 className="ui-may">{exp.cliente.nombre}</h3>
                     <div className="exp-tenue">Cliente #{exp.cliente.id}{exp.cliente.telefono ? ` · ${exp.cliente.telefono}` : ''}</div>
                   </div>
-                  <div className="exp-botones">
-                  <Boton tipo="aviso" grande startIcon={<HistoryIcon />} onClick={() => setTab('movimientos')}>Historial de movimientos</Boton>
-                  <Boton tipo="primario" grande startIcon={<UploadFileIcon />} onClick={elegirArchivos} disabled={subiendo}>Agregar documentos</Boton>
-                  <Boton tipo="borde" grande startIcon={<RefreshIcon />} onClick={cargar} disabled={loading}>Refrescar</Boton>
+                  <div className="exp-mini">
+                    <button type="button" className={nDatos ? 'falta' : 'ok'} onClick={() => setTab(editable ? 'datos' : 'resumen')}><b>{nDatos}</b> datos por completar</button>
+                    <button type="button" className={nDocs ? 'falta' : 'ok'} onClick={() => setTab('resumen')}><b>{nDocs}</b> documentos faltantes</button>
+                    <button type="button" onClick={() => setTab('documentos')}><b>{exp.total}</b> en el expediente</button>
                   </div>
-                </div>
-                <div className="exp-mini">
-                  <button type="button" className={nDatos ? 'falta' : 'ok'} onClick={() => setTab(editable ? 'datos' : 'resumen')}><b>{nDatos}</b> datos por completar</button>
-                  <button type="button" className={nDocs ? 'falta' : 'ok'} onClick={() => setTab('resumen')}><b>{nDocs}</b> documentos requeridos faltantes</button>
-                  <button type="button" onClick={() => setTab('documentos')}><b>{exp.total}</b> documentos en el expediente</button>
+                  <div className="exp-botones">
+                  <Boton tipo="borde" startIcon={<HistoryIcon />} onClick={() => setTab('movimientos')} title="Historial de movimientos">Historial</Boton>
+                  <Boton tipo="primario" startIcon={<UploadFileIcon />} onClick={elegirArchivos} disabled={subiendo}>Agregar documentos</Boton>
+                  <IconButton size="small" aria-label="Refrescar" title="Refrescar" onClick={cargar} disabled={loading}><RefreshIcon fontSize="small" /></IconButton>
+                  </div>
                 </div>
               </section>
 
@@ -307,7 +319,7 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
 
               {tab === 'resumen' && (
                 <div className="anim-subseccion">
-                  <ResumenExpediente exp={exp} puedeEditar={editable} etiquetaTramite={etiquetaTramite}
+                  <ResumenExpediente key={exp.cliente.id} exp={exp} puedeEditar={editable}
                     onCompletar={irACompletar} onSubir={elegirArchivos} onHistorial={setHistorialDe}
                     onRegistrar={onRegistrarGenerales && (() => onRegistrarGenerales(exp.cliente.id))} />
                 </div>
@@ -327,7 +339,7 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
                   <Documentos key={exp.cliente.id} exp={exp} cola={cola} onCambiar={setItem} onQuitar={(i) => setCola((p) => p.filter((_, j) => j !== i))}
                     nota={nota} onNota={setNota} onSubir={subir} progreso={progreso} abiertos={abiertos}
                     onAbrirLote={(l) => setAbiertos((p) => ({ ...p, [l]: !p[l] }))} filtro={filtro} onFiltro={setFiltro}
-                    etiquetaTramite={etiquetaTramite} esAdmin={esAdmin} onVer={abrir} onAnular={anular} />
+                    etiquetaTramite={etiquetaTramite} esAdmin={esAdmin} onVer={abrir} onAnular={anular} onElegir={elegirArchivos} />
                 </div>
               )}
               {tab === 'movimientos' && <div className="anim-subseccion"><MovimientosExpediente url={`${BASE}/cliente/${sel}/movimientos`} params={vc} /></div>}

@@ -9,13 +9,14 @@ const express = require('express');
 const router = express.Router();
 const puppeteer = require('puppeteer');
 const { generarHTMLManualSistema } = require('../pdf-templates/manualSistema');
+const { conColoresDelTema } = require('../utils/tema');
 
 // GET /api/manual/html — el HTML crudo del manual, para la vista previa
 // embebida del botón flotante (un <iframe srcDoc="..."> en el frontend).
-router.get('/html', (req, res) => {
+router.get('/html', async (req, res) => {
   try {
     res.set('Content-Type', 'text/html; charset=utf-8');
-    res.send(generarHTMLManualSistema());
+    res.send(await conColoresDelTema(generarHTMLManualSistema()));
   } catch (err) {
     console.error('[manual/html]', err);
     res.status(500).json({ mensaje: 'No se pudo generar el manual.' });
@@ -29,7 +30,7 @@ router.get('/html', (req, res) => {
 router.get('/pdf', async (req, res) => {
   let browser;
   try {
-    const html = generarHTMLManualSistema();
+    const html = await conColoresDelTema(generarHTMLManualSistema());
 
     browser = await puppeteer.launch({
       headless: 'new',

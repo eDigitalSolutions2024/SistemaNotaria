@@ -1,0 +1,150 @@
+/* ═══ Identidad Notaría 17 — café del medallón, marfil y oro antiguo ═══
+   Único lugar donde se definen los colores institucionales. */
+:root[data-tema="cafe"] {
+  --n17-cafe: #49352b;          /* café del logotipo */
+  --n17-cafe-hondo: #382a23;    /* textos */
+  --n17-dorado: #b49a68;        /* oro antiguo */
+  --n17-dorado-claro: #d2bb8a;  /* oro sobre café */
+  --n17-marfil: #f3ede1;        /* fondo general */
+  --n17-superficie: #faf7f0;    /* tarjetas */
+  --n17-blanco: #faf7f0;        /* texto sobre café */
+  --n17-campo: #fdfbf6;         /* campos para escribir */
+  --n17-encabezado: #e8ddc7;    /* encabezado de tablas */
+  --n17-marfil-claro: #f6f1e7;
+  --n17-arena-suave: #e9e0ce;
+  --n17-arena-clara: #e3d9c6;
+  --n17-arena: #dcd0bc;         /* bordes */
+  --n17-arena-fuerte: #c3b398;
+  --n17-gris: #746a5f;          /* texto secundario */
+  --n17-gris-medio: #81766a;
+  accent-color: var(--n17-cafe);
+  color-scheme: light;
+  --bs-primary: #49352b; --bs-primary-rgb: 73, 53, 43; --bs-link-color: #49352b; --bs-link-color-rgb: 73, 53, 43; --bs-link-hover-color: #382a23; --bs-link-hover-color-rgb: 56, 42, 35;
+  --bs-body-color: #382a23; --bs-body-bg: #faf7f0; --bs-body-bg-rgb: 250, 247, 240; --bs-border-color: #dcd0bc;
+}
+:root[data-tema="cafe"] .card, :root[data-tema="cafe"] .modal-content, :root[data-tema="cafe"] .dropdown-menu, :root[data-tema="cafe"] .table { --bs-body-bg: #faf7f0; --bs-card-bg: #faf7f0; --bs-table-bg: transparent; }
+
+/* ─── Botones y campos ─── */
+:root[data-tema="cafe"] .btn-primary { --bs-btn-bg: #49352b; --bs-btn-border-color: #49352b; --bs-btn-hover-bg: #382a23; --bs-btn-hover-border-color: #382a23; --bs-btn-active-bg: #382a23; --bs-btn-active-border-color: #382a23; --bs-btn-disabled-bg: #81766a; --bs-btn-disabled-border-color: #81766a; }
+:root[data-tema="cafe"] .btn-outline-primary { --bs-btn-color: #49352b; --bs-btn-border-color: #49352b; --bs-btn-hover-bg: #49352b; --bs-btn-hover-border-color: #49352b; --bs-btn-active-bg: #382a23; --bs-btn-active-border-color: #382a23; }
+:root[data-tema="cafe"] .form-control, :root[data-tema="cafe"] .form-select, :root[data-tema="cafe"] .MuiOutlinedInput-root:not(.Mui-disabled) { background-color: var(--n17-campo); }
+:root[data-tema="cafe"] .MuiOutlinedInput-notchedOutline { border-color: var(--n17-arena-fuerte); }
+:root[data-tema="cafe"] .form-control:focus, :root[data-tema="cafe"] .form-select:focus, :root[data-tema="cafe"] .form-check-input:focus { border-color: var(--n17-dorado); box-shadow: 0 0 0 .2rem rgba(180, 154, 104, .35); }
+:root[data-tema="cafe"] .form-check-input:checked { background-color: var(--n17-cafe); border-color: var(--n17-cafe); }
+:root[data-tema="cafe"] input::placeholder, :root[data-tema="cafe"] textarea::placeholder { color: var(--n17-gris); opacity: .85; }
+:root[data-tema="cafe"] .MuiSwitch-switchBase:not(.Mui-checked) + .MuiSwitch-track { background-color: var(--n17-gris) !important; opacity: .55 !important; }
+:root[data-tema="cafe"] .MuiSwitch-thumb { box-shadow: 0 1px 4px rgba(56, 42, 35, .45); }
+:root[data-tema="cafe"] .MuiButton-root.Mui-disabled, :root[data-tema="cafe"] .pres-btn-primary:disabled, :root[data-tema="cafe"] .pres-btn-primary:disabled:hover { color: var(--n17-gris) !important; }
+:root[data-tema="cafe"] .pres-btn-primary:disabled, :root[data-tema="cafe"] .pres-btn-primary:disabled:hover { background: var(--n17-arena) !important; opacity: 1 !important; box-shadow: none !important; }
+
+/* ─── Menú y barra superior ─── */
+:root[data-tema="cafe"] .main-layout .sidebar { box-shadow: 1px 0 0 var(--n17-arena-fuerte), 6px 0 18px rgba(56, 42, 35, .08); }
+:root[data-tema="cafe"] .nav-item.active, :root[data-tema="cafe"] .nav-item.active:hover { box-shadow: inset 4px 0 0 var(--n17-dorado); }
+:root[data-tema="cafe"] .sidebar .nav-item.active svg { color: var(--n17-dorado-claro); }
+:root[data-tema="cafe"] .sidebar-divider { border-top: 2px solid var(--n17-dorado); }
+:root[data-tema="cafe"] .main-layout .topbar { background: var(--n17-superficie); border-bottom: 2px solid var(--n17-dorado); }
+
+/* ─── Encabezados de módulo: barra café ─── */
+:root[data-tema="cafe"] .contenido .ui-head, :root[data-tema="cafe"] .contenido .pres-header, :root[data-tema="cafe"] .contenido .cal-page .cal-header {
+  background: var(--n17-cafe); border: 1px solid var(--n17-cafe); border-bottom: 3px solid var(--n17-dorado); color: var(--n17-blanco);
+}
+:root[data-tema="cafe"] .contenido .ui-head h2, :root[data-tema="cafe"] .contenido .pres-header h1, :root[data-tema="cafe"] .contenido .cal-header h1, :root[data-tema="cafe"] .contenido .cal-header h2 { color: var(--n17-blanco); background: none; -webkit-text-fill-color: currentColor; }
+:root[data-tema="cafe"] .contenido .ui-head p, :root[data-tema="cafe"] .contenido .pres-header p, :root[data-tema="cafe"] .contenido .ui-head-extra label, :root[data-tema="cafe"] .contenido .ui-head-extra .ui-campo-nombre, :root[data-tema="cafe"] .contenido .ui-head-extra .exp-mas { color: #e6dccb; }
+:root[data-tema="cafe"] .contenido .ui-head-icono, :root[data-tema="cafe"] .contenido .pres-header .titulo-icono, :root[data-tema="cafe"] .contenido .cal-header .titulo-icono, :root[data-tema="cafe"] .contenido .cal-header .cal-title-icon { background: rgba(243, 237, 225, .13); color: var(--n17-dorado-claro); }
+:root[data-tema="cafe"] .contenido .ui-head-icono svg, :root[data-tema="cafe"] .contenido .pres-header .titulo-icono svg, :root[data-tema="cafe"] .contenido .cal-header .titulo-icono svg { color: var(--n17-dorado-claro); }
+:root[data-tema="cafe"] .contenido .ui-tabs { background: rgba(243, 237, 225, .12); }
+:root[data-tema="cafe"] .contenido .ui-tabs button { color: #efe7d8; }
+:root[data-tema="cafe"] .contenido .ui-tabs button:hover { background: rgba(243, 237, 225, .16); color: var(--n17-blanco); }
+:root[data-tema="cafe"] .contenido .ui-tabs button.active, :root[data-tema="cafe"] .contenido .ui-tabs button.active:hover { color: var(--n17-cafe); }
+:root[data-tema="cafe"] .contenido .ui-tabs:not(.con-indicador) button.active { background: var(--n17-superficie); }
+:root[data-tema="cafe"] .aviso-vol:not(.ambar):not(.rojo) { border-bottom: 3px solid var(--n17-dorado); }
+
+/* ─── Tarjetas ─── */
+:root[data-tema="cafe"] .ui-tarjeta { border-color: var(--n17-arena); box-shadow: 0 2px 8px rgba(56, 42, 35, .08); }
+:root[data-tema="cafe"] .ui-tarjeta-titulo svg { color: var(--n17-dorado); }
+
+/* ─── Tablas: encabezado marcado, filas separadas y alternadas ─── */
+:root[data-tema="cafe"] .ui-table thead th, :root[data-tema="cafe"] .table thead th, :root[data-tema="cafe"] .cal-page .fc .fc-col-header-cell { background: var(--n17-encabezado); color: var(--n17-cafe-hondo); border-bottom: 2px solid var(--n17-dorado); }
+:root[data-tema="cafe"] .MuiDataGrid-root { --DataGrid-containerBackground: var(--n17-encabezado); --DataGrid-rowBorderColor: var(--n17-arena); border-color: var(--n17-arena-fuerte); background: var(--n17-superficie); }
+:root[data-tema="cafe"] .MuiDataGrid-columnHeader, :root[data-tema="cafe"] .MuiDataGrid-columnHeaders [role="row"] { background-color: var(--n17-encabezado) !important; color: var(--n17-cafe-hondo); }
+:root[data-tema="cafe"] .MuiDataGrid-columnHeaders { border-bottom: 2px solid var(--n17-dorado) !important; }
+:root[data-tema="cafe"] .ui-table tbody td, :root[data-tema="cafe"] .table tbody td, :root[data-tema="cafe"] .MuiDataGrid-cell { border-color: var(--n17-arena); }
+:root[data-tema="cafe"] :where(.ui-table tbody tr:nth-child(even), .table tbody tr:nth-child(even), .MuiDataGrid-row:nth-of-type(even)) { background-color: #f3eee2; }
+:root[data-tema="cafe"] .ui-table tbody tr:hover, :root[data-tema="cafe"] .MuiDataGrid-row:hover { background-color: #ece2cd; }
+:root[data-tema="cafe"] .MuiDataGrid-row.row-elegida, :root[data-tema="cafe"] .MuiDataGrid-row.row-elegida:hover, :root[data-tema="cafe"] .ui-table tbody tr.activa, :root[data-tema="cafe"] .ui-table tbody tr.sel, :root[data-tema="cafe"] .MuiDataGrid-row.Mui-selected, :root[data-tema="cafe"] .MuiDataGrid-row.Mui-selected:hover { background-color: #e7d9b8; box-shadow: inset 3px 0 0 var(--n17-dorado); }
+:root[data-tema="cafe"] .ui-abre { border-color: var(--n17-dorado); }
+:root[data-tema="cafe"] .cal-page .fc .fc-col-header-cell-cushion { color: var(--n17-cafe-hondo); }
+
+/* ─── Ventanas y listas ─── */
+:root[data-tema="cafe"] .MuiDialog-paper { background-color: var(--n17-superficie); border-top: 4px solid var(--n17-cafe); }
+:root[data-tema="cafe"] .MuiMenuItem-root.Mui-selected, :root[data-tema="cafe"] .MuiAutocomplete-option[aria-selected="true"] { background-color: var(--n17-arena-suave) !important; }
+
+/* ─── Inicio de sesión ─── */
+:root[data-tema="cafe"] .fondo-n17, :root[data-tema="cafe"] .lg-marca { background: var(--n17-cafe); }
+:root[data-tema="cafe"] .lg-marca { border-right: 3px solid var(--n17-dorado); }
+:root[data-tema="cafe"] .lg .lg-form { background: var(--n17-marfil); }
+:root[data-tema="cafe"] .lg-campo > div { background: var(--n17-superficie); border-color: var(--n17-arena-fuerte); }
+:root[data-tema="cafe"] .lg-campo > div:focus-within { border-color: var(--n17-dorado); box-shadow: 0 0 0 3px rgba(180, 154, 104, .3); }
+:root[data-tema="cafe"] .lg .lg-form .MuiButton-root { background: var(--n17-cafe); color: var(--n17-blanco); box-shadow: inset 0 0 0 1px var(--n17-dorado); }
+:root[data-tema="cafe"] .lg .lg-form .MuiButton-root:hover { background: var(--n17-cafe-hondo); }
+:root[data-tema="cafe"] .lg .lg-form .olas path { stroke: rgba(180, 154, 104, .3); }
+:root[data-tema="cafe"] .lg .lg-form .olas .c1 path { fill: rgba(180, 154, 104, .08); }
+:root[data-tema="cafe"] .lg .lg-form .olas .c2 path { fill: rgba(180, 154, 104, .13); }
+:root[data-tema="cafe"] .lg .lg-form .olas .c3 path { fill: rgba(73, 53, 43, .1); }
+
+/* Lado de la marca en los tonos del logo: café var(--n17-cafe-hondo) y crema var(--n17-arena). El formulario sigue blanco y azul. */
+:root[data-tema="cafe"] .fondo-n17, :root[data-tema="cafe"] .lg-marca { background: var(--n17-cafe-hondo); }
+:root[data-tema="cafe"] .lg-marca h1 { color: var(--n17-blanco); }
+:root[data-tema="cafe"] .lg-marca p, :root[data-tema="cafe"] .bienvenida p { color: var(--n17-arena); }
+/* el logo es café: sobre fondo café necesita su medallón crema para verse completo */
+:root[data-tema="cafe"] .lg-marca img, :root[data-tema="cafe"] .bienvenida img { box-sizing: border-box; border-radius: 50%; background: var(--n17-marfil); box-shadow: 0 0 0 6px rgba(243, 237, 225, .14), 0 18px 40px rgba(56, 42, 35, .4); }
+:root[data-tema="cafe"] .lg-marca img { width: 210px; height: 210px; padding: 8px; }
+:root[data-tema="cafe"] .bienvenida img { width: 140px; height: 140px; padding: 6px; }
+@media (max-width: 800px) { :root[data-tema="cafe"] .lg-marca img { width: 108px; height: 108px; padding: 4px; } }
+:root[data-tema="cafe"] .bienvenida-barra i { background: var(--n17-arena); }
+:root[data-tema="cafe"] .lg-marca .olas path, :root[data-tema="cafe"] .bienvenida .olas path, :root[data-tema="cafe"] .paso .olas path { stroke: rgba(243, 237, 225, .3); }
+:root[data-tema="cafe"] .lg-marca .olas .c1 path, :root[data-tema="cafe"] .bienvenida .olas .c1 path, :root[data-tema="cafe"] .paso .olas .c1 path { fill: rgba(243, 237, 225, .07); }
+:root[data-tema="cafe"] .lg-marca .olas .c2 path, :root[data-tema="cafe"] .bienvenida .olas .c2 path, :root[data-tema="cafe"] .paso .olas .c2 path { fill: rgba(243, 237, 225, .1); }
+:root[data-tema="cafe"] .lg-marca .olas .c3 path, :root[data-tema="cafe"] .bienvenida .olas .c3 path, :root[data-tema="cafe"] .paso .olas .c3 path { fill: rgba(243, 237, 225, .15); }
+
+/* lado del formulario en los tonos del logo */
+:root[data-tema="cafe"] .lg .lg-form .olas path { stroke: rgba(180, 154, 104, .2); }
+:root[data-tema="cafe"] .lg .lg-form .olas .c1 path { fill: rgba(180, 154, 104, .09); }
+:root[data-tema="cafe"] .lg .lg-form .olas .c2 path { fill: rgba(180, 154, 104, .13); }
+:root[data-tema="cafe"] .lg .lg-form .olas .c3 path { fill: rgba(180, 154, 104, .18); }
+
+
+/* ─── Menú claro: café institucional en lo elegido, dorado en los iconos ─── */
+:root[data-tema="cafe"] { --sidebar-bg: var(--n17-superficie); --sidebar-border: var(--n17-arena); --nav-text: var(--n17-cafe-hondo); --nav-text-hover: var(--n17-cafe); --accent: var(--n17-cafe); --accent-hover: var(--n17-cafe-hondo); --content-bg: var(--n17-marfil); }
+:root[data-tema="cafe"] .sidebar { box-shadow: 1px 0 0 var(--n17-arena); }
+:root[data-tema="cafe"] .sidebar-brand-text, :root[data-tema="cafe"] .user-name { color: var(--n17-cafe-hondo); }
+:root[data-tema="cafe"] .user-meta { color: var(--n17-gris); }
+:root[data-tema="cafe"] .nav-item svg { color: var(--n17-dorado); }
+:root[data-tema="cafe"] .nav-item:hover { background: var(--n17-marfil); color: var(--n17-cafe); }
+:root[data-tema="cafe"] .nav-item.active, :root[data-tema="cafe"] .nav-item.active:hover { background: var(--n17-cafe); color: var(--n17-blanco); }
+:root[data-tema="cafe"] .nav-item.active svg { color: var(--n17-blanco); }
+:root[data-tema="cafe"] .nav-item.simulando { background: #fef3c7; color: #92400e; }
+:root[data-tema="cafe"] .nav-submenu { border-left-color: var(--n17-arena); }
+:root[data-tema="cafe"] .nav-sub-item { color: var(--n17-gris); }
+:root[data-tema="cafe"] .nav-sub-item:hover { background: var(--n17-marfil); color: var(--n17-cafe); }
+:root[data-tema="cafe"] .nav-sub-item.active { background: var(--n17-arena-suave); color: var(--n17-cafe-hondo); }
+:root[data-tema="cafe"] .sidebar-handle { background: var(--n17-arena-suave); color: var(--n17-cafe); }
+:root[data-tema="cafe"] .sidebar-nav::-webkit-scrollbar-thumb { background: var(--n17-arena-fuerte); }
+:root[data-tema="cafe"] .sidebar .btn-logout { background: rgba(185, 28, 28, 0.08); color: #9f1d1d; }
+:root[data-tema="cafe"] .sidebar .btn-logout:hover { background: rgba(185, 28, 28, 0.15); }
+
+/* estado del cliente: tono cálido y una marca de color a la izquierda */
+:root[data-tema="cafe"] .rcl-tabla .rcl-verde { background: #e7e9cf; box-shadow: inset 5px 0 0 #66762f; }
+:root[data-tema="cafe"] .rcl-tabla .rcl-azul { background: #dfe5e4; box-shadow: inset 5px 0 0 #4f6f7f; }
+:root[data-tema="cafe"] .rcl-tabla .rcl-rojo { background: #f2dbd0; box-shadow: inset 5px 0 0 #a23e28; }
+:root[data-tema="cafe"] .rcl-tabla .rcl-ambar { background: #f6e5bb; box-shadow: inset 5px 0 0 #b0761a; }
+:root[data-tema="cafe"] .rcl-tabla .rcl-oro { background: #ece0c2; box-shadow: inset 5px 0 0 #b49a68; }
+:root[data-tema="cafe"] .rcl-tabla .rcl-oro .rcl-tenue { color: #382a23; }
+:root[data-tema="cafe"] .pant-registrar-cliente input.rcl-motivo { background: #fdfbf6; }
+
+/* marca y submenú flotante sobre el menú claro */
+:root[data-tema="cafe"] .sidebar.expanded .sidebar-brand-text { color: #382a23; }
+:root[data-tema="cafe"] .sidebar .nav-submenu { background: #faf7f0; border-color: #c3b398; border-top-color: #b49a68; }
+:root[data-tema="cafe"] .sidebar .nav-sub-item { color: #382a23; }
+:root[data-tema="cafe"] .sidebar .nav-sub-item:hover { background: #f3ede1; color: #49352b; }
+:root[data-tema="cafe"] .sidebar .nav-sub-item.active { background: #e9e0ce; color: #382a23; }

@@ -1,0 +1,93 @@
+/* ═══ Identidad Notaría 17 — café del medallón, marfil y oro antiguo ═══
+   Único lugar donde se definen los colores institucionales. */
+:root {
+  --n17-cafe: #49352b;          /* café del logotipo */
+  --n17-cafe-hondo: #382a23;    /* textos */
+  --n17-dorado: #b49a68;        /* oro antiguo */
+  --n17-dorado-claro: #d2bb8a;  /* oro sobre café */
+  --n17-marfil: #f3ede1;        /* fondo general */
+  --n17-superficie: #faf7f0;    /* tarjetas */
+  --n17-blanco: #faf7f0;        /* texto sobre café */
+  --n17-campo: #fdfbf6;         /* campos para escribir */
+  --n17-encabezado: #e8ddc7;    /* encabezado de tablas */
+  --n17-marfil-claro: #f6f1e7;
+  --n17-arena-suave: #e9e0ce;
+  --n17-arena-clara: #e3d9c6;
+  --n17-arena: #dcd0bc;         /* bordes */
+  --n17-arena-fuerte: #c3b398;
+  --n17-gris: #746a5f;          /* texto secundario */
+  --n17-gris-medio: #81766a;
+  accent-color: var(--n17-cafe);
+  color-scheme: light;
+  --bs-primary: #49352b; --bs-primary-rgb: 73, 53, 43; --bs-link-color: #49352b; --bs-link-color-rgb: 73, 53, 43; --bs-link-hover-color: #382a23; --bs-link-hover-color-rgb: 56, 42, 35;
+  --bs-body-color: #382a23; --bs-body-bg: #faf7f0; --bs-body-bg-rgb: 250, 247, 240; --bs-border-color: #dcd0bc;
+}
+.card, .modal-content, .dropdown-menu, .table { --bs-body-bg: #faf7f0; --bs-card-bg: #faf7f0; --bs-table-bg: transparent; }
+
+/* ─── Botones y campos ─── */
+.btn-primary { --bs-btn-bg: #49352b; --bs-btn-border-color: #49352b; --bs-btn-hover-bg: #382a23; --bs-btn-hover-border-color: #382a23; --bs-btn-active-bg: #382a23; --bs-btn-active-border-color: #382a23; --bs-btn-disabled-bg: #81766a; --bs-btn-disabled-border-color: #81766a; }
+.btn-outline-primary { --bs-btn-color: #49352b; --bs-btn-border-color: #49352b; --bs-btn-hover-bg: #49352b; --bs-btn-hover-border-color: #49352b; --bs-btn-active-bg: #382a23; --bs-btn-active-border-color: #382a23; }
+.form-control, .form-select, .MuiOutlinedInput-root:not(.Mui-disabled) { background-color: var(--n17-campo); }
+.MuiOutlinedInput-notchedOutline { border-color: var(--n17-arena-fuerte); }
+.form-control:focus, .form-select:focus, .form-check-input:focus { border-color: var(--n17-dorado); box-shadow: 0 0 0 .2rem rgba(180, 154, 104, .35); }
+.form-check-input:checked { background-color: var(--n17-cafe); border-color: var(--n17-cafe); }
+input::placeholder, textarea::placeholder { color: var(--n17-gris); opacity: .85; }
+.MuiSwitch-switchBase:not(.Mui-checked) + .MuiSwitch-track { background-color: var(--n17-gris) !important; opacity: .55 !important; }
+.MuiSwitch-thumb { box-shadow: 0 1px 4px rgba(56, 42, 35, .45); }
+.MuiButton-root.Mui-disabled, .pres-btn-primary:disabled, .pres-btn-primary:disabled:hover { color: var(--n17-gris) !important; }
+.pres-btn-primary:disabled, .pres-btn-primary:disabled:hover { background: var(--n17-arena) !important; opacity: 1 !important; box-shadow: none !important; }
+
+/* ─── Menú y barra superior ─── */
+.main-layout .sidebar { box-shadow: 1px 0 0 var(--n17-arena-fuerte), 6px 0 18px rgba(56, 42, 35, .08); }
+.nav-item.active, .nav-item.active:hover { box-shadow: inset 4px 0 0 var(--n17-dorado); }
+.sidebar .nav-item.active svg { color: var(--n17-dorado-claro); }
+.sidebar-divider { border-top: 2px solid var(--n17-dorado); }
+.main-layout .topbar { background: var(--n17-superficie); border-bottom: 2px solid var(--n17-dorado); }
+
+/* ─── Encabezados de módulo: barra café ─── */
+:root .contenido .ui-head, :root .contenido .pres-header, :root .contenido .cal-page .cal-header {
+  background: var(--n17-cafe); border: 1px solid var(--n17-cafe); border-bottom: 3px solid var(--n17-dorado); color: var(--n17-blanco);
+}
+:root .contenido .ui-head h2, :root .contenido .pres-header h1, :root .contenido .cal-header h1, :root .contenido .cal-header h2 { color: var(--n17-blanco); background: none; -webkit-text-fill-color: currentColor; }
+:root .contenido .ui-head p, :root .contenido .pres-header p, :root .contenido .ui-head-extra label, :root .contenido .ui-head-extra .ui-campo-nombre, :root .contenido .ui-head-extra .exp-mas { color: #e6dccb; }
+:root .contenido .ui-head-icono, :root .contenido .pres-header .titulo-icono, :root .contenido .cal-header .titulo-icono, :root .contenido .cal-header .cal-title-icon { background: rgba(243, 237, 225, .13); color: var(--n17-dorado-claro); }
+:root .contenido .ui-head-icono svg, :root .contenido .pres-header .titulo-icono svg, :root .contenido .cal-header .titulo-icono svg { color: var(--n17-dorado-claro); }
+:root .contenido .ui-tabs { background: rgba(243, 237, 225, .12); }
+:root .contenido .ui-tabs button { color: #efe7d8; }
+:root .contenido .ui-tabs button:hover { background: rgba(243, 237, 225, .16); color: var(--n17-blanco); }
+:root .contenido .ui-tabs button.active, :root .contenido .ui-tabs button.active:hover { color: var(--n17-cafe); }
+:root .contenido .ui-tabs:not(.con-indicador) button.active { background: var(--n17-superficie); }
+.aviso-vol:not(.ambar):not(.rojo) { border-bottom: 3px solid var(--n17-dorado); }
+
+/* ─── Tarjetas ─── */
+.ui-tarjeta { border-color: var(--n17-arena); box-shadow: 0 2px 8px rgba(56, 42, 35, .08); }
+.ui-tarjeta-titulo svg { color: var(--n17-dorado); }
+
+/* ─── Tablas: encabezado marcado, filas separadas y alternadas ─── */
+.ui-table thead th, .table thead th, .cal-page .fc .fc-col-header-cell { background: var(--n17-encabezado); color: var(--n17-cafe-hondo); border-bottom: 2px solid var(--n17-dorado); }
+.MuiDataGrid-root { --DataGrid-containerBackground: var(--n17-encabezado); --DataGrid-rowBorderColor: var(--n17-arena); border-color: var(--n17-arena-fuerte); background: var(--n17-superficie); }
+.MuiDataGrid-columnHeader, .MuiDataGrid-columnHeaders [role="row"] { background-color: var(--n17-encabezado) !important; color: var(--n17-cafe-hondo); }
+.MuiDataGrid-columnHeaders { border-bottom: 2px solid var(--n17-dorado) !important; }
+.ui-table tbody td, .table tbody td, .MuiDataGrid-cell { border-color: var(--n17-arena); }
+:where(.ui-table tbody tr:nth-child(even), .table tbody tr:nth-child(even), .MuiDataGrid-row:nth-of-type(even)) { background-color: #f3eee2; }
+.ui-table tbody tr:hover, .MuiDataGrid-row:hover { background-color: #ece2cd; }
+.MuiDataGrid-row.row-elegida, .MuiDataGrid-row.row-elegida:hover, .ui-table tbody tr.activa, .ui-table tbody tr.sel, .MuiDataGrid-row.Mui-selected, .MuiDataGrid-row.Mui-selected:hover { background-color: #e7d9b8; box-shadow: inset 3px 0 0 var(--n17-dorado); }
+.ui-abre { border-color: var(--n17-dorado); }
+.cal-page .fc .fc-col-header-cell-cushion { color: var(--n17-cafe-hondo); }
+
+/* ─── Ventanas y listas ─── */
+.MuiDialog-paper { background-color: var(--n17-superficie); border-top: 4px solid var(--n17-cafe); }
+.MuiMenuItem-root.Mui-selected, .MuiAutocomplete-option[aria-selected="true"] { background-color: var(--n17-arena-suave) !important; }
+
+/* ─── Inicio de sesión ─── */
+:root .fondo-n17, :root .lg-marca { background: var(--n17-cafe); }
+:root .lg-marca { border-right: 3px solid var(--n17-dorado); }
+:root .lg .lg-form { background: var(--n17-marfil); }
+:root .lg-campo > div { background: var(--n17-superficie); border-color: var(--n17-arena-fuerte); }
+:root .lg-campo > div:focus-within { border-color: var(--n17-dorado); box-shadow: 0 0 0 3px rgba(180, 154, 104, .3); }
+:root .lg .lg-form .MuiButton-root { background: var(--n17-cafe); color: var(--n17-blanco); box-shadow: inset 0 0 0 1px var(--n17-dorado); }
+:root .lg .lg-form .MuiButton-root:hover { background: var(--n17-cafe-hondo); }
+:root .lg .lg-form .olas path { stroke: rgba(180, 154, 104, .3); }
+:root .lg .lg-form .olas .c1 path { fill: rgba(180, 154, 104, .08); }
+:root .lg .lg-form .olas .c2 path { fill: rgba(180, 154, 104, .13); }
+:root .lg .lg-form .olas .c3 path { fill: rgba(73, 53, 43, .1); }

@@ -102,7 +102,7 @@ export default function BeneficiariosActo({ clienteId, version = 0 }) {
       </Typography>
 
       {lista.map((b) => (
-        <Box key={b._id} sx={{ borderTop: '1px solid #e5e7eb', py: 1, opacity: b.dado_de_baja ? 0.55 : 1 }}>
+        <Box key={b._id} sx={{ borderTop: '1px solid var(--t16)', py: 1, opacity: b.dado_de_baja ? 0.55 : 1 }}>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
             <Typography variant="body2"><b>{b.nombre}</b> · {TIPOS[b.tipo_beneficiario]}</Typography>
             <Chip

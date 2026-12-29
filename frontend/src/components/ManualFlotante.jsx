@@ -191,7 +191,7 @@ const ManualFlotante = forwardRef(function ManualFlotante(_props, ref) {
             width: FAB,
             height: FAB,
             minHeight: 0,
-            boxShadow: '0 6px 16px rgba(37, 99, 235, .35)',
+            boxShadow: '0 6px 16px var(--t49)',
             right: pos.r,
             bottom: pos.b,
             zIndex: 1250,
@@ -210,7 +210,7 @@ const ManualFlotante = forwardRef(function ManualFlotante(_props, ref) {
         fullWidth
         PaperProps={{ style: { height: '92vh', borderRadius: 18 } }}
       >
-        <DialogTitle style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e3e7ee' }}>
+        <DialogTitle style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--t25)' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 12, fontWeight: 700 }}>
             <span className="titulo-icono"><MenuBookIcon /></span>Manual de usuario del sistema
           </span>
@@ -231,8 +231,8 @@ const ManualFlotante = forwardRef(function ManualFlotante(_props, ref) {
           </div>
         </DialogTitle>
         <DialogContent dividers style={{ display: 'flex', padding: 0, overflow: 'hidden', flex: 1, minHeight: 0 }}>
-          <div style={{ width: 240, flexShrink: 0, borderRight: '1px solid #e3e7ee', overflowY: 'auto', background: '#f8fafc', padding: '10px 0' }}>
-            <div style={{ padding: '6px 16px 10px', fontSize: 11, fontWeight: 700, color: '#94a3b8', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+          <div style={{ width: 240, flexShrink: 0, borderRight: '1px solid var(--t25)', overflowY: 'auto', background: 'var(--t5)', padding: '10px 0' }}>
+            <div style={{ padding: '6px 16px 10px', fontSize: 11, fontWeight: 700, color: 'var(--t13)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
               Secciones
             </div>
             {SECCIONES.map((s) => {
@@ -248,10 +248,10 @@ const ManualFlotante = forwardRef(function ManualFlotante(_props, ref) {
                     fontSize: 13,
                     cursor: 'pointer',
                     fontWeight: activa ? 700 : 500,
-                    color: activa ? '#1d4ed8' : '#475569',
-                    background: activa ? '#e0e7ff' : 'transparent',
+                    color: activa ? 'var(--t2)' : 'var(--t12)',
+                    background: activa ? 'var(--t4)' : 'transparent',
                   }}
-                  onMouseEnter={(e) => { if (!activa) e.currentTarget.style.background = '#eef2ff'; }}
+                  onMouseEnter={(e) => { if (!activa) e.currentTarget.style.background = 'var(--t50)'; }}
                   onMouseLeave={(e) => { if (!activa) e.currentTarget.style.background = 'transparent'; }}
                 >
                   {s.label}
@@ -259,9 +259,9 @@ const ManualFlotante = forwardRef(function ManualFlotante(_props, ref) {
               );
             })}
           </div>
-          <div style={{ flex: 1, position: 'relative', minWidth: 0, background: '#eef1f6' }}>
+          <div style={{ flex: 1, position: 'relative', minWidth: 0, background: 'var(--t51)' }}>
             {cargando && (
-              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', fontSize: 13 }}>
+              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--t13)', fontSize: 13 }}>
                 Cargando manual…
               </div>
             )}

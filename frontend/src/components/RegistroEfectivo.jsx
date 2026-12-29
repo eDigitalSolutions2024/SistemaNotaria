@@ -54,7 +54,7 @@ export default function RegistroEfectivo() {
       const url = URL.createObjectURL(data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'efectivo-y-metales.xlsx';
+      a.download = 'efectivo.xlsx';
       a.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -65,13 +65,17 @@ export default function RegistroEfectivo() {
   const todas = datos?.filas || [];
   const filas = todas.filter((x) => (!f.origen || x.origen === f.origen) && (!f.forma || x.forma === f.forma) && (!f.abogado || x.abogado === f.abogado)
     && (!f.q || coincide(f.q, dia(x.fecha), x.origen, x.referencia, x.quien, x.concepto, x.abogado, FORMAS[x.forma], x.monto, x.prohibido ? 'prohibido' : '')));
+  // las cantidades de arriba suman lo mismo que se ve en la tabla, con sus filtros
+  const suma = (origen) => filas.reduce((s, x) => s + (x.origen === origen ? x.monto || 0 : 0), 0);
   const paginas = Math.max(1, Math.ceil(filas.length / limit));
   const actual = Math.min(page, paginas);
   const hayFiltros = Object.values({ ...f, ...rango }).some(Boolean);
   const limpiar = () => { setF(SIN_FILTROS); setRango({ desde: '', hasta: '' }); setPage(1); };
 
   const dias = rango.desde || rango.hasta ? `Del ${rango.desde ? dia(rango.desde) : 'inicio'} al ${rango.hasta ? dia(rango.hasta) : 'día de hoy'}` : 'Todas las fechas';
-  const otros = Object.values(f).some(Boolean) ? ', con los filtros elegidos' : '';
+  const filtrado = Object.values(f).some(Boolean);
+  const otros = filtrado ? ', con los filtros elegidos' : '';
+  const deQue = filtrado ? 'Total de lo filtrado' : 'Total de las fechas elegidas';
 
   return (
     <div className="ui-registro">
@@ -89,8 +93,8 @@ export default function RegistroEfectivo() {
       {datos && (
         <>
           <div className="ui-resumen">
-            <Cifra nombre="En operaciones" valor={pesos(datos.totales.operacion)} detalle="Total de las fechas elegidas" tono="azul" />
-            <Cifra nombre="Pagado a la notaría" valor={pesos(datos.totales.notaria)} detalle="Total de las fechas elegidas" tono="azul" />
+            <Cifra nombre="En operaciones" valor={pesos(suma('Operación'))} detalle={deQue} tono="azul" />
+            <Cifra nombre="Pagado a la notaría" valor={pesos(suma('Pago a la notaría'))} detalle={deQue} tono="azul" />
             <BotonExportar cuantos={filas.length} nombre="pagos" detalle={dias + otros} onClick={exportar} />
           </div>
           <div className="ui-table-wrap">
@@ -112,7 +116,7 @@ export default function RegistroEfectivo() {
                     <td><strong>{pesos(x.monto)}</strong></td>
                   </tr>
                 ))}
-                {!filas.length && <tr className="vacio"><td colSpan={8}>{todas.length ? 'Ningún pago coincide con los filtros.' : 'No hay pagos en efectivo ni metales preciosos capturados en estas fechas.'}</td></tr>}
+                {!filas.length && <tr className="vacio"><td colSpan={8}>{todas.length ? 'Ningún pago coincide con los filtros.' : 'No hay pagos en efectivo capturados en estas fechas.'}</td></tr>}
               </tbody>
             </table>
           </div>

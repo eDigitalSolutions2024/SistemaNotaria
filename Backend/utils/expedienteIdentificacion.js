@@ -296,11 +296,21 @@ function documentosRequeridos(p = {}) {
   return lista;
 }
 
-function checklistDocumentos(persona, documentos = []) {
+// Con una regla del trámite (ver documentosTramite.js) solo sus básicos cuentan
+// como faltantes; los demás quedan opcionales. Los de riesgo alto no cambian.
+function checklistDocumentos(persona, documentos = [], regla = null) {
   const vigentes = new Set(documentos.filter((d) => !d.anulado).map((d) => d.categoria));
-  return [...documentosRequeridos(persona), ...documentosRiesgo(persona)].map((r) => ({
+  let lista = documentosRequeridos(persona);
+  if (regla) {
+    const basicos = regla.basicos(persona.rol);
+    const cubiertas = new Set(basicos.flatMap((b) => b.categorias));
+    lista = [...basicos, ...lista.filter((r) => !r.categorias.some((c) => cubiertas.has(c))).map((r) => ({ ...r, opcional: true }))];
+  }
+  return [...lista, ...documentosRiesgo(persona)].map((r) => ({
     etiqueta: r.etiqueta,
     ok: r.categorias.some((c) => vigentes.has(c)),
+    ...(r.opcional ? { opcional: true } : {}),
+    ...(r.delTipo ? { delTipo: true } : {}),
   }));
 }
 

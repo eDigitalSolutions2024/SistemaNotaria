@@ -90,7 +90,7 @@ export default function ActualizacionVersion() {
           style={{
             position: 'fixed', top: 0, left: 0, right: 0, zIndex: 2000,
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14,
-            padding: '8px 12px', background: '#1d4ed8', color: '#fff', fontSize: 14,
+            padding: '8px 12px', background: 'var(--t2)', color: 'var(--t3)', fontSize: 14,
             boxShadow: '0 2px 8px rgba(0,0,0,.25)',
           }}
         >
@@ -99,7 +99,7 @@ export default function ActualizacionVersion() {
             size="small"
             variant="contained"
             onClick={recargarConLoNuevo}
-            sx={{ bgcolor: '#fff', color: '#1d4ed8', '&:hover': { bgcolor: '#e0e7ff' } }}
+            sx={{ bgcolor: 'var(--t3)', color: 'var(--t2)', '&:hover': { bgcolor: 'var(--t4)' } }}
           >
             Actualizar ahora
           </Button>

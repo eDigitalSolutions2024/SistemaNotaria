@@ -8,6 +8,7 @@ import RequestQuoteOutlinedIcon from '@mui/icons-material/RequestQuoteOutlined';
 import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
 import AgendarCita from './AgendarCita';
 import CitaDeHoy, { SIN_EVENTO } from './CitaDeHoy';
+import ClienteRepetido from './ClienteRepetido';
 import { confirmar } from './ui/dialogos';
 import Boton from './ui/Boton';
 import CampoTexto from './ui/CampoTexto';
@@ -175,7 +176,7 @@ if (!abogadoPreferido) {
   // para que no se use como atajo: se confirma contra la identificación
   const marcarSinMaterno = async () => {
     if (sinMaterno) return setSinMaterno(false);
-    if (await confirmar('¿Revisó su identificación y de verdad no tiene apellido materno? Si aún no la ha visto, pídasela antes de continuar.')) {
+    if (await confirmar('¿Revisó su identificación y de verdad no tiene apellido materno? Si aún no la ha visto, pídasela antes de continuar. (Marcarlo no bloquea nada para continuar, pero siempre es necesario revisar para completar los datos correctamente.)')) {
       setSinMaterno(true);
       setMaterno('');
     }
@@ -192,8 +193,22 @@ if (!abogadoPreferido) {
     setAbogadoPreferido(bloqueadoASiMismo && user?.id != null ? String(user.id) : '');
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  // ya hay alguien parecido registrado hoy: se muestra antes de dejar duplicarlo
+  const [repetido, setRepetido] = useState(null);
+
+  const limpiarTodo = () => {
+    limpiarNombre();
+    setTelefono('');
+    setTipoServicio('');
+    setTieneCita(false);
+    setAbogadoPreferido(bloqueadoASiMismo && user?.id != null ? String(user.id) : '');
+    setLlegada({ eventoId: '', salaId: null });
+    setErrors({});
+    setMensaje('');
+  };
+
+  const handleSubmit = async (e, motivoRepetido = '') => {
+    e?.preventDefault();
     setMensaje('');
 
     if (!validate()) return;
@@ -221,6 +236,7 @@ if (!abogadoPreferido) {
         abogado_asignado: abogadoAsignadoNum,
         citaEventoId: tieneCita && llegada.eventoId !== SIN_EVENTO ? llegada.eventoId : '',
         citaSalaId: llegada.salaId || '',
+        motivoRepetido,
       };
 
       const token = localStorage.getItem('token');
@@ -234,6 +250,12 @@ if (!abogadoPreferido) {
       });
 
       const data = await response.json();
+
+      if (response.status === 409 && data?.code === 'CLIENTE_REPETIDO') {
+        setRepetido(data.existentes);
+        return;
+      }
+      setRepetido(null);
 
       if (response.ok) {
         setMensaje(
@@ -269,6 +291,17 @@ if (!abogadoPreferido) {
   return (
     <Tarjeta titulo="Nuevo cliente" Icono={PersonAddIcon}>
       <AgendarCita inicial={cita} onCerrar={() => setCita(null)} onCreada={citaCreada} />
+      <ClienteRepetido
+        existentes={repetido} rol={user?.role || user?.rol} onCerrar={() => setRepetido(null)}
+        onUsar={(cliente, destino) => {
+          setRepetido(null);
+          limpiarTodo();
+          if (!destino) { setMensaje(`No se registró de nuevo. Use el cliente #${cliente.id}: ${cliente.nombre}.`); return; }
+          sessionStorage.setItem('clienteParaTramite', JSON.stringify(cliente));
+          window.dispatchEvent(new CustomEvent('ir-seccion', { detail: destino }));
+        }}
+        onOtro={(motivo) => handleSubmit(null, motivo)}
+      />
       <form className="rcl-form" onSubmit={handleSubmit} noValidate>
         <div className="rcl-nombre">
           <CampoTexto label="Nombre(s) *" value={nombres} onChange={setNombres} error={!!(errors.nombres || errors.nombre)} helperText={errors.nombres || errors.nombre} />

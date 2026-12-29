@@ -46,6 +46,8 @@ const drawHLine = (doc, x1, x2, y, lw = 1) => {
 // Busca logo en varias rutas posibles (por tu estructura actual)
 const findLogoPath = () => {
   const candidates = [
+    path.join(__dirname, '..', '..', 'frontend', 'public', 'logo-n17.png'),
+
     // 1) Si lo pones en backend/assets/logo.png
     path.join(__dirname, '..', 'assets', 'logo.png'),
 

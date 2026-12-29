@@ -23,6 +23,7 @@ const { puedeEditarExpediente, MENSAJE_SIN_PERMISO, rolDe } = require('../utils/
 const puppeteer = require('puppeteer');
 const generarHTMLDatosGenerales = require('../pdf-templates/generarHTMLDatosGenerales');
 const auth = require('../middleware/auth');
+const { generalesAnteriores } = require('../utils/clientesRepetidos');
 const { registrar } = require('../utils/bitacora');
 const { CAMPOS_COMPLEMENTO, camposFaltantes, erroresFormato, componerDerivados, pendientesBC, limpiarBeneficiarios } = require('../utils/expedienteIdentificacion');
 
@@ -260,6 +261,19 @@ async function cambiarBaja(req, res, darDeBaja) {
 router.post('/:id/baja', auth, (req, res) => cambiarBaja(req, res, true));
 router.post('/:id/reactivar', auth, (req, res) => cambiarBaja(req, res, false));
 
+// Generales que esta persona dejó en un registro anterior, para copiarlos y revisarlos
+router.get('/anteriores/:clienteId', auth, async (req, res) => {
+  try {
+    const clienteId = Number(req.params.clienteId);
+    if (!(await puedeConsultar(req, res, clienteId))) return;
+    const previo = await generalesAnteriores(clienteId);
+    if (previo && !puedeVerRiesgo(req.user)) previo.personas = previo.personas.map(sinRiesgo);
+    res.json(previo);
+  } catch (error) {
+    res.status(500).json({ message: 'Error al buscar generales anteriores', error: error.message });
+  }
+});
+
 // 🔹 Crear uno o varios registros de datos generales
 // Espera en el body:
 // {
@@ -306,6 +320,19 @@ function sanitizeEstadoCivilFields(p = {}) {
 
 
 router.post('/', auth, async (req, res) => {
+  // un intento que no se guardó también queda en la bitácora, con el motivo
+  const responder = res.json.bind(res);
+  res.json = (cuerpo) => {
+    if (res.statusCode >= 400) {
+      Promise.resolve(registrar(req, {
+        accion: 'FALLO_DATOS_GENERALES',
+        entidad: 'ClienteGeneral',
+        entidadId: req.body?.clienteId,
+        detalle: `NO se guardaron los datos generales del cliente #${req.body?.clienteId ?? '—'}: ${cuerpo?.message || 'error'}`,
+      })).catch(() => {});
+    }
+    return responder(cuerpo);
+  };
   try {
     const { clienteId, personas } = req.body;
 

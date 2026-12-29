@@ -147,16 +147,16 @@ export default function VistaAdminSwitcher({ anchoMenu }) {
           aria-label="Cambiar vista"
           sx={{
             width: BTN_SIZE, height: BTN_SIZE, minHeight: 0,
-            boxShadow: '0 6px 16px rgba(15, 23, 42, .28)',
+            boxShadow: '0 6px 16px var(--t79)',
             position: 'fixed',
             top: pos.top,
             left: pos.left,
             zIndex: 1250,
-            bgcolor: simulando ? '#f59e0b' : '#1e293b',
-            color: '#fff',
+            bgcolor: simulando ? '#f59e0b' : 'var(--t76)',
+            color: 'var(--t3)',
             cursor: arrastrando ? 'grabbing' : 'grab',
             touchAction: 'none',
-            '&:hover': { bgcolor: simulando ? '#d97706' : '#0f172a' },
+            '&:hover': { bgcolor: simulando ? '#d97706' : 'var(--t11)' },
           }}
         >
           <SwapHorizIcon sx={{ fontSize: 22 }} />
@@ -165,11 +165,11 @@ export default function VistaAdminSwitcher({ anchoMenu }) {
 
       <Menu
         anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={cerrar}
-        slotProps={{ paper: { sx: { mt: 1, width: 290, borderRadius: '16px', boxShadow: '0 18px 44px rgba(15, 23, 42, .2)' } }, list: { sx: { p: 1 } } }}
+        slotProps={{ paper: { sx: { mt: 1, width: 290, borderRadius: '16px', boxShadow: '0 18px 44px var(--t94)' } }, list: { sx: { p: 1 } } }}
       >
-        <Box component="li" sx={{ px: 1.5, pt: 0.5, pb: 1.25, mb: 0.75, borderBottom: '1px solid #f1f5f9', listStyle: 'none' }}>
-          <Box sx={{ fontWeight: 700, color: '#0f172a' }}>Ver el sistema como…</Box>
-          <Box sx={{ fontSize: 12.5, color: simulando ? '#b45309' : '#64748b' }}>
+        <Box component="li" sx={{ px: 1.5, pt: 0.5, pb: 1.25, mb: 0.75, borderBottom: '1px solid var(--t15)', listStyle: 'none' }}>
+          <Box sx={{ fontWeight: 700, color: 'var(--t11)' }}>Ver el sistema como…</Box>
+          <Box sx={{ fontSize: 12.5, color: simulando ? '#b45309' : 'var(--t10)' }}>
             {simulando ? `Viendo como ${labelActiva}. Su cuenta sigue siendo ADMIN.` : 'Está en su vista real de administrador.'}
           </Box>
         </Box>
@@ -177,9 +177,9 @@ export default function VistaAdminSwitcher({ anchoMenu }) {
           const activa = v.rol === vistaActivaRol;
           return (
             <MenuItem key={v.rol} onClick={() => elegir(v.rol)} selected={activa} sx={{ borderRadius: '10px', py: 0.9, mb: 0.25 }}>
-              <ListItemIcon sx={{ color: activa ? '#2563eb' : '#64748b' }}><v.Icono fontSize="small" /></ListItemIcon>
+              <ListItemIcon sx={{ color: activa ? 'var(--t8)' : 'var(--t10)' }}><v.Icono fontSize="small" /></ListItemIcon>
               <ListItemText primary={v.label} secondary={v.rol === rolReal ? 'Vista real' : null} />
-              {activa && <CheckIcon sx={{ fontSize: 18, color: '#2563eb' }} />}
+              {activa && <CheckIcon sx={{ fontSize: 18, color: 'var(--t8)' }} />}
             </MenuItem>
           );
         })}

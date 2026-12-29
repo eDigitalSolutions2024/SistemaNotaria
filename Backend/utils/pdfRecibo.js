@@ -94,6 +94,7 @@ function shortId(id) {
 /** Intenta cargar el logo en varias rutas y extensiones; devuelve Buffer o null */
 function tryLoadLogo() {
   const names = [
+    'logo-n17.png',
     'logo_notaria17.png',
     'logo_notaria17.jpg',
     'logo_notaria17.jpeg',

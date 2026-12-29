@@ -5,8 +5,8 @@
 .cust-estado i { flex: 0 0 7px; height: 7px; border-radius: 50%; }
 .cust-estado span { overflow: hidden; text-overflow: ellipsis; }
 .cust.en-linea small { grid-column: 1 / -1; }
-.row-folios-no-entregados .cust-estado { color: #fff !important; }
-.row-folios-no-entregados .cust-estado i { background: #fff !important; }
+.row-folios-no-entregados .cust-estado { color: var(--t3) !important; }
+.row-folios-no-entregados .cust-estado i { background: var(--t3) !important; }
 
 /* sin etiqueta de estado, el botón usa todo el ancho de la celda */
 .cust.en-linea > button:first-child { grid-column: 1 / -1; justify-self: start; width: 100% !important; max-width: 176px; }

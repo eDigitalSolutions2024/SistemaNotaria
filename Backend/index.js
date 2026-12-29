@@ -1,3 +1,5 @@
+// primero: observa los cambios de todos los modelos (detalle de la bitácora)
+require('./utils/bitacoraCambios');
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -215,6 +217,7 @@ app.use('/api/notificaciones', auth, require('./routes/notificaciones'));
 app.use('/api/bitacora', auth, require('./routes/bitacora'));
 app.use('/api/manual', auth, require('./routes/manual'));
 app.use('/api/sistema', auth, require('./routes/sistema'));
+app.use('/api/tema', require('./routes/tema'));
 
 
 app.get('/', (_req, res) =>

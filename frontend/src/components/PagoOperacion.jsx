@@ -14,7 +14,7 @@ import { Alert, LinearProgress } from '@mui/material';
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
 const BASE = `${API}/efectivo/escritura`;
 const FORMAS = [['EFECTIVO', 'Efectivo'], ['TRANSFERENCIA', 'Transferencia'], ['CHEQUE', 'Cheque'], ['TARJETA', 'Tarjeta'], ['METALES', 'Metales preciosos'], ['OTRO', 'Otro']];
-const campo = { height: 38, padding: '0 10px', border: '1px solid #d7dde8', borderRadius: 9, fontSize: 14, boxSizing: 'border-box' };
+const campo = { height: 38, padding: '0 10px', border: '1px solid var(--t52)', borderRadius: 9, fontSize: 14, boxSizing: 'border-box' };
 const pesos = (n) => `$${Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const mensajeError = (e, otro) => e?.response?.data?.message || otro;
 
@@ -135,7 +135,7 @@ export default function PagoOperacion({ escrituraId }) {
             <input type="checkbox" checked={form.anticipado} onChange={(e) => cambiar({ anticipado: e.target.checked })} />
             Se pagó, total o parcialmente, antes de la firma
           </label>
-          {form.pagos.length > 0 && <div style={{ fontSize: 13, color: '#555', marginBottom: 8 }}>Suma de los pagos: {pesos(form.pagos.reduce((s, p) => s + (Number(p.monto) || 0), 0))}</div>}
+          {form.pagos.length > 0 && <div style={{ fontSize: 13, color: 'var(--t53)', marginBottom: 8 }}>Suma de los pagos: {pesos(form.pagos.reduce((s, p) => s + (Number(p.monto) || 0), 0))}</div>}
 
           {yaCapturado && cambiado && (
             <input style={{ ...campo, width: '100%', marginBottom: 8 }} placeholder="Motivo del cambio (obligatorio)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />

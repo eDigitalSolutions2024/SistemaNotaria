@@ -11,15 +11,14 @@ import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 
-let abrir = null;
-const pedir = (tipo, mensaje, inicial = '') => {
-  if (!abrir) { // sin el componente montado se usa el del navegador
-    if (tipo === 'confirmar') return Promise.resolve(window.confirm(mensaje));
-    if (tipo === 'texto') return Promise.resolve(window.prompt(mensaje, inicial));
-    return Promise.resolve(window.alert(mensaje));
-  }
-  return new Promise((resolver) => abrir({ tipo, mensaje: String(mensaje ?? ''), inicial, resolver }));
-};
+// La ventana montada se anota en window: así la encuentran aunque el código se
+// recargue en caliente. Nunca se usan las ventanas del navegador.
+const REGISTRO = '__dialogosSistema';
+const pedir = (tipo, mensaje, inicial = '') => new Promise((resolver) => {
+  const pedido = { tipo, mensaje: String(mensaje ?? ''), inicial, resolver };
+  const intentar = () => (window[REGISTRO] ? window[REGISTRO](pedido) : setTimeout(intentar, 100));
+  intentar();
+});
 
 export const avisar = (mensaje) => pedir('aviso', mensaje);
 export const confirmar = (mensaje) => pedir('confirmar', mensaje);
@@ -36,8 +35,9 @@ export default function Dialogos() {
   if (actual) ultimo.current = actual;
 
   useEffect(() => {
-    abrir = (d) => setCola((c) => [...c, d]);
-    return () => { abrir = null; };
+    const abrir = (d) => setCola((c) => [...c, d]);
+    window[REGISTRO] = abrir;
+    return () => { if (window[REGISTRO] === abrir) delete window[REGISTRO]; };
   }, []);
   useEffect(() => { if (actual) setTexto(actual.inicial ?? ''); }, [actual]);
 
@@ -54,13 +54,13 @@ export default function Dialogos() {
   return (
     <Dialog open={!!actual} onClose={cancelar} maxWidth="xs" fullWidth sx={{ zIndex: 20000 }}>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-        <Box sx={{ display: 'inline-flex', p: 0.75, borderRadius: '10px', background: alerta ? '#fee2e2' : '#eff6ff', color: alerta ? '#b91c1c' : '#1d4ed8' }}>
+        <Box sx={{ display: 'inline-flex', p: 0.75, borderRadius: '10px', background: alerta ? '#fee2e2' : 'var(--t9)', color: alerta ? '#b91c1c' : 'var(--t2)' }}>
           <Icono fontSize="small" />
         </Box>
         {titulo}
       </DialogTitle>
       <DialogContent>
-        <Box sx={{ whiteSpace: 'pre-line', color: '#334155', fontSize: 14.5, mb: tipo === 'texto' ? 1.5 : 0 }}>{mensaje}</Box>
+        <Box sx={{ whiteSpace: 'pre-line', color: 'var(--t6)', fontSize: 14.5, mb: tipo === 'texto' ? 1.5 : 0 }}>{mensaje}</Box>
         {tipo === 'texto' && (
           <TextField
             autoFocus fullWidth size="small" value={texto} onChange={(e) => setTexto(e.target.value)}

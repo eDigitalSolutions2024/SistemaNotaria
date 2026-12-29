@@ -104,7 +104,7 @@ export default function MovimientosExpediente({ url, params }) {
         {detalle && (
           <>
             <Datos filas={[['Usuario', detalle.usuario], ['Tipo', detalle.categoria]]} />
-            {detalle.detalle && <Seccion titulo="Detalle"><div style={{ fontSize: 14, color: '#334155', overflowWrap: 'anywhere' }}>{detalle.detalle}</div></Seccion>}
+            {detalle.detalle && <Seccion titulo="Detalle"><div style={{ fontSize: 14, color: 'var(--t6)', overflowWrap: 'anywhere' }}>{detalle.detalle}</div></Seccion>}
             {!!detalle.cambios?.length && (
               <Seccion titulo="Cambios">
                 {detalle.cambios.map((c, j) => (

@@ -68,7 +68,7 @@ export function HistorialExpediente({ persona, onClose }) {
         {!error && !lista && <Typography>Cargando…</Typography>}
         {lista && !lista.length && <Typography>Sin movimientos registrados (expediente anterior a este historial).</Typography>}
         {(lista || []).map((h) => (
-          <Box key={h._id} sx={{ border: '1px solid #e2e8f0', borderRadius: '12px', p: 1.5, mb: 1.5 }}>
+          <Box key={h._id} sx={{ border: '1px solid var(--t7)', borderRadius: '12px', p: 1.5, mb: 1.5 }}>
             <Typography variant="body2" sx={{ fontWeight: 700 }}>{h.motivo}{h.detalle ? ` — ${h.detalle}` : ''}</Typography>
             <Typography variant="caption" color="text.secondary">{fecha(h.createdAt)} · {h.usuarioNombre || '—'}</Typography>
             {(h.cambios || []).map((c) => (

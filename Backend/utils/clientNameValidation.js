@@ -68,6 +68,7 @@ const BANNED_PHRASES = [
 const BANNED_TOKENS = new Set([
   'x', 'xx', 'xxx',
   'test', 'prueba', 'demo',
+  'ejemplo', 'example', 'nombres', 'apellido', 'apellidos', 'paterno', 'materno',
   'cliente',
   'sinnombre', 'sin', 'nombre',
   'desconocido', 'anonimo', 'anonima',

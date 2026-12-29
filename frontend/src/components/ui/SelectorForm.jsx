@@ -6,7 +6,7 @@ import Desplegable from './Desplegable';
 
 export default function SelectorForm({
   label, value, onChange, opciones, texto, marcada, required = false, disabled = false, permitirOtro = false,
-  limpiable = true, placeholder = 'Selecciona…', sinBusqueda,
+  validar, limpiable = true, placeholder = 'Selecciona…', sinBusqueda,
 }) {
   const actual = value || '';
   const visible = texto ?? opciones.find((o) => o.valor === actual)?.texto ?? actual;
@@ -16,7 +16,7 @@ export default function SelectorForm({
       <div className="ui-lista">
         <Desplegable
           nombre={label} opciones={opciones} texto={visible} placeholder={placeholder} deshabilitado={disabled} bloqueado={disabled}
-          permitirOtro={permitirOtro} sinBusqueda={sinBusqueda} sx={{ width: '100%' }}
+          permitirOtro={permitirOtro} sinBusqueda={sinBusqueda} mayusculas validar={validar} sx={{ width: '100%' }}
           marcada={marcada || ((v) => v === actual)} onElegir={onChange}
           onLimpiar={limpiable && actual && !disabled ? () => onChange('') : undefined}
         />

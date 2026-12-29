@@ -18,7 +18,7 @@ export default function SplashScreen({ onFinish, duration = 3000 }) {
     <div className={`bienvenida fondo-n17${fadingOut ? ' saliendo' : ''}`}>
       <Olas />
       <div>
-        <img src="/logo.png" alt="Notaría 17" />
+        <img src="/logo-n17.svg" alt="Notaría 17" />
         <h1>Notaría Pública No. 17</h1>
         <p>Ciudad Juárez, Chihuahua</p>
         <span className="bienvenida-barra"><i style={{ animationDuration: `${duration}ms` }} /></span>

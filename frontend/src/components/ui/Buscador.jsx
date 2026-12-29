@@ -16,7 +16,7 @@ export default function Buscador({ value, onChange, label, placeholder = 'Buscar
       sx={campoSx}
       slotProps={{
         input: {
-          startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 19, color: '#94a3b8' }} /></InputAdornment>,
+          startAdornment: <InputAdornment position="start"><SearchIcon sx={{ fontSize: 19, color: 'var(--t13)' }} /></InputAdornment>,
           endAdornment: value ? (
             <InputAdornment position="end">
               <IconButton size="small" aria-label="Limpiar búsqueda" onClick={() => onChange('')}><CloseIcon sx={{ fontSize: 16 }} /></IconButton>

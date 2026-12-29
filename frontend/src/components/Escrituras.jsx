@@ -1,6 +1,7 @@
 // src/components/Escrituras.jsx
 import React, { useEffect, useRef, useState } from 'react';
 import { Flotante } from './ui/flotantes';
+import columnaOpciones, { AyudaOpciones } from './ui/columnaOpciones';
 import axios from 'axios';
 import { io } from 'socket.io-client';
 import { DataGrid } from '@mui/x-data-grid';
@@ -23,6 +24,8 @@ import CustodiaControl from './custodia/CustodiaControl';
 import { confirmar } from './ui/dialogos';
 import Selector from './ui/Selector';
 import Boton from './ui/Boton';
+import SelectorCliente, { ClienteElegido } from './SelectorCliente';
+import FiltrosTramite, { useFiltrosTramite } from './FiltrosTramite';
 import AvisoVolumen from './ui/AvisoVolumen';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
 import CalendarioForm from './ui/CalendarioForm';
@@ -208,12 +211,6 @@ const isTramiteConMontos = (tipo) => {
 };
 
 
-const timeOf = (r) => {
-  const v = r?.hora_llegada ?? r?.horaLlegada ?? r?.createdAt ?? r?.fecha;
-  const t = v ? new Date(v).getTime() : 0;
-  return Number.isFinite(t) ? t : 0;
-};
-
 // helpers para filtrado por tipo
 const tipoFromRow = (r) =>
   (r?.tipoTramite || r?.motivo || r?.servicio || r?.accion || '').trim();
@@ -381,7 +378,6 @@ function applyClienteToEscritura(cliente, prev) {
 }
 
 
-const pickRowFromVG = (p, row) => (p && p.row) ? p.row : (row || p || {});
 
 // dd/mm/aa
 const onlyDateDMY2 = (raw) => {
@@ -493,10 +489,10 @@ function ReciboIndicator({ row, openReciboPdf, canModifyRecibos, openMissing, on
           style={{
             padding: '6px 10px',
             fontSize: 13,
-            color: '#6b7280',
+            color: 'var(--t18)',
             borderRadius: 6,
-            border: '1px solid #dcdcdc',
-            background: '#f9fafb'
+            border: '1px solid var(--t19)',
+            background: 'var(--t20)'
           }}
           title="Sin recibo registrado"
         >
@@ -512,8 +508,8 @@ function ReciboIndicator({ row, openReciboPdf, canModifyRecibos, openMissing, on
         style={{
           padding: '6px 10px',
           fontSize: 13,
-          background: '#e9ecef',
-          border: '1px solid #dcdcdc',
+          background: 'var(--t21)',
+          border: '1px solid var(--t19)',
           borderRadius: 6,
           lineHeight: 1.2,
           cursor: 'pointer'
@@ -686,11 +682,7 @@ const canJustifyRecibos =
   // Picker clientes
  
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerQ, setPickerQ] = useState('');
-  const [pickerLoading, setPickerLoading] = useState(false);
-  const [pickerRows, setPickerRows] = useState([]);
   const [pickerTarget, setPickerTarget] = useState(null); // 'new' | id
-  const pickerTimer = useRef(null);
 
   // plantillas .docx
   const [plantillas, setPlantillas] = useState([]);
@@ -964,6 +956,7 @@ function getNewFormErrors({ newRow, newVolumen, newFolioDesde, newFolioHasta, ne
     if (!equipo.length) return [];
     return rows.filter(r => equipo.some((n) => norm(r?.abogado).includes(n)));
   }, [rows, canSeeAll, currentUserName, nombresEquipo]);
+  const { filtradas, ...filtrosTramite } = useFiltrosTramite(visibleRows);
 
   
   // --- Candado: máximo 2 escrituras sin recibo por abogado ---
@@ -1239,58 +1232,26 @@ async function fetchPresupuestosAll(apiBase) {
 
 
 
-  const fetchPicker = async (query) => {
-    setPickerLoading(true);
-    try {
-      let list = [];
-      try {
-        const { data } = await axios.get(`${API}/clientes/search`, { params: { q: query} });
-        if (Array.isArray(data) && data.length) list = data;
-      } catch { /* fallback */ }
 
-      if (!Array.isArray(list) || list.length === 0) {
-        const { data } = await axios.get(`${API}/clientes`);
-        list = Array.isArray(data) ? data : [];
-      }
-
-      const qstr = norm(query);
-      let elegibles = list.filter(isEligible);
-      if (qstr) {
-        elegibles = elegibles.filter(
-          (c) =>
-            norm(c?.nombre).includes(qstr) ||
-            norm(c?.abogado).includes(qstr) ||
-            norm(c?.motivo).includes(qstr)
-        );
-      }
-      elegibles = elegibles.filter(Boolean).sort((a, b) => timeOf(b) - timeOf(a));
-      setPickerRows(elegibles);
-    } catch {
-      setPickerRows([]);
-    } finally {
-      setPickerLoading(false);
-    }
+  const usarClientePendiente = () => {
+    let pendiente = null;
+    try { pendiente = JSON.parse(sessionStorage.getItem('clienteParaTramite')); } catch { /* sin pendiente */ }
+    sessionStorage.removeItem('clienteParaTramite');
+    if (pendiente && isEligible(pendiente)) setTimeout(() => selectClienteFromPicker(pendiente, 'new'), 0);
   };
 
   const openPickerFor = (target) => {
     setPickerTarget(target);
     setPickerOpen(true);
-    setPickerQ('');
-    fetchPicker('');
-  };
-  const onChangePickerQ = (v) => {
-    setPickerQ(v);
-    clearTimeout(pickerTimer.current);
-    pickerTimer.current = setTimeout(() => fetchPicker(v), 250);
   };
 
-  const selectClienteFromPicker = async (cliente) => {
+  const selectClienteFromPicker = async (cliente, destino = pickerTarget) => {
   if (!cliente) return;
 
   const clienteNumero =
     cliente?.idCliente ?? cliente?.numeroCliente ?? cliente?.id ?? null;
 
-  if (pickerTarget === 'new') {
+  if (destino === 'new') {
     setSelectedCliente(cliente);
 
     // 1) aplica datos base
@@ -1342,7 +1303,7 @@ async function fetchPresupuestosAll(apiBase) {
     // edición: también podrías cargar presupuesto aquí si quieres
     setDrafts((prev) => ({
       ...prev,
-      [pickerTarget]: applyClienteToEscritura(cliente, prev[pickerTarget] || {})
+      [destino]: applyClienteToEscritura(cliente, prev[destino] || {})
     }));
   }
 
@@ -2038,6 +1999,7 @@ const onSaveEdit = async (id) => {
 
   setSelectedCliente(null);
   setNewSubtipo('');
+  usarClientePendiente();
   setNewVolumen('');
   setNewFolioDesde('');
   setNewFolioHasta('');
@@ -2171,8 +2133,8 @@ const onSaveEdit = async (id) => {
     {
   field: 'numeroControl',
   headerName: 'Escritura',
-  width: 122,
-  minWidth: 118,
+  width: 104,
+  minWidth: 100,
   type: 'number',
   align: 'left',
   headerAlign: 'left',
@@ -2233,8 +2195,8 @@ const onSaveEdit = async (id) => {
     {
       field: 'horario',
       headerName: 'Horario',
-      width: 92,
-      minWidth: 88,
+      width: 80,
+      minWidth: 76,
       sortable: true,
       valueGetter: (p, row) => formatHorarioCell(p?.row ?? row ?? {}),
       sortComparator: (_v1, _v2, a, b) => {
@@ -2253,8 +2215,8 @@ const onSaveEdit = async (id) => {
     {
       field: 'custodia',
       headerName: 'Custodia',
-      width: custodiaEnLinea ? 356 : 205,
-      minWidth: custodiaEnLinea ? 352 : 200,
+      width: custodiaEnLinea ? 356 : 190,
+      minWidth: custodiaEnLinea ? 352 : 186,
       sortable: false,
       filterable: false,
       renderCell: (p) => {
@@ -2390,7 +2352,7 @@ const onSaveEdit = async (id) => {
             <span
               style={{
                 padding: '6px 10px', fontSize: 12, fontWeight: 700, borderRadius: 4,
-                background: '#c62828', color: '#fff', alignSelf: 'center', cursor: 'help',
+                background: '#c62828', color: 'var(--t3)', alignSelf: 'center', cursor: 'help',
               }}
               title={`Folios cancelados por ${r.foliosCancelados.por || '—'} el ${
                 r.foliosCancelados.fecha ? new Date(r.foliosCancelados.fecha).toLocaleString('es-MX') : '—'
@@ -2419,7 +2381,7 @@ const onSaveEdit = async (id) => {
             <span
               style={{
                 padding: '6px 10px', fontSize: 12, fontWeight: 700, borderRadius: 4,
-                background: '#fff', color: '#b00000', border: '2px solid #7f0000', alignSelf: 'center', cursor: 'help',
+                background: 'var(--t3)', color: '#b00000', border: '2px solid #7f0000', alignSelf: 'center', cursor: 'help',
               }}
               title={`Folios no entregados — marcado por ${r.foliosNoEntregados.por || '—'} el ${
                 r.foliosNoEntregados.fecha ? new Date(r.foliosNoEntregados.fecha).toLocaleString('es-MX') : '—'
@@ -2431,7 +2393,7 @@ const onSaveEdit = async (id) => {
           {canMarcarNoEntregados && !r?.foliosCancelados?.cancelado && (
             <button
               className="btn"
-              style={{ padding: '6px 10px', fontSize: 13, background: '#fff', border: '2px solid #b00000', color: '#b00000', fontWeight: 700 }}
+              style={{ padding: '6px 10px', fontSize: 13, background: 'var(--t3)', border: '2px solid #b00000', color: '#b00000', fontWeight: 700 }}
               onClick={() => {
                 if (bloqueadoPorSoloLectura()) return;
                 setNoEntText('');
@@ -2448,7 +2410,7 @@ const onSaveEdit = async (id) => {
           {canDeliver && (
             <button
               className="btn btn-editar"
-              style={{ padding: '6px 10px', fontSize: 13, background: entregado ? '#e8e8e8' : undefined }}
+              style={{ padding: '6px 10px', fontSize: 13, background: entregado ? 'var(--t22)' : undefined }}
               disabled={entregado}
               onClick={() => openDeliver(r)}
               title={entregado ? 'Ya entregada' : 'Marcar como entregada'}
@@ -2512,7 +2474,7 @@ const onSaveEdit = async (id) => {
               resize: 'vertical',
               padding: 6,
               borderRadius: 8,
-              border: '1px solid #ddd',
+              border: '1px solid var(--t23)',
               lineHeight: 1.35,
               fontSize: 13,
               boxSizing: 'border-box'
@@ -2554,7 +2516,7 @@ const onSaveEdit = async (id) => {
       if (aviso.estado === 'NO_APLICA') {
         return (
           <span
-            style={{ color: '#999', cursor: 'pointer' }}
+            style={{ color: 'var(--t24)', cursor: 'pointer' }}
             onClick={() => abrirPLD(params.row)}
             title="No genera obligación PLD — clic para ver detalle"
           >
@@ -2598,52 +2560,6 @@ const onSaveEdit = async (id) => {
   const celda = (campo) => columna(campo)?.renderCell({ row: filaElegida, id: getRowKey(filaElegida) });
 
   // columnas picker
-  const pickerCols = [
-    {
-      field: 'id',
-      headerName: 'ID',
-      width: 90,
-      valueGetter: (p, row) => {
-        const r = pickRowFromVG(p, row);
-        return r?.id ?? r?._id ?? '';
-      }
-    },
-    { field: 'nombre', headerName: 'Cliente', flex: 1.3, minWidth: 240 },
-    {
-      field: 'abogado',
-      headerName: 'Abogado',
-      flex: 1,
-      minWidth: 220,
-      valueGetter: (p, row) => pickRowFromVG(p, row)?.abogado || '—'
-    },
-    {
-      field: 'motivo',
-      headerName: 'Motivo / Servicio',
-      width: 200,
-      valueGetter: (p, row) => {
-        const r = pickRowFromVG(p, row);
-        return r?.motivo || r?.servicio || r?.accion || r?.tipoTramite || '—';
-      }
-    },
-    {
-      field: 'hora_llegada',
-      headerName: 'Llegada',
-      width: 175,
-      valueGetter: (p, row) => {
-        const v = pickRowFromVG(p, row)?.hora_llegada;
-        return v ? new Date(v).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : '—';
-      }
-    },
-    {
-      field: 'pick',
-      headerName: '',
-      width: 90,
-      sortable: false,
-      renderCell: (p) => (
-        <Boton onClick={() => selectClienteFromPicker(p.row)}>Usar</Boton>
-      )
-    }
-  ];
 
 
     const filteredPresupRows = React.useMemo(() => {
@@ -2680,7 +2596,7 @@ const onSaveEdit = async (id) => {
           aria-modal="true"
           style={{
             position: 'absolute', inset: 0, zIndex: 1300, background: 'rgba(170,0,0,0.97)',
-            color: '#fff', textAlign: 'center',
+            color: 'var(--t3)', textAlign: 'center',
           }}
         >
           <div style={{ position: 'sticky', top: '8vh', maxWidth: 1200, margin: '0 auto', padding: '0 32px' }}>
@@ -2754,7 +2670,7 @@ const onSaveEdit = async (id) => {
         titulo="Brincar de volumen" subtitulo={`Volumen ${folioInfo?.volumenActual ?? '—'}`}
         acciones={<Boton tipo="aviso" onClick={confirmarBrincarVolumen} disabled={!brincarMotivo.trim()} ocupado={brincarSaving}>{brincarSaving ? 'Guardando…' : 'Brincar volumen'}</Boton>}
       >
-        <p style={{ marginTop: 0, color: '#475569' }}>
+        <p style={{ marginTop: 0, color: 'var(--t12)' }}>
           Los folios {folioInfo?.siguienteFolio} a 298 del volumen {folioInfo?.volumenActual} quedarán
           sin usar y el siguiente trámite arrancará en el volumen {incVolumenTagPreview(folioInfo?.volumenActual)}, folio 3.
         </p>
@@ -2861,13 +2777,8 @@ const onSaveEdit = async (id) => {
 
           <AvisoRiesgoCliente clienteId={selectedCliente?._id || selectedCliente?.id} nombre={newRow.cliente} />
 
-          <div className="esc-campo doble"><span>Cliente</span>
-            <div className="esc-cliente">
-              <input type="text" readOnly value={newRow.cliente || ''} placeholder="Sin cliente" />
-              <Boton tipo={selectedCliente ? 'suave' : 'primario'} onClick={() => openPickerFor('new')}>
-                {selectedCliente ? 'Cambiar cliente' : 'Seleccionar cliente'}
-              </Boton>
-            </div>
+          <div className="sc-en-escritura">
+            <ClienteElegido cliente={selectedCliente} nombre={newRow.cliente} onElegir={() => openPickerFor('new')} />
           </div>
           <label className="esc-campo doble"><span>Tipo de trámite</span>
             <input type="text" readOnly value={newRow.tipoTramite || ''} />
@@ -3039,18 +2950,18 @@ if (sugerido != null) {
             <div
               style={{
                 gridColumn: '1 / -1',
-                border: '1px solid #e3e7ee',
+                border: '1px solid var(--t25)',
                 borderRadius: 14,
                 padding: 16,
                 marginTop: 6,
-                background: '#fafbfd',
-                boxShadow: '0 1px 3px rgba(16,24,40,0.04)',
+                background: 'var(--t26)',
+                boxShadow: '0 1px 3px var(--t27)',
               }}
             >
               <style>{'@keyframes spin { to { transform: rotate(360deg); } }'}</style>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <span style={{ fontSize: 20 }}>📄</span>
-                <div style={{ fontWeight: 700, fontSize: 14.5, color: '#1a2233' }}>Documento del Poder (Word)</div>
+                <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--t28)' }}>Documento del Poder (Word)</div>
               </div>
 
               <label
@@ -3060,12 +2971,12 @@ if (sugerido != null) {
                   gap: 8,
                   padding: '8px 14px',
                   borderRadius: 8,
-                  background: '#fff',
-                  border: '1px solid #d7deea',
+                  background: 'var(--t3)',
+                  border: '1px solid var(--t29)',
                   cursor: 'pointer',
                   fontSize: 13,
                   fontWeight: 600,
-                  color: '#2b4bff',
+                  color: 'var(--t30)',
                 }}
               >
                 ⬆ Elegir archivo .docx
@@ -3077,14 +2988,14 @@ if (sugerido != null) {
                 />
               </label>
               {poderFile && (
-                <span style={{ marginLeft: 10, fontSize: 13, color: '#44506b' }}>{poderFile.name}</span>
+                <span style={{ marginLeft: 10, fontSize: 13, color: 'var(--t31)' }}>{poderFile.name}</span>
               )}
 
               {poderInspeccionando && (
-                <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#666' }}>
+                <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--t32)' }}>
                   <span className="pres-spinner" style={{
                     width: 14, height: 14, borderRadius: '50%',
-                    border: '2px solid #cfd6e4', borderTopColor: '#2b4bff',
+                    border: '2px solid var(--t33)', borderTopColor: 'var(--t30)',
                     display: 'inline-block', animation: 'spin 0.8s linear infinite',
                   }} />
                   Analizando con IA…
@@ -3104,7 +3015,7 @@ if (sugerido != null) {
               {poderInspeccion && (() => {
                 const pct = poderInspeccion.porcentaje;
                 const tono =
-                  pct == null ? { bg: '#eef0f4', fg: '#667085', ring: '#c2c8d4' }
+                  pct == null ? { bg: 'var(--t34)', fg: 'var(--t35)', ring: 'var(--t36)' }
                     : pct >= 90 ? { bg: '#e9f9ee', fg: '#1a7f37', ring: '#2e7d32' }
                     : pct >= 70 ? { bg: '#fff6e5', fg: '#9a6400', ring: '#ed6c02' }
                     : { bg: '#fdeceb', fg: '#b42318', ring: '#c62828' };
@@ -3128,7 +3039,7 @@ if (sugerido != null) {
                         border: `3px solid ${tono.ring}`,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         fontWeight: 800, fontSize: pct != null ? 15 : 11,
-                        color: tono.fg, background: '#fff',
+                        color: tono.fg, background: 'var(--t3)',
                       }}
                     >
                       {pct != null ? `${pct}%` : 'N/D'}
@@ -3140,7 +3051,7 @@ if (sugerido != null) {
                       </div>
                       {poderInspeccion.resumen && (
                         <div style={{
-                          marginTop: 2, fontSize: 12.5, color: '#44506b',
+                          marginTop: 2, fontSize: 12.5, color: 'var(--t31)',
                           overflow: 'hidden', textOverflow: 'ellipsis',
                           display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
                         }}>
@@ -3190,14 +3101,14 @@ if (sugerido != null) {
             <DialogContent dividers style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: 0, overflow: 'hidden' }}>
               <div style={{ display: 'flex', flex: 1, minHeight: 0, gap: 20, width: '100%', padding: 20, boxSizing: 'border-box' }}>
                 <div style={{ flex: '2 1 600px', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: '#44506b', marginBottom: 8, flexShrink: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--t31)', marginBottom: 8, flexShrink: 0 }}>
                     Vista previa del documento
                   </div>
                   <div
                     style={{
                       flex: 1, minHeight: 0, overflowY: 'auto',
-                      border: '1px solid #e3e7ee', borderRadius: 10,
-                      background: '#f1f3f6',
+                      border: '1px solid var(--t25)', borderRadius: 10,
+                      background: 'var(--t37)',
                     }}
                   >
                     {poderDocxError && (
@@ -3208,7 +3119,7 @@ if (sugerido != null) {
                 </div>
 
                 <div style={{ flex: '1 1 340px', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: '#44506b', marginBottom: 8, flexShrink: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--t31)', marginBottom: 8, flexShrink: 0 }}>
                     Revisión de la IA
                   </div>
 
@@ -3216,11 +3127,11 @@ if (sugerido != null) {
 
                   {poderInspeccion?.porcentaje != null && (
                     <div style={{ fontSize: 28, fontWeight: 800, marginBottom: 4 }}>
-                      {poderInspeccion.porcentaje}% <span style={{ fontSize: 13, fontWeight: 600, color: '#667085' }}>listo</span>
+                      {poderInspeccion.porcentaje}% <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--t38)' }}>listo</span>
                     </div>
                   )}
                   {poderInspeccion?.desglose && poderInspeccion.desglose.descuento > 0 && (
-                    <div style={{ fontSize: 11.5, color: '#667085', marginBottom: 8 }}>
+                    <div style={{ fontSize: 11.5, color: 'var(--t38)', marginBottom: 8 }}>
                       100 − {poderInspeccion.desglose.descuento} puntos:{' '}
                       {[
                         ['critico', 'crítico', 'críticos'],
@@ -3233,12 +3144,12 @@ if (sugerido != null) {
                   )}
 
                   {poderInspeccion?.resumen && (
-                    <div style={{ fontSize: 13.5, color: '#333', marginBottom: 14 }}>{poderInspeccion.resumen}</div>
+                    <div style={{ fontSize: 13.5, color: 'var(--t39)', marginBottom: 14 }}>{poderInspeccion.resumen}</div>
                   )}
 
                   {Array.isArray(poderInspeccion?.comparacionDatos) && poderInspeccion.comparacionDatos.length > 0 && (
                     <div style={{ marginBottom: 16 }}>
-                      <div style={{ fontWeight: 700, fontSize: 12.5, color: '#44506b', marginBottom: 6 }}>
+                      <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--t31)', marginBottom: 6 }}>
                         Comparativa con datos del sistema
                       </div>
                       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
@@ -3256,7 +3167,7 @@ if (sugerido != null) {
                             <span>{d.coincide ? '✅' : '❌'}</span>
                             <span>
                               <strong>{d.campo}</strong>{d.persona ? ` — ${d.persona}` : ''}
-                              {d.esperado ? <>: <span style={{ color: '#667085' }}>{d.esperado}</span></> : null}
+                              {d.esperado ? <>: <span style={{ color: 'var(--t38)' }}>{d.esperado}</span></> : null}
                               {!d.coincide && d.nota && (
                                 <div style={{ marginTop: 2, color: '#9a2a2a' }}>{d.nota}</div>
                               )}
@@ -3287,8 +3198,8 @@ if (sugerido != null) {
                             <span>
                               <div style={{ fontSize: 11.5, fontWeight: 700, color: '#9a6400', marginBottom: 2 }}>
                                 <span style={{
-                                  display: 'inline-block', marginRight: 6, padding: '1px 6px', borderRadius: 6, color: '#fff',
-                                  background: h.gravedad === 'critico' ? '#c62828' : h.gravedad === 'menor' ? '#8a94a6' : '#ed6c02',
+                                  display: 'inline-block', marginRight: 6, padding: '1px 6px', borderRadius: 6, color: 'var(--t3)',
+                                  background: h.gravedad === 'critico' ? '#c62828' : h.gravedad === 'menor' ? 'var(--t40)' : '#ed6c02',
                                 }}>
                                   {h.gravedad === 'critico' ? 'CRÍTICO' : h.gravedad === 'menor' ? 'MENOR' : 'IMPORTANTE'}
                                 </span>
@@ -3296,7 +3207,7 @@ if (sugerido != null) {
                               </div>
                               <div>{h.problema}</div>
                               {h.cita && (
-                                <div style={{ marginTop: 4, fontSize: 12, color: '#667085', fontStyle: 'italic' }}>
+                                <div style={{ marginTop: 4, fontSize: 12, color: 'var(--t38)', fontStyle: 'italic' }}>
                                   <mark style={{ background: '#ffe14d', padding: '0 2px', borderRadius: 2 }}>“{h.cita}”</mark>
                                   {localizado === false && ' — no se pudo ubicar en la vista previa'}
                                 </div>
@@ -3353,7 +3264,7 @@ if (sugerido != null) {
 
                   </div>
 
-                  <div style={{ marginTop: 10, fontSize: 11.5, color: '#98a1b3', flexShrink: 0 }}>
+                  <div style={{ marginTop: 10, fontSize: 11.5, color: 'var(--t41)', flexShrink: 0 }}>
                     Esta revisión es informativa — corrige el documento en Word y vuelve a subirlo para reanalizar.
                     No modifica el archivo original.
                   </div>
@@ -3367,7 +3278,7 @@ if (sugerido != null) {
 
           <div style={{
             display: 'flex', justifyContent: 'flex-end', gap: 10,
-            marginTop: 20, paddingTop: 16, borderTop: '1px solid #e3e7ee',
+            marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--t25)',
           }}>
             <Button variant="outlined" onClick={() => onCancel('new')}>
               Cancelar
@@ -3491,7 +3402,7 @@ if (sugerido != null) {
               readOnly
               disabled
               title="No editable (asignado automáticamente)"
-              style={{ background: '#f3f4f6', cursor: 'not-allowed' }}
+              style={{ background: 'var(--t42)', cursor: 'not-allowed' }}
             />
             </label>
             <label className="esc-campo"><span>Folio desde</span>
@@ -3503,7 +3414,7 @@ if (sugerido != null) {
               readOnly={editingId !== lastEscrituraId}
               disabled={editingId !== lastEscrituraId}
               title={editingId === lastEscrituraId ? 'Editable en la última escritura' : 'Solo editable en la última escritura creada'}
-              style={editingId !== lastEscrituraId ? { background: '#f3f4f6', cursor: 'not-allowed' } : undefined}
+              style={editingId !== lastEscrituraId ? { background: 'var(--t42)', cursor: 'not-allowed' } : undefined}
             />
             </label>
             <label className="esc-campo"><span>Folio hasta</span>
@@ -3515,7 +3426,7 @@ if (sugerido != null) {
               readOnly={editingId !== lastEscrituraId}
               disabled={editingId !== lastEscrituraId}
               title={editingId === lastEscrituraId ? 'Editable en la última escritura' : 'Solo editable en la última escritura creada'}
-              style={editingId !== lastEscrituraId ? { background: '#f3f4f6', cursor: 'not-allowed' } : undefined}
+              style={editingId !== lastEscrituraId ? { background: 'var(--t42)', cursor: 'not-allowed' } : undefined}
             />
             </label>
             {editingId === lastEscrituraId && (
@@ -3613,6 +3524,9 @@ if (sugerido != null) {
       {/* Alto acotado para que la tabla haga su propio scroll interno: así la
           barra horizontal queda siempre a la vista, sin tener que bajar hasta
           el final de la página para encontrarla. */}
+      <FiltrosTramite {...filtrosTramite} />
+      <AyudaOpciones que="recibo, plantillas, editar y más" />
+
       <div ref={refTabla} className="esc-zona" style={{ height: altoTabla, '--fila': `${altoFila}px` }}>
         <div className="esc-zona-tabla">
         <DataGrid
@@ -3623,11 +3537,11 @@ if (sugerido != null) {
             setElegida((actual) => (actual === clave ? null : clave));
           }}
           columnVisibilityModel={columnasVisibles}
-          rows={visibleRows}
+          rows={filtradas}
           getRowId={(row) =>
             row?._id ?? row?.id ?? row?.numeroControl ?? `${row?.cliente}-${row?.fecha}`
           }
-          columns={columns}
+          columns={[columnaOpciones, ...columns]}
           loading={loading}
           columnHeaderHeight={38}
           onPaginationModelChange={(m) => setPorPagina(m.pageSize)}
@@ -3650,7 +3564,7 @@ if (sugerido != null) {
             setEstatusOpen(true);
           }}
           sx={{
-            border: '1px solid #eee',
+            border: '1px solid var(--t43)',
             // Folios cancelados: todo el renglón en rojo
             '& .row-folios-cancelados': { backgroundColor: '#fdecea' },
             '& .row-folios-cancelados:hover': { backgroundColor: '#fbd5d1' },
@@ -3658,9 +3572,9 @@ if (sugerido != null) {
             // Folios no entregados: renglón en rojo alarmante (sólido, texto blanco)
             '& .row-folios-no-entregados': { backgroundColor: '#e60000' },
             '& .row-folios-no-entregados:hover': { backgroundColor: '#cc0000' },
-            '& .row-folios-no-entregados .MuiDataGrid-cell': { color: '#fff', fontWeight: 700 },
-            '& .row-folios-no-entregados .MuiDataGrid-cell a, & .row-folios-no-entregados .MuiDataGrid-cell u': { color: '#fff' },
-            '& .MuiDataGrid-columnHeaders': { backgroundColor: '#f5f5f5' },
+            '& .row-folios-no-entregados .MuiDataGrid-cell': { color: 'var(--t3)', fontWeight: 700 },
+            '& .row-folios-no-entregados .MuiDataGrid-cell a, & .row-folios-no-entregados .MuiDataGrid-cell u': { color: 'var(--t3)' },
+            '& .MuiDataGrid-columnHeaders': { backgroundColor: 'var(--t44)' },
             '& .MuiDataGrid-cell': { py: 0.75, minHeight: 52, display: 'flex', alignItems: 'center' },
             '& .MuiDataGrid-cell--textRight': { justifyContent: 'flex-end' },
             '& .MuiDataGrid-row': { maxHeight: 'unset' },
@@ -3736,26 +3650,13 @@ if (sugerido != null) {
       </div>
 
       {/* Selector de clientes */}
-      <Ventana
-        abierta={pickerOpen} onCerrar={() => setPickerOpen(false)} ancho="lg"
-        titulo="Seleccionar cliente" subtitulo={pickerTarget === 'new'
-          ? 'Clic en un renglón para elegirlo. Solo clientes con estatus Iniciar o Finalizar trámite.'
-          : 'Clic en un renglón para elegirlo. También se toman su motivo y su abogado.'}
-      >
-        <Buscador value={pickerQ} onChange={onChangePickerQ} placeholder="Buscar por nombre, abogado o motivo" sx={{ mb: 1.5 }} />
-        <DataGrid
-          rows={pickerRows}
-          getRowId={(r) => r?._id ?? r?.id ?? r?.ID ?? r?.folio ?? `${r?.nombre}-${r?.hora_llegada}`}
-          columns={pickerCols.filter((c) => !['id', 'pick'].includes(c.field))}
-          loading={pickerLoading}
-          autoHeight density="compact"
-          pageSizeOptions={[10, 15]}
-          initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-          disableRowSelectionOnClick
-          onRowClick={(params) => selectClienteFromPicker(params.row)}
-          sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' }, '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': { outline: 'none' } }}
-        />
-      </Ventana>
+      <SelectorCliente
+        abierta={pickerOpen} onCerrar={() => setPickerOpen(false)} esElegible={isEligible}
+        onElegir={(cliente) => selectClienteFromPicker(cliente)}
+        nota={pickerTarget === 'new'
+          ? 'Toque un renglón para elegirlo. Solo clientes con estatus Iniciar o Finalizar trámite.'
+          : 'Toque un renglón para elegirlo. También se toman su motivo y su abogado.'}
+      />
 
       {/* Exportar */}
       <Ventana
@@ -3846,7 +3747,7 @@ if (sugerido != null) {
           disableRowSelectionOnClick
           onRowClick={(params) => setAttachSelectedId(params.id)}
           getRowClassName={(params) => (params.id === attachSelectedId ? 'row-elegida' : '')}
-          sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' }, '& .row-elegida': { background: '#dbeafe' }, '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': { outline: 'none' } }}
+          sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' }, '& .row-elegida': { background: 'var(--t45)' }, '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': { outline: 'none' } }}
         />
       </Ventana>
 

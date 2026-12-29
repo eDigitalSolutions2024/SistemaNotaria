@@ -5,21 +5,36 @@ import PeopleAltIcon from '@mui/icons-material/PeopleAlt';
 import { DataGrid } from '@mui/x-data-grid';
 import axios from 'axios';
 import API_URL from '../api';
-import AgendarCita from './AgendarCita';
 import Boton from './ui/Boton';
 import Buscador from './ui/Buscador';
-import Calendario from './ui/Calendario';
 import Selector from './ui/Selector';
+import FilterAltOffIcon from '@mui/icons-material/FilterAltOff';
 import Tarjeta from './ui/Tarjeta';
+import { TRAMITES, RAZONES_SIN_TRAMITE, tramiteSugerido, esTextoCoherente } from './listasFrecuentes';
 import '../css/RegistrarCliente.css';
 import { avisar } from './ui/dialogos';
 
+const SIN_FILTROS = { abogado: '', estado: '', servicio: '', llegada: '' };
+const LLEGADA = [{ valor: 'hoy', texto: 'Hoy' }, { valor: 'semana', texto: 'Esta semana' }, { valor: 'mes', texto: 'Este mes' }];
+
+/** Primer instante del periodo elegido (la semana empieza en lunes). */
+function inicioDe(periodo) {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  if (periodo === 'semana') d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  if (periodo === 'mes') d.setDate(1);
+  return d.getTime();
+}
+
+// En "motivo" se guarda el trámite, o la razón cuando no se hizo: se elige de
+// una lista (ver listasFrecuentes.js) para que quede escrito igual.
 const TablaClientes = forwardRef((props, ref) => {
   const [clientes, setClientes] = useState([]);
   const [accionesSeleccionadas, setAccionesSeleccionadas] = useState({});
   const [motivos, setMotivos] = useState({});
   const [q, setQ] = useState('');
-  const [cita, setCita] = useState(null); // { clienteId, subject, atiende, body }
+  const [filtros, setFiltros] = useState(SIN_FILTROS);
+  const filtrar = (campo) => (valor) => setFiltros((prev) => ({ ...prev, [campo]: valor }));
 
   const fetchClientes = async () => {
     try {
@@ -32,25 +47,9 @@ const TablaClientes = forwardRef((props, ref) => {
 
   const ACTION = {
     INICIAR: 'Iniciar trámite',
-    CITA: 'Registro cita',
+    FINALIZAR: 'Finalizar trámite',
     NO_TRAMITE: 'No quiso trámite',
-    PRO_TRAMITE: 'en proceso de trámite',
-    PRESUPUESTO: 'PRESUPUESTO',
   };
-
-  function fieldMetaByAction(accion) {
-  switch (accion) {
-    case ACTION.INICIAR:
-      return { as: 'input', type: 'text', placeholder: 'Tipo de trámite' };
-    case ACTION.CITA:
-      return { as: 'input', type: 'date', placeholder: 'Fecha' };
-    case ACTION.PRESUPUESTO:
-      return { as: 'textarea', type: 'text', placeholder: 'PRESUPUESTO' };
-    default:
-      return { as: 'textarea', type: 'text', placeholder: 'Motivo' };
-  }
-}
-
 
   useImperativeHandle(ref, () => ({
     recargarClientes: fetchClientes,
@@ -66,9 +65,7 @@ const TablaClientes = forwardRef((props, ref) => {
 
     if (!accion) return avisar('Selecciona una acción.');
 
-    if (accion === ACTION.INICIAR && !valor) return avisar('Indica el Tipo de trámite.');
-    if (accion === ACTION.CITA && !valor) return avisar('Indica la Fecha de la cita.');
-    if (accion === ACTION.NO_TRAMITE && !valor) return avisar('Escribe un Motivo.');
+    if (!valor) return avisar(accion === ACTION.NO_TRAMITE ? 'Elija el motivo.' : 'Elija el tipo de trámite.');
 
     try {
       await axios.put(`${API_URL}/abogados/liberar/${clienteId}`, {
@@ -92,53 +89,35 @@ const TablaClientes = forwardRef((props, ref) => {
     });
   }, [clientes]);
 
+  const porLiberar = (row) => Boolean(row.abogado) && row.estado === 'Asignado' && (row.servicio || '').toLowerCase() !== 'presupuesto';
+
   // lo que se hace con cada cliente: acción, su dato y liberar al abogado
   const celdaAccion = (row) => {
     const servicio = (row.servicio || '').toString().toLowerCase();
-    const isPresupuesto = servicio === 'presupuesto';
     const seleccion = accionesSeleccionadas[row.id] || '';
-    const seleccionEfectiva = isPresupuesto ? ACTION.PRESUPUESTO : seleccion;
-    const meta = fieldMetaByAction(seleccionEfectiva);
-    const base = [ACTION.INICIAR, ACTION.CITA, ACTION.NO_TRAMITE];
-    const opciones = isPresupuesto
-      ? [ACTION.PRESUPUESTO]
-      : (servicio === 'tramite' || servicio === 'trámite') ? ['Finalizar trámite', ...base.slice(1)] : base;
-
-    // ✅ Autollenado “una sola vez”
-    if (isPresupuesto && accionesSeleccionadas[row.id] !== ACTION.PRESUPUESTO) {
-      setTimeout(() => {
-        setAccionesSeleccionadas((prev) => ({ ...prev, [row.id]: ACTION.PRESUPUESTO }));
-        setMotivos((prev) => ({ ...prev, [row.id]: 'PRESUPUESTO' }));
-      }, 0);
-    }
+    const opciones = [(servicio === 'tramite' || servicio === 'trámite') ? ACTION.FINALIZAR : ACTION.INICIAR, ACTION.NO_TRAMITE];
     const escribir = (v) => setMotivos((prev) => ({ ...prev, [row.id]: v }));
-    const puedeLiberar = row.abogado && row.estado === 'Asignado' && !isPresupuesto;
-
-    if (isPresupuesto) return <span className="rcl-tenue">Presupuesto</span>;
 
     return (
       // las teclas se quedan en los campos: la tabla no debe moverse con ellas
       <div className="rcl-accion" onKeyDown={(e) => e.stopPropagation()}>
         <Selector
-          value={seleccion} placeholder="Acción…" sx={{ width: 148, flex: 'none', ...(seleccion === ACTION.CITA && { width: 134, minWidth: 134 }) }}
+          value={seleccion} placeholder="Acción…" sx={{ width: 148, minWidth: 148, flex: 'none' }}
           opciones={opciones.map((o) => ({ valor: o, texto: o }))}
           onChange={(val) => {
             setAccionesSeleccionadas((prev) => ({ ...prev, [row.id]: val }));
-            escribir(val === ACTION.CITA ? new Date().toISOString().slice(0, 10) : '');
-            if (val === ACTION.CITA) {
-              setCita({
-                clienteId: row.id, subject: row.nombre, atiende: row.abogado, atiendeId: row.abogado_id, pideSala: true,
-                body: `Cliente: ${row.nombre}\nTeléfono: ${row.numero_telefono || '—'}\nAtiende: ${row.abogado || '—'}`,
-              });
-            }
+            // se propone lo que ya se sabe del cliente; se puede cambiar
+            const asesoria = (row.servicio || '').toLowerCase().startsWith('asesor');
+            escribir(val === ACTION.NO_TRAMITE ? (asesoria ? 'SOLO ASESORÍA' : '') : tramiteSugerido(row));
           }}
         />
-        {meta.type === 'date' ? (
-          <Calendario nombre="Fecha de la cita" value={motivos[row.id] || ''} onChange={escribir} sx={{ flex: 1, minWidth: 0 }} />
-        ) : (
-          <input className="rcl-motivo" aria-label={meta.placeholder} placeholder={meta.placeholder} value={motivos[row.id] || ''} onChange={(e) => escribir(e.target.value.toUpperCase())} />
-        )}
-        {puedeLiberar && <Boton tipo="peligro" onClick={() => liberarAbogado(row.id)}>Liberar</Boton>}
+        <Selector
+          value={motivos[row.id] || ''} placeholder={seleccion === ACTION.NO_TRAMITE ? 'Motivo…' : 'Trámite…'}
+          sx={{ flex: 1, minWidth: 0 }} permitirOtro mayusculas sinBusqueda={false} validar={esTextoCoherente} disabled={!seleccion}
+          opciones={seleccion === ACTION.NO_TRAMITE ? RAZONES_SIN_TRAMITE : TRAMITES}
+          onChange={(v) => escribir(v.toUpperCase())}
+        />
+        <Boton tipo="peligro" onClick={() => liberarAbogado(row.id)}>Liberar</Boton>
       </div>
     );
   };
@@ -148,11 +127,11 @@ const TablaClientes = forwardRef((props, ref) => {
   );
 
   const columns = [
-    { field: 'id', headerName: 'ID', width: 66 },
-    { field: 'nombre', headerName: 'Cliente', flex: 1.3, minWidth: 160, renderCell: (p) => dos(p.row.nombre, p.row.numero_telefono || '—') },
-    { field: 'abogado', headerName: 'Abogado', flex: 1, minWidth: 130, renderCell: (p) => dos(p.row.abogado || 'Ninguno') },
+    { field: 'id', headerName: 'ID', width: 62 },
+    { field: 'nombre', headerName: 'Cliente', flex: 1.2, minWidth: 150, renderCell: (p) => dos(p.row.nombre, p.row.numero_telefono || '—') },
+    { field: 'abogado', headerName: 'Abogado', flex: 0.9, minWidth: 112, renderCell: (p) => dos(p.row.abogado || 'Ninguno') },
     {
-      field: 'hora_llegada', headerName: 'Llegada', width: 104,
+      field: 'hora_llegada', headerName: 'Llegada', width: 98,
       valueGetter: (_v, row) => (row.hora_llegada ? new Date(row.hora_llegada).getTime() : 0),
       renderCell: (p) => {
         if (!p.row.hora_llegada) return '—';
@@ -160,10 +139,12 @@ const TablaClientes = forwardRef((props, ref) => {
         return dos(d.toLocaleDateString('es-MX'), d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }));
       },
     },
-    { field: 'estado', headerName: 'Estado', width: 98 },
-    { field: 'servicio', headerName: 'Servicio', width: 106, renderCell: (p) => dos(p.row.servicio || '—', p.row.tieneCita ? 'Con cita' : 'Sin cita') },
-    { field: 'accion', headerName: 'Trámite y motivo', flex: 1, minWidth: 140, renderCell: (p) => dos(p.row.accion || '—', p.row.motivo ? p.row.motivo.toUpperCase() : '') },
-    { field: 'acciones', headerName: 'Acción', width: 370, sortable: false, renderCell: (p) => celdaAccion(p.row) },
+    { field: 'estado', headerName: 'Estado', width: 138, renderCell: (p) => dos(p.row.estado || '—', `${p.row.servicio || '—'} · ${p.row.tieneCita ? 'con cita' : 'sin cita'}`) },
+    {
+      // quien sigue en atención muestra aquí los controles; los demás, lo que se hizo
+      field: 'accion', headerName: 'Trámite y motivo', flex: 2.6, minWidth: 450,
+      renderCell: (p) => (porLiberar(p.row) ? celdaAccion(p.row) : dos(p.row.accion || '—', p.row.motivo ? p.row.motivo.toUpperCase() : '')),
+    },
   ];
 
   const colorDe = {
@@ -172,7 +153,18 @@ const TablaClientes = forwardRef((props, ref) => {
   };
   const sinAcentos = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const palabras = sinAcentos(q).split(/\s+/).filter(Boolean);
+  const abogadoDe = (r) => r.abogado || 'Sin abogado';
+  // las opciones salen de los propios clientes, sin repetir
+  const opcionesDe = (leer) => Array.from(new Set(clientes.map(leer).filter(Boolean)))
+    .sort((a, b) => a.localeCompare(b, 'es'))
+    .map((v) => ({ valor: v, texto: v }));
+  const hayFiltros = Boolean(q) || Object.values(filtros).some(Boolean);
+  const desde = filtros.llegada ? inicioDe(filtros.llegada) : 0;
   const visibles = sortedClientes.filter((r) => {
+    if (filtros.abogado && abogadoDe(r) !== filtros.abogado) return false;
+    if (filtros.estado && r.estado !== filtros.estado) return false;
+    if (filtros.servicio && r.servicio !== filtros.servicio) return false;
+    if (desde && !(r.hora_llegada && new Date(r.hora_llegada).getTime() >= desde)) return false;
     const texto = sinAcentos([r.id, r.nombre, r.numero_telefono, r.abogado, r.estado, r.servicio, r.accion, r.motivo].join(' '));
     return palabras.every((x) => texto.includes(x));
   });
@@ -214,14 +206,17 @@ const TablaClientes = forwardRef((props, ref) => {
   };
 
   return (
-    <Tarjeta titulo="Clientes registrados" Icono={PeopleAltIcon}>
-      <AgendarCita
-        inicial={cita} onCerrar={() => setCita(null)}
-        onCreada={({ fecha }) => setMotivos((prev) => ({ ...prev, [cita.clienteId]: fecha }))}
-      />
+    <Tarjeta
+      titulo="Clientes registrados" Icono={PeopleAltIcon}
+      accion={<Boton tipo="exito" onClick={exportarExcel}>Exportar a Excel</Boton>}
+    >
       <div className="rcl-barra">
-        <Buscador value={q} onChange={setQ} placeholder="Buscar por nombre, teléfono, abogado o ID" sx={{ flex: 1, minWidth: 240 }} />
-        <Boton tipo="exito" grande onClick={exportarExcel}>Exportar a Excel</Boton>
+        <Buscador value={q} onChange={setQ} placeholder="Buscar cliente, teléfono o ID" sx={{ flex: '2 1 220px', minWidth: 220 }} />
+        <Selector textoVacio="Abogados" value={filtros.abogado} onChange={filtrar('abogado')} opciones={opcionesDe(abogadoDe)} sx={{ flex: '1 1 130px', minWidth: 130 }} />
+        <Selector textoVacio="Estados" value={filtros.estado} onChange={filtrar('estado')} opciones={opcionesDe((r) => r.estado)} sx={{ flex: '1 1 130px', minWidth: 130 }} />
+        <Selector textoVacio="Servicios" value={filtros.servicio} onChange={filtrar('servicio')} opciones={opcionesDe((r) => r.servicio)} sx={{ flex: '1 1 130px', minWidth: 130 }} />
+        <Selector textoVacio="Fechas" value={filtros.llegada} onChange={filtrar('llegada')} opciones={LLEGADA} sx={{ flex: '1 1 130px', minWidth: 130 }} />
+        <Boton tipo="borde" grande disabled={!hayFiltros} startIcon={<FilterAltOffIcon />} onClick={() => { setFiltros(SIN_FILTROS); setQ(''); }}>Limpiar</Boton>
       </div>
       <div className="rcl-tabla">
         <DataGrid

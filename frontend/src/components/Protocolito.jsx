@@ -1,6 +1,7 @@
 // src/components/Protocolito.jsx
 import React, { useEffect, useRef, useState } from 'react';
 import { Flotante } from './ui/flotantes';
+import columnaOpciones, { AyudaOpciones } from './ui/columnaOpciones';
 import axios from 'axios';
 import { io } from 'socket.io-client';
 import { DataGrid } from '@mui/x-data-grid';
@@ -18,6 +19,8 @@ import '../css/styles.css';
 import '../css/Protocolito.css';
 import '../css/Escrituras.css';
 import Boton from './ui/Boton';
+import SelectorCliente, { ClienteElegido } from './SelectorCliente';
+import FiltrosTramite, { useFiltrosTramite } from './FiltrosTramite';
 import Buscador from './ui/Buscador';
 import CalendarioForm from './ui/CalendarioForm';
 import CampoTexto from './ui/CampoTexto';
@@ -26,7 +29,7 @@ import Ventana, { Datos } from './ui/Ventana';
 import Presencia, { DialogoSuave } from './ui/Presencia';
 import useAltoDisponible from './ui/useAltoDisponible';
 import AvisoRiesgoCliente from './AvisoRiesgoCliente';
-import { confirmar } from './ui/dialogos';
+import { confirmar, avisar } from './ui/dialogos';
 import AvisoVolumen from './ui/AvisoVolumen';
 import DescriptionIcon from '@mui/icons-material/Description';
 
@@ -66,12 +69,6 @@ const norm = (s) =>
 const isEligible = (c) => {
   const a = norm(c?.accion);
   return a.includes('iniciar') || a.includes('finalizar');
-};
-
-const timeOf = (r) => {
-  const v = r?.hora_llegada ?? r?.horaLlegada ?? r?.createdAt ?? r?.fecha;
-  const t = v ? new Date(v).getTime() : 0;
-  return Number.isFinite(t) ? t : 0;
 };
 
 // helpers para filtrado por tipo
@@ -115,7 +112,6 @@ function applyClienteToProtocolito(cliente, prev) {
   };
 }
 
-const pickRowFromVG = (p, row) => (p && p.row) ? p.row : (row || p || {});
 
 // ----- componente -----
 function ReciboIndicator({ row, openReciboPdf, isAbogado, canModifyRecibos, openMissing, onViewJustify }) {
@@ -198,10 +194,10 @@ function ReciboIndicator({ row, openReciboPdf, isAbogado, canModifyRecibos, open
           style={{
             padding: '6px 10px',
             fontSize: 13,
-            color: '#6b7280',
+            color: 'var(--t18)',
             borderRadius: 6,
-            border: '1px solid #dcdcdc',
-            background: '#f9fafb',
+            border: '1px solid var(--t19)',
+            background: 'var(--t20)',
             display: 'inline-block'
           }}
           title="Sin recibo registrado"
@@ -217,8 +213,8 @@ function ReciboIndicator({ row, openReciboPdf, isAbogado, canModifyRecibos, open
         style={{
           padding: '6px 10px',
           fontSize: 13,
-          background: '#e9ecef',
-          border: '1px solid #dcdcdc',
+          background: 'var(--t21)',
+          border: '1px solid var(--t19)',
           borderRadius: 6,
           lineHeight: 1.2,
           cursor: 'pointer'
@@ -320,11 +316,7 @@ const canJustifyRecibos =
 
   // Picker clientes
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerQ, setPickerQ] = useState('');
-  const [pickerLoading, setPickerLoading] = useState(false);
-  const [pickerRows, setPickerRows] = useState([]);
   const [pickerTarget, setPickerTarget] = useState(null); // 'new' | id
-  const pickerTimer = useRef(null);
 
   // plantillas .docx
   const [plantillas, setPlantillas] = useState([]);
@@ -504,6 +496,7 @@ const canJustifyRecibos =
     if (!equipo.length) return [];
     return rows.filter(r => equipo.some((n) => norm(r?.abogado).includes(n)));
   }, [rows, canSeeAll, currentUserName, nombresEquipo]);
+  const { filtradas, ...filtrosTramite } = useFiltrosTramite(visibleRows);
 
   // Helpers usuarios
   const getUserName = (u) =>
@@ -660,54 +653,22 @@ const descargarPlantilla = (id) => {
 };
 
 
-  const fetchPicker = async (query) => {
-    setPickerLoading(true);
-    try {
-      let list = [];
-      try {
-        const { data } = await axios.get(`${API}/clientes/search`, { params: { q: query} });
-        if (Array.isArray(data) && data.length) list = data;
-      } catch { /* fallback */ }
 
-      if (!Array.isArray(list) || list.length === 0) {
-        const { data } = await axios.get(`${API}/clientes`);
-        list = Array.isArray(data) ? data : [];
-      }
-
-      const qstr = norm(query);
-      let elegibles = list.filter(isEligible);
-      if (qstr) {
-        elegibles = elegibles.filter(
-          (c) =>
-            norm(c?.nombre).includes(qstr) ||
-            norm(c?.abogado).includes(qstr) ||
-            norm(c?.motivo).includes(qstr)
-        );
-      }
-      elegibles = elegibles.filter(Boolean).sort((a, b) => timeOf(b) - timeOf(a));
-      setPickerRows(elegibles);
-    } catch {
-      setPickerRows([]);
-    } finally {
-      setPickerLoading(false);
-    }
+  const usarClientePendiente = () => {
+    let pendiente = null;
+    try { pendiente = JSON.parse(sessionStorage.getItem('clienteParaTramite')); } catch { /* sin pendiente */ }
+    sessionStorage.removeItem('clienteParaTramite');
+    if (pendiente && isEligible(pendiente)) setTimeout(() => selectClienteFromPicker(pendiente, 'new'), 0);
   };
 
   const openPickerFor = (target) => {
     setPickerTarget(target);
     setPickerOpen(true);
-    setPickerQ('');
-    fetchPicker('');
-  };
-  const onChangePickerQ = (v) => {
-    setPickerQ(v);
-    clearTimeout(pickerTimer.current);
-    pickerTimer.current = setTimeout(() => fetchPicker(v), 250);
   };
 
-  const selectClienteFromPicker = (cliente) => {
+  const selectClienteFromPicker = (cliente, destino = pickerTarget) => {
     if (!cliente) return;
-    if (pickerTarget === 'new') {
+    if (destino === 'new') {
       setSelectedCliente(cliente);
       setNewRow((prev) => applyClienteToProtocolito(cliente, prev));
       const baseTipo =
@@ -716,7 +677,7 @@ const descargarPlantilla = (id) => {
     } else if (pickerTarget) {
       setDrafts((prev) => ({
         ...prev,
-        [pickerTarget]: applyClienteToProtocolito(cliente, prev[pickerTarget] || {})
+        [destino]: applyClienteToProtocolito(cliente, prev[destino] || {})
       }));
     }
     setPickerOpen(false);
@@ -1000,7 +961,9 @@ const descargarPlantilla = (id) => {
       setMsg({ type: 'ok', text: `Trámite ${createdNumero ?? ''} creado` });
     } catch (err2) {
       const t = err2.response?.data?.mensaje || 'Error al crear';
-      setMsg({ type: 'error', text: t });
+      // va en ventana para que no pase desapercibido
+      if (err2.response?.data?.code === 'SIN_GENERALES') await avisar(t);
+      else setMsg({ type: 'error', text: t });
     }
     } finally {
       savingNewRef.current = false;
@@ -1058,6 +1021,7 @@ const descargarPlantilla = (id) => {
   setNewRow(emptyRow);
   setSelectedCliente(null);
   setNewSubtipo('');
+  usarClientePendiente();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
@@ -1294,7 +1258,7 @@ const descargarPlantilla = (id) => {
           {canDeliver && (
             <button
               className="btn btn-editar"
-              style={{ padding: '6px 10px', fontSize: 13, background: entregado ? '#e8e8e8' : undefined }}
+              style={{ padding: '6px 10px', fontSize: 13, background: entregado ? 'var(--t22)' : undefined }}
               disabled={entregado}
               onClick={() => openDeliver(r)}
               title={entregado ? 'Ya entregado' : 'Marcar como entregado'}
@@ -1363,7 +1327,7 @@ const descargarPlantilla = (id) => {
             resize: 'vertical',
             padding: 6,
             borderRadius: 8,
-            border: '1px solid #ddd',
+            border: '1px solid var(--t23)',
             lineHeight: 1.35,
             fontSize: 13,
             boxSizing: 'border-box'
@@ -1389,52 +1353,6 @@ const descargarPlantilla = (id) => {
   ];
 
   // columnas picker
-  const pickerCols = [
-    {
-      field: 'id',
-      headerName: 'ID',
-      width: 90,
-      valueGetter: (p, row) => {
-        const r = pickRowFromVG(p, row);
-        return r?.id ?? r?._id ?? '';
-      }
-    },
-    { field: 'nombre', headerName: 'Cliente', flex: 1.3, minWidth: 240 },
-    {
-      field: 'abogado',
-      headerName: 'Abogado',
-      flex: 1,
-      minWidth: 220,
-      valueGetter: (p, row) => pickRowFromVG(p, row)?.abogado || '—'
-    },
-    {
-      field: 'motivo',
-      headerName: 'Motivo / Servicio',
-      width: 170,
-      valueGetter: (p, row) => {
-        const r = pickRowFromVG(p, row);
-        return r?.motivo || r?.servicio || r?.accion || r?.tipoTramite || '—';
-      }
-    },
-    {
-      field: 'hora_llegada',
-      headerName: 'Llegada',
-      width: 175,
-      valueGetter: (p, row) => {
-        const v = pickRowFromVG(p, row)?.hora_llegada;
-        return v ? new Date(v).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : '—';
-      }
-    },
-    {
-      field: 'pick',
-      headerName: '',
-      width: 90,
-      sortable: false,
-      renderCell: (p) => (
-        <Boton onClick={() => selectClienteFromPicker(p.row)}>Usar</Boton>
-      )
-    }
-  ];
 
   // En la tabla solo lo esencial; lo demás se ve en el panel del renglón elegido
   const EN_TABLA = ['numeroTramite', 'tipoTramite', 'cliente', 'fecha', 'abogado', 'volumen', 'custodia'];
@@ -1539,10 +1457,9 @@ const descargarPlantilla = (id) => {
 
           <AvisoRiesgoCliente clienteId={selectedCliente?._id || selectedCliente?.id} nombre={newRow.cliente} />
 
+          <ClienteElegido cliente={selectedCliente} nombre={newRow.cliente} onElegir={() => openPickerFor('new')} />
+
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end', marginBottom: 12 }}>
-            <Boton tipo={selectedCliente ? 'borde' : 'primario'} grande onClick={() => openPickerFor('new')}>
-              {selectedCliente ? 'Cambiar cliente' : 'Seleccionar cliente'}
-            </Boton>
             {incluye(newRow.tipoTramite, 'poder') && (
               <Selector
                 label="Tipo de poder"
@@ -1561,7 +1478,6 @@ const descargarPlantilla = (id) => {
           </div>
 
           <Datos filas={[
-            ['Cliente', newRow.cliente],
             ['Tipo de trámite', newRow.tipoTramite],
             ['Fecha', newRow.fecha],
             ['Abogado responsable', newRow.abogado],
@@ -1572,18 +1488,18 @@ const descargarPlantilla = (id) => {
           {incluye(newRow.tipoTramite, 'poder') && (
             <div
               style={{
-                border: '1px solid #e3e7ee',
+                border: '1px solid var(--t25)',
                 borderRadius: 14,
                 padding: 16,
                 marginTop: 16,
-                background: '#fafbfd',
-                boxShadow: '0 1px 3px rgba(16,24,40,0.04)',
+                background: 'var(--t26)',
+                boxShadow: '0 1px 3px var(--t27)',
               }}
             >
               <style>{'@keyframes spin { to { transform: rotate(360deg); } }'}</style>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <span style={{ fontSize: 20 }}>📄</span>
-                <div style={{ fontWeight: 700, fontSize: 14.5, color: '#1a2233' }}>Documento del Poder (Word)</div>
+                <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--t28)' }}>Documento del Poder (Word)</div>
               </div>
 
               <label
@@ -1593,12 +1509,12 @@ const descargarPlantilla = (id) => {
                   gap: 8,
                   padding: '8px 14px',
                   borderRadius: 8,
-                  background: '#fff',
-                  border: '1px solid #d7deea',
+                  background: 'var(--t3)',
+                  border: '1px solid var(--t29)',
                   cursor: 'pointer',
                   fontSize: 13,
                   fontWeight: 600,
-                  color: '#2b4bff',
+                  color: 'var(--t30)',
                 }}
               >
                 ⬆ Elegir archivo .docx
@@ -1610,14 +1526,14 @@ const descargarPlantilla = (id) => {
                 />
               </label>
               {poderFile && (
-                <span style={{ marginLeft: 10, fontSize: 13, color: '#44506b' }}>{poderFile.name}</span>
+                <span style={{ marginLeft: 10, fontSize: 13, color: 'var(--t31)' }}>{poderFile.name}</span>
               )}
 
               {poderInspeccionando && (
-                <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#666' }}>
+                <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--t32)' }}>
                   <span style={{
                     width: 14, height: 14, borderRadius: '50%',
-                    border: '2px solid #cfd6e4', borderTopColor: '#2b4bff',
+                    border: '2px solid var(--t33)', borderTopColor: 'var(--t30)',
                     display: 'inline-block', animation: 'spin 0.8s linear infinite',
                   }} />
                   Analizando con IA…
@@ -1637,7 +1553,7 @@ const descargarPlantilla = (id) => {
               {poderInspeccion && (() => {
                 const pct = poderInspeccion.porcentaje;
                 const tono =
-                  pct == null ? { bg: '#eef0f4', fg: '#667085', ring: '#c2c8d4' }
+                  pct == null ? { bg: 'var(--t34)', fg: 'var(--t35)', ring: 'var(--t36)' }
                     : pct >= 90 ? { bg: '#e9f9ee', fg: '#1a7f37', ring: '#2e7d32' }
                     : pct >= 70 ? { bg: '#fff6e5', fg: '#9a6400', ring: '#ed6c02' }
                     : { bg: '#fdeceb', fg: '#b42318', ring: '#c62828' };
@@ -1661,7 +1577,7 @@ const descargarPlantilla = (id) => {
                         border: `3px solid ${tono.ring}`,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         fontWeight: 800, fontSize: pct != null ? 15 : 11,
-                        color: tono.fg, background: '#fff',
+                        color: tono.fg, background: 'var(--t3)',
                       }}
                     >
                       {pct != null ? `${pct}%` : 'N/D'}
@@ -1673,7 +1589,7 @@ const descargarPlantilla = (id) => {
                       </div>
                       {poderInspeccion.resumen && (
                         <div style={{
-                          marginTop: 2, fontSize: 12.5, color: '#44506b',
+                          marginTop: 2, fontSize: 12.5, color: 'var(--t31)',
                           overflow: 'hidden', textOverflow: 'ellipsis',
                           display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
                         }}>
@@ -1723,14 +1639,14 @@ const descargarPlantilla = (id) => {
             <DialogContent dividers style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: 0, overflow: 'hidden' }}>
               <div style={{ display: 'flex', flex: 1, minHeight: 0, gap: 20, width: '100%', padding: 20, boxSizing: 'border-box' }}>
                 <div style={{ flex: '2 1 600px', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: '#44506b', marginBottom: 8, flexShrink: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--t31)', marginBottom: 8, flexShrink: 0 }}>
                     Vista previa del documento
                   </div>
                   <div
                     style={{
                       flex: 1, minHeight: 0, overflowY: 'auto',
-                      border: '1px solid #e3e7ee', borderRadius: 10,
-                      background: '#f1f3f6',
+                      border: '1px solid var(--t25)', borderRadius: 10,
+                      background: 'var(--t37)',
                     }}
                   >
                     {poderDocxError && (
@@ -1741,7 +1657,7 @@ const descargarPlantilla = (id) => {
                 </div>
 
                 <div style={{ flex: '1 1 340px', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: '#44506b', marginBottom: 8, flexShrink: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--t31)', marginBottom: 8, flexShrink: 0 }}>
                     Revisión de la IA
                   </div>
 
@@ -1749,11 +1665,11 @@ const descargarPlantilla = (id) => {
 
                   {poderInspeccion?.porcentaje != null && (
                     <div style={{ fontSize: 28, fontWeight: 800, marginBottom: 4 }}>
-                      {poderInspeccion.porcentaje}% <span style={{ fontSize: 13, fontWeight: 600, color: '#667085' }}>listo</span>
+                      {poderInspeccion.porcentaje}% <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--t38)' }}>listo</span>
                     </div>
                   )}
                   {poderInspeccion?.desglose && poderInspeccion.desglose.descuento > 0 && (
-                    <div style={{ fontSize: 11.5, color: '#667085', marginBottom: 8 }}>
+                    <div style={{ fontSize: 11.5, color: 'var(--t38)', marginBottom: 8 }}>
                       100 − {poderInspeccion.desglose.descuento} puntos:{' '}
                       {[
                         ['critico', 'crítico', 'críticos'],
@@ -1766,12 +1682,12 @@ const descargarPlantilla = (id) => {
                   )}
 
                   {poderInspeccion?.resumen && (
-                    <div style={{ fontSize: 13.5, color: '#333', marginBottom: 14 }}>{poderInspeccion.resumen}</div>
+                    <div style={{ fontSize: 13.5, color: 'var(--t39)', marginBottom: 14 }}>{poderInspeccion.resumen}</div>
                   )}
 
                   {Array.isArray(poderInspeccion?.comparacionDatos) && poderInspeccion.comparacionDatos.length > 0 && (
                     <div style={{ marginBottom: 16 }}>
-                      <div style={{ fontWeight: 700, fontSize: 12.5, color: '#44506b', marginBottom: 6 }}>
+                      <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--t31)', marginBottom: 6 }}>
                         Comparativa con datos del sistema
                       </div>
                       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
@@ -1789,7 +1705,7 @@ const descargarPlantilla = (id) => {
                             <span>{d.coincide ? '✅' : '❌'}</span>
                             <span>
                               <strong>{d.campo}</strong>{d.persona ? ` — ${d.persona}` : ''}
-                              {d.esperado ? <>: <span style={{ color: '#667085' }}>{d.esperado}</span></> : null}
+                              {d.esperado ? <>: <span style={{ color: 'var(--t38)' }}>{d.esperado}</span></> : null}
                               {!d.coincide && d.nota && (
                                 <div style={{ marginTop: 2, color: '#9a2a2a' }}>{d.nota}</div>
                               )}
@@ -1820,8 +1736,8 @@ const descargarPlantilla = (id) => {
                             <span>
                               <div style={{ fontSize: 11.5, fontWeight: 700, color: '#9a6400', marginBottom: 2 }}>
                                 <span style={{
-                                  display: 'inline-block', marginRight: 6, padding: '1px 6px', borderRadius: 6, color: '#fff',
-                                  background: h.gravedad === 'critico' ? '#c62828' : h.gravedad === 'menor' ? '#8a94a6' : '#ed6c02',
+                                  display: 'inline-block', marginRight: 6, padding: '1px 6px', borderRadius: 6, color: 'var(--t3)',
+                                  background: h.gravedad === 'critico' ? '#c62828' : h.gravedad === 'menor' ? 'var(--t40)' : '#ed6c02',
                                 }}>
                                   {h.gravedad === 'critico' ? 'CRÍTICO' : h.gravedad === 'menor' ? 'MENOR' : 'IMPORTANTE'}
                                 </span>
@@ -1829,7 +1745,7 @@ const descargarPlantilla = (id) => {
                               </div>
                               <div>{h.problema}</div>
                               {h.cita && (
-                                <div style={{ marginTop: 4, fontSize: 12, color: '#667085', fontStyle: 'italic' }}>
+                                <div style={{ marginTop: 4, fontSize: 12, color: 'var(--t38)', fontStyle: 'italic' }}>
                                   <mark style={{ background: '#ffe14d', padding: '0 2px', borderRadius: 2 }}>“{h.cita}”</mark>
                                   {localizado === false && ' — no se pudo ubicar en la vista previa'}
                                 </div>
@@ -1886,7 +1802,7 @@ const descargarPlantilla = (id) => {
 
                   </div>
 
-                  <div style={{ marginTop: 10, fontSize: 11.5, color: '#98a1b3', flexShrink: 0 }}>
+                  <div style={{ marginTop: 10, fontSize: 11.5, color: 'var(--t41)', flexShrink: 0 }}>
                     Esta revisión es informativa — corrige el documento en Word y vuelve a subirlo para reanalizar.
                     No modifica el archivo original.
                   </div>
@@ -1970,14 +1886,17 @@ const descargarPlantilla = (id) => {
       </DialogoSuave>
 
       {/* Tabla principal y detalle del renglón */}
+      <FiltrosTramite {...filtrosTramite} />
+      <AyudaOpciones que="recibo, plantillas, editar y más" />
+
       <div ref={refTabla} className="esc-zona" style={{ height: altoTabla, '--fila': `${altoFila}px` }}>
         <div className="esc-zona-tabla">
         <DataGrid
-          rows={visibleRows}
+          rows={filtradas}
           getRowId={(row) =>
             row?._id ?? row?.id ?? row?.numeroTramite ?? `${row?.cliente}-${row?.fecha}`
           }
-          columns={columns}
+          columns={[columnaOpciones, ...columns]}
           columnVisibilityModel={columnasVisibles}
           loading={loading}
           columnHeaderHeight={38}
@@ -1998,8 +1917,8 @@ const descargarPlantilla = (id) => {
           }}
           getRowClassName={(params) => (String(getRowKey(params.row)) === elegida ? 'row-elegida' : '')}
           sx={{
-            border: '1px solid #eee',
-            '& .MuiDataGrid-columnHeaders': { backgroundColor: '#f5f5f5' },
+            border: '1px solid var(--t43)',
+            '& .MuiDataGrid-columnHeaders': { backgroundColor: 'var(--t44)' },
             '& .MuiDataGrid-cell': { py: 0.75, minHeight: 52, display: 'flex', alignItems: 'center' },
             '& .MuiDataGrid-row': { maxHeight: 'unset' },
             '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within, & .MuiDataGrid-columnHeader:focus, & .MuiDataGrid-columnHeader:focus-within': { outline: 'none' },
@@ -2083,29 +2002,13 @@ const descargarPlantilla = (id) => {
       </Ventana>
 
       {/* Selector de clientes */}
-      <Ventana
-        abierta={pickerOpen} onCerrar={() => setPickerOpen(false)} ancho="lg"
-        titulo="Seleccionar cliente" subtitulo={pickerTarget === 'new'
-          ? 'Clic en un renglón para elegirlo. Solo clientes con estatus Iniciar o Finalizar trámite.'
-          : 'Clic en un renglón para elegirlo. También se toman su motivo y su abogado.'}
-      >
-        <Buscador value={pickerQ} onChange={onChangePickerQ} placeholder="Buscar por nombre, abogado o motivo" sx={{ mb: 1.5 }} />
-        <DataGrid
-          rows={pickerRows}
-          getRowId={(r) =>
-            r?._id ?? r?.id ?? r?.ID ?? r?.folio ?? `${r?.nombre}-${r?.hora_llegada}`
-          }
-          columns={pickerCols.filter((c) => !['id', 'pick'].includes(c.field))}
-          loading={pickerLoading}
-          autoHeight
-          density="compact"
-          pageSizeOptions={[10, 15]}
-          initialState={{ pagination: { paginationModel: { pageSize: 10, page: 0 } } }}
-          disableRowSelectionOnClick
-          onRowClick={(params) => selectClienteFromPicker(params.row)}
-          sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' }, '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': { outline: 'none' } }}
-        />
-      </Ventana>
+      <SelectorCliente
+        abierta={pickerOpen} onCerrar={() => setPickerOpen(false)} esElegible={isEligible}
+        onElegir={(cliente) => selectClienteFromPicker(cliente)}
+        nota={pickerTarget === 'new'
+          ? 'Toque un renglón para elegirlo. Solo clientes con estatus Iniciar o Finalizar trámite.'
+          : 'Toque un renglón para elegirlo. También se toman su motivo y su abogado.'}
+      />
 
       {/* Exportar */}
       <Ventana
@@ -2205,7 +2108,7 @@ const descargarPlantilla = (id) => {
           disableRowSelectionOnClick
           onRowClick={(params) => setAttachSelectedId(params.id)}
           getRowClassName={(params) => (params.id === attachSelectedId ? 'row-elegida' : '')}
-          sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' }, '& .row-elegida': { background: '#dbeafe' }, '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': { outline: 'none' } }}
+          sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' }, '& .row-elegida': { background: 'var(--t45)' }, '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': { outline: 'none' } }}
         />
       </Ventana>
 

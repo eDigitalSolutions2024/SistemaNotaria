@@ -95,7 +95,7 @@ export default function BarraNotificaciones({ onVerAlertas }) {
                     {c.detalle && <small>{c.detalle}</small>}
                     <small>{fecha(c.fecha)}</small>
                   </span>
-                  {onVerAlertas && <ChevronRightIcon sx={{ color: '#94a3b8' }} />}
+                  {onVerAlertas && <ChevronRightIcon sx={{ color: 'var(--t13)' }} />}
                 </button>
               ))}
             </div>
@@ -110,7 +110,7 @@ export default function BarraNotificaciones({ onVerAlertas }) {
                 <span className="ui-panel-resumen">{a.mensaje}</span>
                 <small>{fecha(a.fecha)}</small>
               </span>
-              <ChevronRightIcon sx={{ color: '#94a3b8' }} />
+              <ChevronRightIcon sx={{ color: 'var(--t13)' }} />
             </button>
           ))}
           {hayListas && onVerAlertas && (

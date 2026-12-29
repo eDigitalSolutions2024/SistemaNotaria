@@ -7,30 +7,30 @@
 .rcl-form, .pant-registrar-cliente .rcl-form { display: flex; flex-direction: column; gap: 10px; max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
 .rcl-form > * { margin: 0; }
 .rcl-par { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: start; }
-.rcl-rotulo { display: block; margin-bottom: 4px; font-size: .75rem; font-weight: 600; color: #475569; }
+.rcl-rotulo { display: block; margin-bottom: 4px; font-size: .75rem; font-weight: 600; color: var(--t12); }
 .rcl-error { display: block; margin-top: 3px; color: #b91c1c; font-size: .78rem; }
 .rcl-cita { display: flex; align-items: center; gap: 6px; font-size: .9rem; font-weight: 400; cursor: pointer; }
 .rcl-aviso { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: .85rem; animation: rcl-entra .25s ease-out; }
 .rcl-aviso.ok { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 @keyframes rcl-entra { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .rcl-salas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.rcl-salas li { display: grid; grid-template-columns: 110px minmax(0, 1fr) 82px; gap: 10px; align-items: center; min-height: 52px; padding: 6px 10px; border: 1px solid #e2e8f0; border-radius: 12px; transition: background-color .2s, border-color .2s; }
+.rcl-salas li { display: grid; grid-template-columns: 110px minmax(0, 1fr) 82px; gap: 10px; align-items: center; min-height: 52px; padding: 6px 10px; border: 1px solid var(--t7); border-radius: 12px; transition: background-color .2s, border-color .2s; }
 .rcl-salas li > button { justify-self: end; }
 .rcl-salas li.ocupada { background: #fffbeb; border-color: #fde68a; }
-.rcl-sala-nombre strong { display: block; font-size: .9rem; color: #0f172a; }
+.rcl-sala-nombre strong { display: block; font-size: .9rem; color: var(--t11); }
 .rcl-sala-nombre span { display: inline-flex; align-items: center; gap: 5px; font-size: .74rem; color: #15803d; }
 .rcl-sala-nombre i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .ocupada .rcl-sala-nombre span { color: #b45309; }
 .rcl-sala-quien { min-width: 0; font-size: .86rem; }
 .rcl-barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
-.rcl-tabla { background: #fff; }
+.rcl-tabla { background: var(--t3); }
 .rcl-tabla .MuiDataGrid-cell:focus, .rcl-tabla .MuiDataGrid-cell:focus-within { outline: none; }
 .rcl-doble { display: flex; flex-direction: column; justify-content: center; height: 100%; line-height: 1.3; min-width: 0; }
 .rcl-doble span, .rcl-doble small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rcl-doble small { font-size: .74rem; color: #64748b; }
+.rcl-doble small { font-size: .74rem; color: var(--t10); }
 .rcl-accion { display: flex; align-items: center; gap: 6px; width: 100%; height: 100%; }
-.pant-registrar-cliente input.rcl-motivo { flex: 1; min-width: 0; height: 36px; margin: 0; padding: 0 10px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: .84rem; }
-.rcl-tenue { color: #94a3b8; }
+.pant-registrar-cliente input.rcl-motivo { flex: 1; min-width: 0; height: 36px; margin: 0; padding: 0 10px; border: 1px solid var(--t7); border-radius: 10px; font-size: .84rem; background: #fdfbf6; color: var(--t10); }
+.rcl-tenue { color: var(--t13); }
 .rcl-tabla .rcl-verde { background: #ecfdf5; }
 .rcl-tabla .rcl-azul { background: #eff6ff; }
 .rcl-tabla .rcl-rojo { background: #fef2f2; }
@@ -39,5 +39,5 @@
 .rcl-form .ui-opciones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .rcl-form .ui-opcion { width: auto; margin: 0; }
 .rcl-form .form-group { margin: 0; }
-.pant-registrar-cliente .rcl-form .form-group > label { display: block; margin: 0 0 4px !important; font-size: .75rem !important; font-weight: 600; color: #475569; }
+.pant-registrar-cliente .rcl-form .form-group > label { display: block; margin: 0 0 4px !important; font-size: .75rem !important; font-weight: 600; color: var(--t12); }
 .pant-registrar-cliente div.tabla-abogados { background: transparent; border: 0; box-shadow: none; padding: 0; margin: 0; }

@@ -713,7 +713,7 @@ export default function ControlCerveceria({ empresa }) {
   );
 
   const vistaPrevia = ({ esPdfV, cargando, error, blob, esImg, img, nombre }) => (
-    <Box sx={{ height: '62vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, color: '#64748b', fontSize: 14 }}>
+    <Box sx={{ height: '62vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, color: 'var(--t10)', fontSize: 14 }}>
       {esPdfV && cargando && <span>Cargando vista previa…</span>}
       {esPdfV && !cargando && error && <><span style={{ color: '#b91c1c' }}>{error}</span><span>Descárgalo para abrirlo.</span></>}
       {esPdfV && !cargando && !error && blob && <iframe src={blob} title="Vista previa" style={{ width: '100%', height: '100%', border: 'none' }} />}
@@ -798,7 +798,7 @@ export default function ControlCerveceria({ empresa }) {
                     <td>
                       {esAdmin ? (
                         <div className="gestion-botones">
-                          <Tooltip title="Editar"><IconButton size="small" onClick={() => startEdit(row)}><EditIcon sx={{ fontSize: 18, color: '#2563eb' }} /></IconButton></Tooltip>
+                          <Tooltip title="Editar"><IconButton size="small" onClick={() => startEdit(row)}><EditIcon sx={{ fontSize: 18, color: 'var(--t8)' }} /></IconButton></Tooltip>
                           <Tooltip title={row.facturaId ? 'Ya está facturado — elimina la factura primero' : 'Eliminar'}>
                             <span><IconButton size="small" color="error" onClick={() => eliminar(row)} disabled={!!row.facturaId}><DeleteOutlineIcon sx={{ fontSize: 18 }} /></IconButton></span>
                           </Tooltip>

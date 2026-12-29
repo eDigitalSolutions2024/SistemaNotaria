@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { DataGrid } from '@mui/x-data-grid';
 import { avisar } from './ui/dialogos';
+import columnaOpciones, { AyudaOpciones } from './ui/columnaOpciones';
 import Boton from './ui/Boton';
 import Buscador from './ui/Buscador';
 import Calendario from './ui/Calendario';
@@ -323,11 +324,12 @@ const onlyDate = (d) => {
       {hayMas && <div className="cr-nota">Se muestran los 5,000 más recientes; use las fechas para ver anteriores.</div>}
       {error && <div className="cr-error" role="alert">{error}</div>}
 
+      <AyudaOpciones que="ver, imprimir y demás acciones del recibo" />
       <div ref={refTabla} className="esc-zona" style={{ height: altoTabla }}>
         <div className="esc-zona-tabla cr-tabla">
           <DataGrid
             rows={visibles}
-            columns={columns}
+            columns={[columnaOpciones, ...columns]}
             loading={loading}
             rowHeight={altoRenglon}
             columnHeaderHeight={44}

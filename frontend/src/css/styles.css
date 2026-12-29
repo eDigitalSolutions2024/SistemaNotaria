@@ -19,7 +19,7 @@
   --bs-btn-active-border-color: #b9550a;
   --bs-btn-disabled-bg: #fd7e14;       /* disabled */
   --bs-btn-disabled-border-color: #fd7e14;
-  color: #fff;
+  color: var(--t3);
 }
 
 /* Botón de eliminar (rojo / danger) */
@@ -32,7 +32,7 @@
   --bs-btn-active-border-color: #a52834;
   --bs-btn-disabled-bg: #dc3545;       /* disabled */
   --bs-btn-disabled-border-color: #dc3545;
-  color: #fff;
+  color: var(--t3);
 }
 .escritura-num-link{
   text-decoration: underline;

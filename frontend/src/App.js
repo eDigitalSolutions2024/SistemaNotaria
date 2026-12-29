@@ -16,11 +16,22 @@ import { esES as esBase } from '@mui/material/locale';
 import './components/ui/animaciones.css';
 import './components/ui/scroll.css';
 import './components/ui/mayusculas';
+import './css/tema-colores.css';
+import './css/tema-cafe.css';
+import useTema from './components/ui/useTema';
 
 // textos de tablas en español y el mismo pie de página en todas
 // DataGrid no traduce el "of" de la paginación
 const esPaginas = { components: { MuiDataGrid: { defaultProps: { slots: { pagination: PaginacionTabla }, localeText: { paginationDisplayedRows: ({ from, to, count }) => `${from}–${to} de ${count}` } } }, MuiTablePagination: { defaultProps: { labelDisplayedRows: ({ from, to, count }) => `${from}–${to} de ${count}` } } } };
-const tema = createTheme({ components: ventanas }, esTablas, esBase, esPaginas);
+// azul: los colores de siempre; café: los del logo de la notaría
+const palette = {
+  primary: { main: '#49352b', dark: '#382a23' }, secondary: { main: '#b49a68' }, info: { main: '#746a5f' },
+  text: { primary: '#382a23', secondary: '#746a5f' }, divider: '#dcd0bc', background: { default: '#f3ede1', paper: '#faf7f0' },
+};
+const temas = {
+  azul: createTheme({ components: ventanas }, esTablas, esBase, esPaginas),
+  cafe: createTheme({ palette, components: ventanas }, esTablas, esBase, esPaginas),
+};
 
 // Componente “puerta”: elige qué renderizar
 function Gate() {
@@ -29,12 +40,13 @@ function Gate() {
 }
 
 export default function App() {
+  const tema = useTema();
   // Bienvenida corta solo al cargar la app (no en cada navegación interna,
   // Gate/MainPage siguen montados normalmente después).
   const [showSplash, setShowSplash] = useState(true);
 
   return (
-    <ThemeProvider theme={tema}>
+    <ThemeProvider theme={temas[tema]}>
     <AuthProvider>
       {showSplash && <SplashScreen duration={2400} onFinish={() => setShowSplash(false)} />}
       <Gate />

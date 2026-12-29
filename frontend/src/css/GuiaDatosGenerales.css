@@ -40,17 +40,17 @@
   overflow-y: auto;
   box-sizing: border-box;
   padding: 16px 20px;
-  background: #fff;
+  background: var(--t3);
   border: 3px solid #f59e0b;
   border-radius: 16px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 12px 40px var(--t158);
   text-align: left;
 }
 
 .guia-panel h3 {
   margin: 8px 0 6px;
   font-size: 24px;
-  color: #1a202c;
+  color: var(--t119);
 }
 
 .registrar-generales-container .guia-panel p {
@@ -59,7 +59,7 @@
   text-align: left;
   font-size: 19px;
   line-height: 1.4;
-  color: #1f2937;
+  color: var(--t17);
 }
 
 .registrar-generales-container .guia-panel p.guia-pregunta {
@@ -68,7 +68,7 @@
 
 .registrar-generales-container .guia-panel p.guia-nota {
   font-size: 15px;
-  color: #6b7280;
+  color: var(--t18);
 }
 
 .registrar-generales-container .guia-panel p.guia-aviso {
@@ -93,7 +93,7 @@
 .guia-cerrar {
   border: none;
   background: transparent;
-  color: #6b7280;
+  color: var(--t18);
   font-size: 15px;
   cursor: pointer;
 }
@@ -128,9 +128,9 @@
 }
 
 .guia-sec {
-  border: 2px solid #d1d5db;
-  background: #fff;
-  color: #374151;
+  border: 2px solid var(--t157);
+  background: var(--t3);
+  color: var(--t54);
 }
 
 .guia-sec:disabled {
@@ -140,7 +140,7 @@
 
 .guia-pri {
   margin-left: auto;
-  border: 2px solid #2563eb;
-  background: #2563eb;
-  color: #fff;
+  border: 2px solid var(--t8);
+  background: var(--t8);
+  color: var(--t3);
 }

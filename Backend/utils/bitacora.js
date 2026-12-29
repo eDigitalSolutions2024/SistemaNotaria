@@ -11,7 +11,8 @@ async function registrar(req, { accion, entidad = '', entidadId = null, detalle 
   req.bitacoraAnotada = true; // para que la red de seguridad (bitacoraAuto) no la repita
   try {
     const quien = req.user || req.usuarioBitacora;
-    await Bitacora.create({
+    const anotado = await Bitacora.create({
+      navegador: String(req.headers?.['user-agent'] || '').slice(0, 200),
       usuarioId: usuarioIdOverride ?? quien?.id ?? null,
       usuarioNombre: usuarioNombreOverride ?? quien?.nombre ?? 'Desconocido',
       ip: obtenerIp(req),
@@ -21,6 +22,7 @@ async function registrar(req, { accion, entidad = '', entidadId = null, detalle 
       detalle,
       clienteId: Number.isFinite(Number(clienteId)) && clienteId !== null ? Number(clienteId) : null,
     });
+    (req.bitacoraIds = req.bitacoraIds || []).push(anotado._id); // para agregarle el detalle al terminar
   } catch (e) {
     console.error('BITACORA ERROR:', e);
   }

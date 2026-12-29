@@ -4,7 +4,7 @@ import React from 'react';
 import useIndicador from './useIndicador';
 import './base.css';
 
-export default function Encabezado({ titulo, detalle, Icono, pestanas = [], activa, onCambiar }) {
+export default function Encabezado({ titulo, detalle, Icono, pestanas = [], activa, onCambiar, children }) {
   const [refPestanas, indicador] = useIndicador(activa);
   return (
     <header className="ui-head">
@@ -25,6 +25,8 @@ export default function Encabezado({ titulo, detalle, Icono, pestanas = [], acti
           ))}
         </nav>
       )}
+      {/* filtros de la pantalla, en su propio renglón dentro de la tarjeta */}
+      {children && <div className="ui-head-extra">{children}</div>}
     </header>
   );
 }

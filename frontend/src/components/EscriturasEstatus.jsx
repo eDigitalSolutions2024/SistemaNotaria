@@ -860,7 +860,7 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
                       <TableCell>
                         {folio}
                         {r?._linked ? (
-                          <span style={{ marginLeft: 8, fontSize: 12, color: '#666' }}>(Vinculado)</span>
+                          <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--t32)' }}>(Vinculado)</span>
                         ) : null}
                       </TableCell>
                       <TableCell>{fecha || '—'}</TableCell>

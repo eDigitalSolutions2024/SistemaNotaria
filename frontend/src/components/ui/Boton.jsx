@@ -6,12 +6,12 @@ import { Button, CircularProgress } from '@mui/material';
 
 // [fondo, texto, borde, fondo al pasar, texto al pasar]
 const TIPOS = {
-  primario: ['#2563eb', '#fff', '#2563eb', '#1d4ed8', '#fff'],
-  suave: ['#eff6ff', '#1d4ed8', '#dbeafe', '#2563eb', '#fff'],
-  borde: ['#fff', '#334155', '#e2e8f0', '#f8fafc', '#2563eb'],
-  exito: ['#ecfdf5', '#047857', '#d1fae5', '#059669', '#fff'],
-  aviso: ['#ea580c', '#fff', '#ea580c', '#c2410c', '#fff'],
-  peligro: ['#fef2f2', '#b91c1c', '#fee2e2', '#dc2626', '#fff'],
+  primario: ['var(--t8)', 'var(--t3)', 'var(--t8)', 'var(--t2)', 'var(--t3)'],
+  suave: ['var(--t9)', 'var(--t2)', 'var(--t45)', 'var(--t8)', 'var(--t3)'],
+  borde: ['var(--t3)', 'var(--t83)', 'var(--t7)', 'var(--t84)', 'var(--t8)'],
+  exito: ['#ecfdf5', '#047857', '#d1fae5', '#059669', 'var(--t3)'],
+  aviso: ['#ea580c', 'var(--t3)', '#ea580c', '#c2410c', 'var(--t3)'],
+  peligro: ['#fef2f2', '#b91c1c', '#fee2e2', '#dc2626', 'var(--t3)'],
 };
 
 // la palomita se dibuja cuando `listo` pasa a verdadero (o cambia de número) y se va sola
@@ -43,10 +43,10 @@ const Boton = React.forwardRef(function Boton({ tipo = 'suave', grande, ocupado,
           textTransform: 'none', fontWeight: 600, fontSize: grande ? 14 : 13, lineHeight: 1, whiteSpace: 'nowrap',
           transition: 'background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .1s',
         },
-        '&.MuiButton-root:hover': { background: fondoSobre, color: textoSobre, borderColor: tipo === 'borde' ? '#2563eb' : fondoSobre, boxShadow: '0 4px 12px rgba(15, 23, 42, .14)' },
+        '&.MuiButton-root:hover': { background: fondoSobre, color: textoSobre, borderColor: tipo === 'borde' ? 'var(--t8)' : fondoSobre, boxShadow: '0 4px 12px var(--t66)' },
         '&.MuiButton-root:active': { transform: 'scale(.96)' },
-        '&.MuiButton-root.Mui-focusVisible': { boxShadow: '0 0 0 3px rgba(37, 99, 235, .3)' },
-        '&.MuiButton-root.Mui-disabled': { background: '#f1f5f9', color: '#94a3b8', borderColor: '#e2e8f0' },
+        '&.MuiButton-root.Mui-focusVisible': { boxShadow: '0 0 0 3px var(--t85)' },
+        '&.MuiButton-root.Mui-disabled': { background: 'var(--t48)', color: 'var(--t13)', borderColor: 'var(--t7)' },
         '& .MuiButton-startIcon': { mr: 0.75 },
         '& .MuiButton-startIcon > *:nth-of-type(1)': { fontSize: grande ? 18 : 16 },
         ...sx,

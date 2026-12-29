@@ -1,10 +1,10 @@
-.paso { position: fixed; inset: 0; z-index: 30000; display: flex; align-items: center; justify-content: center; text-align: center; color: #fff; background: #0f172a; animation: paso-abre .38s cubic-bezier(.4, 0, .2, 1) both, paso-fuera .35s ease 1.35s forwards; }
+.paso { position: fixed; inset: 0; z-index: 30000; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--t3); background: var(--t100); animation: paso-abre .38s cubic-bezier(.4, 0, .2, 1) both, paso-fuera .35s ease 1.35s forwards; }
 .paso-centro { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: 20px; }
 .paso-icono { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; background: #16a34a; box-shadow: 0 14px 34px rgba(22, 163, 74, .4); animation: paso-salta .5s cubic-bezier(.2, 1.4, .4, 1) .28s both; }
-.paso.salida .paso-icono { background: #2563eb; box-shadow: 0 14px 34px rgba(37, 99, 235, .4); }
+.paso.salida .paso-icono { background: var(--t101); box-shadow: 0 14px 34px var(--t102); }
 .paso-icono svg { font-size: 46px; }
-.paso h1 { margin: 22px 0 0; font-size: 1.7rem; font-weight: 700; color: #fff; animation: paso-sube .45s ease .42s both; }
-.paso p { margin: 8px 0 0; color: #94a3b8; animation: paso-sube .45s ease .52s both; }
+.paso h1 { margin: 22px 0 0; font-size: 1.7rem; font-weight: 700; color: var(--t3); animation: paso-sube .45s ease .42s both; }
+.paso p { margin: 8px 0 0; color: var(--t103); animation: paso-sube .45s ease .52s both; }
 @keyframes paso-abre { from { clip-path: circle(0% at 50% 50%); } to { clip-path: circle(150% at 50% 50%); } }
 @keyframes paso-fuera { to { opacity: 0; visibility: hidden; } }
 @keyframes paso-salta { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: scale(1); } }
