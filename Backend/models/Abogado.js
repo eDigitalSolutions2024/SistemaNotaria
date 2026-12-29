@@ -34,6 +34,7 @@ const abogadoSchema = new mongoose.Schema({
   // administrador — reemplaza excepciones que antes vivían hardcodeadas
   // en el código (por nombre o por _id).
   permisosEspeciales: {
+    escriturasSinRecibo: { type: Boolean, default: false },  // toma números de escritura aunque tenga 5 o más sin recibo
     recibosMontoBajo: { type: Boolean, default: false },     // puede generar recibos < $100
     escriturasVistaTotal: { type: Boolean, default: false }, // ve/exporta todas las escrituras, sin poder entregar
     cancelarFolios: { type: Boolean, default: false },       // puede cancelar folios de una escritura (además de ADMIN)

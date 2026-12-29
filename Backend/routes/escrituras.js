@@ -1511,7 +1511,11 @@ router.post('/', auth, bloquearSiDeshabilitado, upload.single('documento'), asyn
     const roles = getUserRolesFromReq(req);
     const isAdmin = roles.includes('ADMIN');
 
-    if (userName && !isAdmin) {
+    // permiso especial del panel de administrador: sin límite de escrituras sin recibo
+    const exento = userName && !isAdmin
+      && (await Abogado.findById(req.user?.id).select('permisosEspeciales').lean())?.permisosEspeciales?.escriturasSinRecibo === true;
+
+    if (userName && !isAdmin && !exento) {
       const pendientes = await countEscriturasSinReciboPorAbogado(userName);
       if (pendientes >= 5) {
         return res.status(403).json({

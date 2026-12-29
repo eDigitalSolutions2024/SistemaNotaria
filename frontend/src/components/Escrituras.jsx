@@ -982,7 +982,14 @@ function getNewFormErrors({ newRow, newVolumen, newFolioDesde, newFolioHasta, ne
   }, [rows, currentUserName]);
 
   // Candado solo para abogados / asistentes (no para ADMIN)
-  const bloqueoPorRecibo = !isAdmin && mySinReciboCount >= 5;
+  // el permiso se pregunta al servidor para que aplique sin volver a iniciar sesión
+  const [sinLimiteRecibos, setSinLimiteRecibos] = useState(user?.permisosEspeciales?.escriturasSinRecibo === true);
+  useEffect(() => {
+    axios.get(`${API}/auth/me`)
+      .then(({ data }) => setSinLimiteRecibos(data?.permisosEspeciales?.escriturasSinRecibo === true))
+      .catch(() => {});
+  }, []);
+  const bloqueoPorRecibo = !isAdmin && !sinLimiteRecibos && mySinReciboCount >= 5;
 
   // Candado por folios no entregados: si se marcó una escritura del abogado (o de su
   // equipo) porque faltan folios por devolver, no puede tomar números nuevos hasta

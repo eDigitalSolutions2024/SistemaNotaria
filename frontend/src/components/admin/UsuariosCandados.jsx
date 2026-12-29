@@ -14,6 +14,7 @@ import usePreferencia from "../ui/usePreferencia";
 import SelectorMultiple from "../ui/SelectorMultiple";
 
 const CANDADOS = [
+  { clave: "escriturasSinRecibo", label: "Tomar Escrituras sin poner recibos" },
   { clave: "recibosMontoBajo", label: "Recibos menores a $100" },
   { clave: "escriturasVistaTotal", label: "Ver todas las Escrituras" },
   { clave: "cancelarFolios", label: "Cancelar folios (Escrituras)" },
