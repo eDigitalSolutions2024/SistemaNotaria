@@ -21,8 +21,8 @@ export default function EditarCliente({ cliente, onCerrar, onGuardado }) {
     <Entrada label={label} value={datos[clave]} onChange={(e) => setDatos((d) => ({ ...d, [clave]: e.target.value }))} {...extra} />
   );
 
-  const guardar = async (e) => {
-    e.preventDefault();
+  const guardar = async () => {
+    if (guardando) return;
     setError('');
     setGuardando(true);
     try {
@@ -36,7 +36,8 @@ export default function EditarCliente({ cliente, onCerrar, onGuardado }) {
 
   return (
     <Dialog open onClose={onCerrar} maxWidth="xs" fullWidth>
-      <form onSubmit={guardar}>
+      {/* sin <form>: estilos.css pinta los formularios como las pantallas antiguas */}
+      <div onKeyDown={(e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); guardar(); } }}>
         <DialogTitle>Editar cliente #{cliente.id}</DialogTitle>
         <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {separado ? (
@@ -51,9 +52,9 @@ export default function EditarCliente({ cliente, onCerrar, onGuardado }) {
         </DialogContent>
         <DialogActions>
           <Boton tipo="borde" grande onClick={onCerrar}>Cancelar</Boton>
-          <Boton tipo="primario" grande type="submit" ocupado={guardando}>Guardar cambios</Boton>
+          <Boton tipo="primario" grande onClick={guardar} ocupado={guardando}>Guardar cambios</Boton>
         </DialogActions>
-      </form>
+      </div>
     </Dialog>
   );
 }

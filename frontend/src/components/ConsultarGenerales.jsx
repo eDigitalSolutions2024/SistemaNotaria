@@ -5,6 +5,7 @@ import { io } from "socket.io-client";
 import API_URL from "../api";
 import "../css/ConsultarGenerales.css";
 import PersonaForm, { personaDesdeRegistro, datosBasicos, TIPOS_ACTO } from "./PersonaForm";
+import { useAuth } from "../auth/AuthContext";
 import { MotivoCambio, MOTIVO_VACIO, motivoCompleto, HistorialExpediente, textoUltimoCambio } from "./HistorialExpediente";
 import { pedirTexto } from './ui/dialogos';
 import Boton from './ui/Boton';
@@ -62,6 +63,8 @@ const ConsultarGenerales = ({ onIrExpediente }) => {
   const [errorEdicion, setErrorEdicion] = useState("");
   const [motivo, setMotivo] = useState(MOTIVO_VACIO);
   const [puedeEditar, setPuedeEditar] = useState(false);
+  const { role } = useAuth();
+  const esAdmin = String(role || "").toUpperCase() === "ADMIN"; // de momento solo él edita aquí
   const [historialDe, setHistorialDe] = useState(null); // registro cuyo historial se ve
 
   const cambiarBaja = async (r, accion) => {
@@ -282,19 +285,10 @@ const ConsultarGenerales = ({ onIrExpediente }) => {
           {p.grado_efectivo === "ALTO" && <Boton tipo="borde" onClick={() => descargarCuestionario(p)}>Cuestionario</Boton>}
           {puedeEditar && (
             <>
-              {!p.dado_de_baja && (
-                <Boton
-                  tipo="primario"
-                  title={p.faltantes_complemento?.length ? `Faltan: ${p.faltantes_complemento.join(", ")}` : undefined}
-                  onClick={() => {
-                    // Lo que falta (identificación, etc.) se llena en el expediente, no en este
-                    // formulario de datos básicos: ahí mandamos directo a esa persona.
-                    if (onIrExpediente && p.faltantes_complemento?.length) onIrExpediente(p.clienteId, p._id);
-                    else abrirEdicion(p);
-                  }}
-                >
-                  {p.faltantes?.length ? "Completar" : "Editar"}
-                </Boton>
+              {!p.dado_de_baja && esAdmin && <Boton tipo="primario" onClick={() => abrirEdicion(p)}>Editar</Boton>}
+              {/* lo que falta (identificación, etc.) se llena en el expediente: manda directo a esa persona */}
+              {!p.dado_de_baja && onIrExpediente && p.faltantes?.length > 0 && (
+                <Boton tipo="borde" title={`Faltan: ${p.faltantes.join(", ")}`} onClick={() => onIrExpediente(p.clienteId, p._id)}>Completar</Boton>
               )}
               <Boton tipo="borde" onClick={() => setHistorialDe(p)}>Ver historial</Boton>
               <Boton tipo={p.dado_de_baja ? "exito" : "peligro"} onClick={() => cambiarBaja(p, p.dado_de_baja ? "reactivar" : "baja")}>
@@ -342,7 +336,7 @@ const ConsultarGenerales = ({ onIrExpediente }) => {
 
       <footer>
         {textoUltimoCambio(p.ultima_actualizacion)}
-        {!puedeEditar && <div>Solo lectura: modifica el abogado asignado, sus asistentes o el administrador.</div>}
+        {!esAdmin && <div>Solo el administrador puede editar estos datos.</div>}
       </footer>
     </article>
   );
