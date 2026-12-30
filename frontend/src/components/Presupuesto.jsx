@@ -7,6 +7,7 @@ import SelectorForm from './ui/SelectorForm';
 import Ventana from './ui/Ventana';
 import CampoTexto from './ui/CampoTexto';
 import Boton from './ui/Boton';
+import ManageSearchIcon from '@mui/icons-material/ManageSearch';
 import { pedirTexto, confirmar } from './ui/dialogos';
 import { Switch } from '@mui/material';
 import Presencia from './ui/Presencia';
@@ -732,13 +733,9 @@ const honorariosMinOk = useMemo(
               Cancelar edición
             </button>
           )}
-          <button
-            type="button"
-            className="pres-btn"
-            onClick={() => setOpenConsulta(true)}
-          >
+          <Boton tipo="primario" grande className="pres-consultar" startIcon={<ManageSearchIcon />} onClick={() => setOpenConsulta(true)}>
             Consultar presupuestos
-          </button>
+          </Boton>
         </div>
       </div>
 

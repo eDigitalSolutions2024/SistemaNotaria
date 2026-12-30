@@ -435,3 +435,8 @@ body:has(.pant-presupuesto), body:has(.pant-presupuesto) .contenido { overflow-x
 .pres-layout .pres-cliente-btn { width: auto !important; height: 38px; padding: 0 18px; border-radius: 10px; font-size: 14px; }
 .pres-layout .pres-guardar { height: 42px; padding-top: 0; padding-bottom: 0; }
 .pant-presupuesto .pres-header .pres-btn { display: inline-flex; align-items: center; justify-content: center; height: 38px; line-height: 1.4; margin: 0; }
+
+/* "Consultar presupuestos": que se vea; con el tema café va en dorado porque el encabezado es café */
+.pant-presupuesto .pres-header .pres-consultar.MuiButton-root { height: 42px; padding: 0 22px; font-size: 15px; box-shadow: 0 4px 12px rgba(15, 23, 42, .22); }
+:root[data-tema="cafe"] .pant-presupuesto .pres-header .pres-consultar.MuiButton-root { background: #b49a68; border-color: #d2bb8a; color: #fff; }
+:root[data-tema="cafe"] .pant-presupuesto .pres-header .pres-consultar.MuiButton-root:hover { background: #9c8253; }
