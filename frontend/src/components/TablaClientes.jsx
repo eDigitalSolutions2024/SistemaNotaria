@@ -10,6 +10,11 @@ import Buscador from './ui/Buscador';
 import Selector from './ui/Selector';
 import FilterAltOffIcon from '@mui/icons-material/FilterAltOff';
 import Tarjeta from './ui/Tarjeta';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import { IconButton } from '@mui/material';
+import EditarCliente from './EditarCliente';
+import { useAuth } from '../auth/AuthContext';
+import { notificar } from './ui/flotantes';
 import { TRAMITES, RAZONES_SIN_TRAMITE, tramiteSugerido, esTextoCoherente } from './listasFrecuentes';
 import '../css/RegistrarCliente.css';
 import { avisar } from './ui/dialogos';
@@ -33,6 +38,9 @@ const TablaClientes = forwardRef((props, ref) => {
   const [accionesSeleccionadas, setAccionesSeleccionadas] = useState({});
   const [motivos, setMotivos] = useState({});
   const [q, setQ] = useState('');
+  const { role } = useAuth();
+  const esAdmin = String(role || '').toUpperCase() === 'ADMIN';
+  const [editando, setEditando] = useState(null);
   const [filtros, setFiltros] = useState(SIN_FILTROS);
   const filtrar = (campo) => (valor) => setFiltros((prev) => ({ ...prev, [campo]: valor }));
 
@@ -128,7 +136,12 @@ const TablaClientes = forwardRef((props, ref) => {
 
   const columns = [
     { field: 'id', headerName: 'ID', width: 62 },
-    { field: 'nombre', headerName: 'Cliente', flex: 1.2, minWidth: 150, renderCell: (p) => dos(p.row.nombre, p.row.numero_telefono || '—') },
+    { field: 'nombre', headerName: 'Cliente', flex: 1.2, minWidth: 150, renderCell: (p) => (esAdmin ? (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%', minWidth: 0 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>{dos(p.row.nombre, p.row.numero_telefono || '—')}</div>
+        <IconButton size="small" title="Editar cliente" aria-label={`Editar cliente ${p.row.nombre}`} onClick={() => setEditando(p.row)}><EditOutlinedIcon sx={{ fontSize: 17 }} /></IconButton>
+      </div>
+    ) : dos(p.row.nombre, p.row.numero_telefono || '—')) },
     { field: 'abogado', headerName: 'Abogado', flex: 0.9, minWidth: 112, renderCell: (p) => dos(p.row.abogado || 'Ninguno') },
     {
       field: 'hora_llegada', headerName: 'Llegada', width: 98,
@@ -210,6 +223,10 @@ const TablaClientes = forwardRef((props, ref) => {
       titulo="Clientes registrados" Icono={PeopleAltIcon}
       accion={<Boton tipo="exito" onClick={exportarExcel}>Exportar a Excel</Boton>}
     >
+      {editando && (
+        <EditarCliente cliente={editando} onCerrar={() => setEditando(null)}
+          onGuardado={() => { setEditando(null); fetchClientes(); notificar('Cliente actualizado.'); }} />
+      )}
       <div className="rcl-barra">
         <Buscador value={q} onChange={setQ} placeholder="Buscar cliente, teléfono o ID" sx={{ flex: '2 1 220px', minWidth: 220 }} />
         <Selector textoVacio="Abogados" value={filtros.abogado} onChange={filtrar('abogado')} opciones={opcionesDe(abogadoDe)} sx={{ flex: '1 1 130px', minWidth: 130 }} />

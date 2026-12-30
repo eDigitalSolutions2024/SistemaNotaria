@@ -6,6 +6,8 @@ const ClienteGeneral = require('../models/ClienteGeneral');
 const Cliente = require('../models/Cliente');
 const { registradosRecientes, idsDeHoyConGenerales } = require('../utils/clientesRepetidos');
 const Sala = require('../models/Sala');
+const Escritura = require('../models/Escritura');
+const Protocolito = require('../models/Protocolito');
 const {
   validateRealClientName,
   validateRealClientNameSync,
@@ -564,6 +566,53 @@ router.get('/hoy-generales', auth, async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ mensaje: 'Error al consultar generales de hoy' });
+  }
+});
+
+// PUT /clientes/:id — el administrador corrige un cliente mal registrado (nombre y teléfono).
+// El nombre nuevo se pasa también a sus escrituras y protocolitos, para que no queden desligados.
+router.put('/:id', auth, async (req, res) => {
+  try {
+    if (getRole(req) !== 'ADMIN') return res.status(403).json({ mensaje: 'Solo el administrador puede editar clientes.' });
+    const id = Number(req.params.id);
+    const cliente = Number.isFinite(id) ? await Cliente.findById(id) : null;
+    if (!cliente) return res.status(404).json({ mensaje: 'Cliente no encontrado.' });
+
+    const antes = { nombre: cliente.nombre, telefono: cliente.numero_telefono || '' };
+    const partes = partesNombre(req.body);
+    const escrito = [partes.nombres, partes.primer_apellido, partes.segundo_apellido].filter(Boolean).join(' ')
+      || String(req.body.nombre || '').trim().replace(/\s+/g, ' ');
+    const cambiaNombre = escrito !== antes.nombre;
+    if (cambiaNombre) {
+      const v = await validateRealClientName(escrito);
+      if (!v.ok) return res.status(400).json({ mensaje: v.mensaje });
+      cliente.nombre = v.nombreLimpio;
+    }
+    Object.assign(cliente, partes);
+    cliente.numero_telefono = String(req.body.numero_telefono ?? antes.telefono).trim().slice(0, 20);
+
+    if (cambiaNombre) {
+      const exacto = new RegExp(`^${String(antes.nombre).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+      // los trámites antiguos sin número de cliente solo se reconocen por el nombre:
+      // se ligan si nadie más se llama igual
+      const unico = (await Cliente.countDocuments({ nombre: exacto })) === 1;
+      for (const Modelo of [Escritura, Protocolito]) {
+        if (unico) await Modelo.updateMany({ clienteId: null, cliente: exacto }, { $set: { clienteId: id } }, { timestamps: false });
+        // los que guardaron el número de cliente en lugar del nombre se dejan así
+        await Modelo.updateMany({ clienteId: id, cliente: { $ne: String(id) } }, { $set: { cliente: cliente.nombre } }, { timestamps: false });
+      }
+    }
+    await cliente.save();
+
+    await registrar(req, {
+      accion: 'EDITAR_CLIENTE', entidad: 'Cliente', entidadId: id, clienteId: id,
+      detalle: `Editó al cliente #${id}: "${antes.nombre}" (tel. ${antes.telefono || '—'}) → "${cliente.nombre}" (tel. ${cliente.numero_telefono || '—'})`,
+    });
+    req.app.get('io')?.emit('clienteActualizado');
+    res.json({ ok: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ mensaje: 'Error al editar el cliente' });
   }
 });
 
