@@ -1,0 +1,38 @@
+/* Entrada al sistema (bienvenida, inicio de sesión y saludo): SIEMPRE en los cafés del logotipo,
+   sin importar el color elegido para el sistema. Fondos, animaciones y botones; las letras no. */
+html:root:root .fondo-n17, html:root:root .lg-marca, html:root:root .paso { background: #382a23; }
+html:root:root .lg-marca { border-right: 3px solid #b49a68; }
+html:root:root .lg .lg-form { background: #f3ede1; }
+
+/* letras neutras: blanco sobre café, gris oscuro sobre claro */
+html:root:root .lg-marca h1, html:root:root .bienvenida h1, html:root:root .paso h1 { color: #fff; }
+html:root:root .lg-marca p, html:root:root .bienvenida p, html:root:root .paso p { color: #e5e7eb; }
+html:root:root .lg .lg-form header h2, html:root:root .lg .lg-campo input { color: #111827; }
+html:root:root .lg .lg-campo > span { color: #374151; }
+html:root:root .lg .lg-form header p { color: #6b7280; }
+
+/* logo sobre su medallón */
+html:root:root .lg-marca img, html:root:root .bienvenida img { box-sizing: border-box; border-radius: 50%; background: #f3ede1; box-shadow: 0 0 0 6px rgba(243, 237, 225, .14), 0 18px 40px rgba(0, 0, 0, .25); }
+html:root:root .lg-marca img { width: 210px; height: 210px; padding: 8px; }
+html:root:root .bienvenida img { width: 140px; height: 140px; padding: 6px; }
+@media (max-width: 800px) { html:root:root .lg-marca img { width: 108px; height: 108px; padding: 4px; } }
+
+/* campos y botón */
+html:root:root .lg-campo > div { background: #faf7f0; border-color: #c3b398; }
+html:root:root .lg-campo > div:focus-within { border-color: #8a6f45; box-shadow: 0 0 0 3px rgba(180, 154, 104, .3); }
+html:root:root .lg-campo > div > svg, html:root:root .lg button.lg-ojo { color: #8a6f45; }
+html:root:root .lg button.lg-ojo:hover { background: #e9e0ce; color: #49352b; }
+html:root:root .lg button.lg-entrar { background: #49352b; color: #fff; box-shadow: inset 0 0 0 1px #b49a68; }
+html:root:root .lg button.lg-entrar:hover:not(:disabled) { background: #382a23; box-shadow: inset 0 0 0 1px #b49a68, 0 8px 20px rgba(56, 42, 35, .35); }
+
+/* animaciones: barra de carga, medallón del saludo y olas */
+html:root:root .bienvenida-barra i { background: #d2bb8a; }
+html:root:root .paso .paso-icono { background: #b49a68; color: #fff; box-shadow: 0 14px 34px rgba(180, 154, 104, .4); }
+html:root:root .lg-marca .olas path, html:root:root .bienvenida .olas path, html:root:root .paso .olas path { stroke: rgba(210, 187, 138, .35); }
+html:root:root .lg-marca .olas .c1 path, html:root:root .bienvenida .olas .c1 path, html:root:root .paso .olas .c1 path { fill: rgba(210, 187, 138, .08); }
+html:root:root .lg-marca .olas .c2 path, html:root:root .bienvenida .olas .c2 path, html:root:root .paso .olas .c2 path { fill: rgba(210, 187, 138, .12); }
+html:root:root .lg-marca .olas .c3 path, html:root:root .bienvenida .olas .c3 path, html:root:root .paso .olas .c3 path { fill: rgba(210, 187, 138, .18); }
+html:root:root .lg .lg-form .olas path { stroke: rgba(180, 154, 104, .25); }
+html:root:root .lg .lg-form .olas .c1 path { fill: rgba(180, 154, 104, .09); }
+html:root:root .lg .lg-form .olas .c2 path { fill: rgba(180, 154, 104, .13); }
+html:root:root .lg .lg-form .olas .c3 path { fill: rgba(180, 154, 104, .18); }

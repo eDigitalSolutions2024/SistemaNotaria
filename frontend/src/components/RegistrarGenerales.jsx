@@ -87,7 +87,7 @@ export default function RegistrarGenerales({ onIrExpediente, clienteInicial }) {
     personas.forEach((p) => (p.fotos || []).forEach((f) => URL.revokeObjectURL(f.url)));
     setPersonas(anterior.personas.map((r) => ({ ...personaDesdeRegistro(r), rol: "", fotos: [] })));
     setAnterior(null);
-    setMensaje("Datos copiados. Revíselos, tome la foto de identificación y presione Guardar.");
+    setMensaje("Datos copiados. Revíselos, tome la foto del cliente y presione Guardar.");
   };
 
   // Guarda el borrador con cada cambio; con el formulario en blanco lo elimina
@@ -432,6 +432,7 @@ export default function RegistrarGenerales({ onIrExpediente, clienteInicial }) {
             />
 
             <FotoIdentificacion
+              delCliente
               fotos={p.fotos || []}
               onChange={(fotos) => handleChangePersona(index, { ...p, fotos })}
             />
@@ -444,7 +445,7 @@ export default function RegistrarGenerales({ onIrExpediente, clienteInicial }) {
 
         <div className="rgp-final">
           {mensaje && <p className={`rgp-aviso ${guardadoId ? "ok" : ""}`} role="status">{mensaje}</p>}
-          {subiendoFotos && <p className="rgp-nota">Subiendo fotos de identificación…</p>}
+          {subiendoFotos && <p className="rgp-nota">Subiendo la foto del cliente…</p>}
           {!subiendoFotos && fotosPendientes.length > 0 && (
             <div className="rgp-aviso">
               Los datos se guardaron, pero no se subieron {fotosPendientes.length} foto(s) de{" "}

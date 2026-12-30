@@ -9,9 +9,9 @@
 // funcionalidad, por eso "Reintentar envío" se queda deshabilitado.
 import React, { useState } from 'react';
 import {
-  Box, Card, CardContent, Typography, Chip, Stack, Button, Divider,
-  TextField, Alert, CircularProgress,
+  Box, Card, CardContent, Typography, Chip, Stack, Button, Divider, Alert, CircularProgress,
 } from '@mui/material';
+import Entrada from '../../ui/Entrada';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import HourglassEmptyOutlinedIcon from '@mui/icons-material/HourglassEmptyOutlined';
@@ -71,7 +71,7 @@ function RegistrarAcuseForm({ aviso, onGuardado }) {
       <CardContent>
         <Typography variant="subtitle2" sx={{ mb: 1.5 }}>Registrar acuse</Typography>
         <Stack component="form" onSubmit={handleSubmit} spacing={2}>
-          <TextField
+          <Entrada
             label="Folio del aviso (SAT)"
             size="small"
             value={folioAvisoSAT}
@@ -79,7 +79,7 @@ function RegistrarAcuseForm({ aviso, onGuardado }) {
             required
             fullWidth
           />
-          <TextField
+          <Entrada
             label="Folio de portal (opcional)"
             size="small"
             value={folioPortalSAT}
@@ -131,7 +131,7 @@ function RechazarForm({ aviso, onGuardado }) {
       <CardContent>
         <Typography variant="subtitle2" sx={{ mb: 1.5 }}>Marcar como rechazado por el SAT</Typography>
         <Stack component="form" onSubmit={handleSubmit} spacing={2}>
-          <TextField
+          <Entrada
             label="Motivo del rechazo"
             size="small"
             value={nota}

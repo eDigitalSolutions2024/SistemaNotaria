@@ -8,7 +8,7 @@ const auth = require('../middleware/auth');
 const { registrar } = require('../utils/bitacora');
 
 const ROLES_VALIDOS = ['ADMIN', 'ABOGADO', 'ASISTENTE', 'PROTOCOLITO', 'RECEPCION'];
-const PERMISOS_VALIDOS = ['recibosMontoBajo', 'escriturasVistaTotal', 'cancelarFolios', 'marcarFoliosNoEntregados', 'escriturasSinRecibo'];
+const PERMISOS_VALIDOS = ['recibosMontoBajo', 'escriturasVistaTotal', 'cancelarFolios', 'marcarFoliosNoEntregados', 'escriturasSinRecibo', 'presupuestosSinLimite'];
 
 function esAdmin(req) {
   const role = String(req.user?.role || req.user?.rol || '').toUpperCase();

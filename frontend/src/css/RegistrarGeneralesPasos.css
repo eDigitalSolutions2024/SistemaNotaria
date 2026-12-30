@@ -1,5 +1,5 @@
 /* Registrar generales: un paso por tarjeta, letra cómoda y botones grandes (lo usan los clientes) */
-.pant-registrar-generales > .ui-head, .pant-registrar-generales .registrar-generales-container { max-width: 1200px !important; margin-left: auto !important; margin-right: auto !important; width: 100%; box-sizing: border-box; }
+.pant-registrar-generales > .ui-head, .pant-registrar-generales .registrar-generales-container { max-width: none !important; margin-left: auto !important; margin-right: auto !important; width: 100%; box-sizing: border-box; }
 .pant-registrar-generales .registrar-generales-container > form, .registrar-generales-container > form { background: transparent; border: 0; box-shadow: none; padding: 0; margin: 0; max-width: none; display: flex; flex-direction: column; gap: 12px; }
 .registrar-generales-container .rgp-paso { margin: 0; padding: 18px 22px; background: var(--t3); border: 1px solid var(--t7); border-radius: 16px; box-shadow: 0 1px 3px var(--t59); animation: rgp-entra .35s cubic-bezier(.2, .7, .3, 1) both; }
 .rgp-paso > header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--t65); }

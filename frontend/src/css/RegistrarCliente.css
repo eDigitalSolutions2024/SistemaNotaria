@@ -1,6 +1,6 @@
 /* Registrar cliente: alta a la izquierda, salas a la derecha, tablas abajo */
 .pant-registrar-cliente .ui-tarjeta { margin: 0; padding: 14px 18px; height: 100%; box-sizing: border-box; }
-.pant-registrar-cliente > .ui-head { max-width: 1536px; margin-left: auto; margin-right: auto; }
+.pant-registrar-cliente > .ui-head { max-width: none; margin-left: auto; margin-right: auto; }
 .pant-registrar-cliente .formulario-cliente, .pant-registrar-cliente .tabla-sala { min-width: 0; margin: 0; padding: 0; }
 .pant-registrar-cliente .tabla-sala { min-width: 430px; background: transparent; box-shadow: none; }
 @media (max-width: 900px) { .pant-registrar-cliente .tabla-sala { min-width: 0; } }

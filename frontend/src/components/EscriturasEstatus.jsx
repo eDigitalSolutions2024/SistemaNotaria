@@ -712,7 +712,7 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
   // regresa aquí (setPldOpen(false)) en vez de cerrar el Dialog completo.
   if (pldOpen) {
     return (
-      <div style={{ padding: 16, maxWidth: 1300, margin: '0 auto' }}>
+      <div style={{ padding: 16 }}>
         <ExpedientePLD row={row} sinPresentacion onClose={() => setPldOpen(false)} />
       </div>
     );

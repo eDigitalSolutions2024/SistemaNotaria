@@ -482,7 +482,11 @@ router.post("/", auth, async (req, res) => {
       createdAt: { $gte: start, $lte: end },
     });
 
-    if (count >= 2) {
+    // candado que el administrador puede liberar por usuario
+    const sinLimite = count >= 2
+      && (await Abogado.findById(req.user?.id).select('permisosEspeciales').lean())?.permisosEspeciales?.presupuestosSinLimite === true;
+
+    if (count >= 2 && !sinLimite) {
       return res.status(409).json({
         message:
           "Ya hiciste 2 presupuestos hoy con este cliente. Si necesitas modificarlo, acude con nosotros.",

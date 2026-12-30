@@ -288,3 +288,6 @@
   .exp-fila > :nth-child(2) { grid-area: 2 / 1 / 3 / -1; }
   .exp-resumen .exp-fila > button.MuiButton-root.MuiButton-root { grid-area: 1 / 2; }
 }
+
+/* números de escritura y protocolito de cada cliente */
+.exp-numeros em { font-style: normal; font-weight: 700; color: var(--t11); }

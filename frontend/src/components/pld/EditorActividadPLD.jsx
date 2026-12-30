@@ -7,7 +7,8 @@
 // tiene valores oficiales cargados, el select queda deshabilitado con un
 // mensaje explícito, nunca con opciones inventadas.
 import React from 'react';
-import { TextField, MenuItem, Alert, Paper, Grid, Typography } from '@mui/material';
+import { MenuItem, Alert, Paper, Grid, Typography } from '@mui/material';
+import Entrada from '../ui/Entrada';
 import { CAMPOS_POR_TIPO_FEP, TIPOS_FEP_SOPORTADOS } from './pldHelpers';
 
 function campoVacio(valor) {
@@ -33,7 +34,7 @@ export default function EditorActividadPLD({ tipoFEP, datosActividad, onChange, 
     const vacio = campoVacio(datosActividad?.[key]);
     return (
       <Grid key={key} size={{ xs: 12, sm: 6 }}>
-        <TextField
+        <Entrada
           select
           label={label}
           value={datosActividad?.[key] ?? ''}
@@ -54,7 +55,7 @@ export default function EditorActividadPLD({ tipoFEP, datosActividad, onChange, 
               {o.clave} — {o.descripcion}
             </MenuItem>
           ))}
-        </TextField>
+        </Entrada>
       </Grid>
     );
   };
@@ -66,7 +67,7 @@ export default function EditorActividadPLD({ tipoFEP, datosActividad, onChange, 
     const vacio = campoVacio(datosActividad?.[campo.key]);
     return (
       <Grid key={campo.key} size={{ xs: 12, sm: 6 }}>
-        <TextField
+        <Entrada
           label={campo.label}
           type={campo.tipo === 'number' ? 'number' : 'text'}
           value={datosActividad?.[campo.key] ?? ''}

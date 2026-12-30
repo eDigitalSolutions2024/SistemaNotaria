@@ -49,7 +49,7 @@ const MAX_BYTES = 30 * 1024 * 1024; // 30 MB por archivo
 const MAX_ARCHIVOS = 20;            // por lote
 
 const CATEGORIAS = [
-  'Escrituras (antecedente)', 'Identificación', 'CURP', 'Acta de nacimiento',
+  'Escrituras (antecedente)', 'Identificación', 'Foto del cliente', 'CURP', 'Acta de nacimiento',
   'Acta de matrimonio', 'Acta de defunción', 'Const. Sit. Fiscal', 'Contrato de fideicomiso', 'Documento migratorio', 'Plano y avalúo', 'Zonificación',
   'Predial', 'Agua', 'Luz', 'Poder', 'Constancias judiciales', 'Subdivisión',
   'Oficial', 'Comprobante de domicilio', 'Acta constitutiva',
@@ -420,8 +420,8 @@ router.get('/clientes', async (req, res) => {
     ]);
     const nombreUnico = new Set(cuentas.filter((x) => x.n === 1).map((x) => x._id));
     const [es, ps, docs, generales, solicitantes] = await Promise.all([
-      Escritura.find({ $or: [{ clienteId: { $in: ids } }, { cliente: { $in: ids.map(String) } }, { cliente: reNombres }] }).select('cliente clienteId abogado createdAt').lean(),
-      Protocolito.find({ $or: [{ clienteId: { $in: ids } }, { clienteId: null, cliente: reNombres }] }).select('clienteId cliente abogado createdAt').lean(),
+      Escritura.find({ $or: [{ clienteId: { $in: ids } }, { cliente: { $in: ids.map(String) } }, { cliente: reNombres }] }).select('numeroControl cliente clienteId abogado createdAt').lean(),
+      Protocolito.find({ $or: [{ clienteId: { $in: ids } }, { clienteId: null, cliente: reNombres }] }).select('numeroTramite clienteId cliente abogado createdAt').lean(),
       ExpedienteDocumento.find({ clienteId: { $in: ids }, anulado: false }).select('clienteId personaId categoria anulado createdAt').lean(),
       ClienteGeneral.find({ clienteId: { $in: ids }, dado_de_baja: { $ne: true } }).lean(),
       Compareciente.find({ clienteId: { $in: ids } }).lean(),
@@ -474,6 +474,8 @@ router.get('/clientes', async (req, res) => {
       clientes.push({
         ultimo,
         id: c._id, nombre: c.nombre, telefono: c.numero_telefono || '', servicio: c.servicio || '',
+        numerosEscritura: misEs.map((e) => e.numeroControl).filter(Boolean).sort((a, b) => b - a),
+        numerosProtocolito: misPs.map((p) => p.numeroTramite).filter(Boolean).sort((a, b) => b - a),
         escrituras: misEs.length, protocolitos: misPs.length, documentos: nDocs.get(c._id) || 0,
         ...datosPorCompletar(c._id),
         lista: listaDe(c._id),

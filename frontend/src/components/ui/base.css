@@ -1,5 +1,5 @@
 /* components/ui/base.css — apariencia común de las pantallas. */
-.ui-pantalla { max-width: 1600px; margin: 0 auto; color: var(--t11); }
+.ui-pantalla { width: 100%; max-width: none; margin: 0 auto; color: var(--t11); }
 
 .ui-head {
   display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between;
@@ -460,7 +460,7 @@ button.ui-panel-item.clic:not(:disabled):hover { background: var(--t5); box-shad
 .ui-clientes td small { white-space: nowrap; }
 
 /* un poco de aire a los lados de las pantallas */
-.ui-pantalla { box-sizing: border-box; padding-left: 32px; padding-right: 32px; }
+.ui-pantalla { box-sizing: border-box; padding-left: 4px; padding-right: 4px; }
 
 /* el buscador general de una barra va primero y ancho */
 .ui-una-fila > .ui-campo.ui-buscar { order: -1; flex-grow: 2.3 !important; }

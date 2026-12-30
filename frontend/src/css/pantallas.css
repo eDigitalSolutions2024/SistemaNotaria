@@ -10,7 +10,7 @@
 
 /* ── base de las pantallas anteriores ── */
 .contenido .pant { color: var(--t11); }
-.contenido .pant > .ui-head { max-width: 1536px; margin: 0 auto 14px; padding: 14px 20px; }
+.contenido .pant > .ui-head { max-width: none; margin: 0 auto 14px; padding: 14px 20px; }
 .contenido .pant .form-control, .contenido .pant .form-select { border-radius: 10px; border-color: var(--t7); min-height: 38px; }
 .contenido .pant .form-control:focus, .contenido .pant .form-select:focus { border-color: var(--t8); box-shadow: 0 0 0 3px var(--t161); }
 .contenido .pant .btn { border-radius: 10px; font-weight: 600; }
@@ -23,24 +23,24 @@
 .contenido .pant .rdt_TableCol { font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--t10); }
 
 /* ── Registrar cliente: formulario compacto junto a las salas ── */
-.pant-registrar-cliente .contenedor-formulario-y-abogados { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); gap: 14px; align-items: stretch; max-width: 1536px; margin: 0 auto; }
+.pant-registrar-cliente .contenedor-formulario-y-abogados { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); gap: 14px; align-items: stretch; max-width: none; margin: 0 auto; }
 .pant-registrar-cliente .tabla-clientes, .pant-registrar-cliente .tabla-abogados { grid-column: 1 / -1; margin: 0; min-width: 0; }
 /* las casillas se quedan visibles: son lo que se puede marcar */
 
 
 /* ── Abogados ── */
-.pant-registrar-abogado > .ui-head, .pant-registrar-abogado > .abg { max-width: 1536px; width: 100%; box-sizing: border-box; margin-left: auto; margin-right: auto; }
+.pant-registrar-abogado > .ui-head, .pant-registrar-abogado > .abg { max-width: none; width: 100%; box-sizing: border-box; margin-left: auto; margin-right: auto; }
 
 /* ── Datos generales (registrar y consultar) ── */
-.pant-registrar-generales .registrar-generales-container, .pant-consultar-generales .consultar-generales-container { background: transparent !important; padding: 0 !important; margin: 0 auto !important; max-width: 1100px !important; min-height: 0 !important; box-shadow: none; }
+.pant-registrar-generales .registrar-generales-container, .pant-consultar-generales .consultar-generales-container { background: transparent !important; padding: 0 !important; margin: 0 auto !important; max-width: none !important; min-height: 0 !important; box-shadow: none; }
 .pant-registrar-generales .registrar-generales-container > h2, .pant-consultar-generales .consultar-generales-container > h2 { display: none; }
-.pant-registrar-generales > .ui-head, .pant-consultar-generales > .ui-head { max-width: 1100px; }
+.pant-registrar-generales > .ui-head, .pant-consultar-generales > .ui-head { max-width: none; }
 .pant-registrar-generales .registrar-generales-container button.guia-boton-inicio { border-width: 1px; border-radius: 12px; padding: 9px 16px; font-size: .95rem; margin: 0 0 12px; }
 .pant-consultar-generales .consultar-generales-container > div { border-radius: 14px; }
 
 /* ── Protocolito y Escrituras: menos alto arriba para ver más registros ── */
 .pant-protocolito .protocolito-title-wrap, .pant-Escrituras .escritura-title-wrap { display: none; }
-.pant-protocolito .protocolito-container, .pant-Escrituras > div:not(.ui-head) { padding: 0 !important; max-width: 1536px; margin: 0 auto; }
+.pant-protocolito .protocolito-container, .pant-Escrituras > div:not(.ui-head) { padding: 0 !important; max-width: none; margin: 0 auto; }
 .pant-protocolito .protocolito-volumen-banner, .pant-Escrituras .escritura-folio-banner { padding: 7px 14px; margin: 0 0 8px; min-height: 0; border-radius: 12px; }
 .pant-protocolito .protocolito-volumen-numero, .pant-Escrituras .escritura-folio-numero { font-size: 1.05rem; padding: 0 8px; }
 .pant-protocolito .protocolito-volumen-banner-txt, .pant-Escrituras .escritura-folio-banner-txt { font-size: .88rem; }
@@ -64,7 +64,7 @@
 .pant-Escrituras .MuiDataGrid-cell textarea { max-height: 44px; overflow-y: auto !important; }
 
 /* ── Recibos ── */
-.pant-recibos-consultar > div:not(.ui-head) { max-width: 1536px; margin: 0 auto; }
+.pant-recibos-consultar > div:not(.ui-head) { max-width: none; margin: 0 auto; }
 
 /* ── Presupuesto, calendario, PLD y gestiones: encabezado propio como tarjeta ── */
 .pant-presupuesto .pres-header, .pant-calendario .cal-header { background: var(--t3); border: 1px solid var(--t7); border-radius: 14px; box-shadow: 0 1px 3px var(--t59); padding: 12px 20px; margin-bottom: 12px; align-items: center !important; }
@@ -92,7 +92,7 @@
 .pant-Escrituras .MuiDataGrid-cell .btn.btn-danger { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
 .pant-Escrituras .MuiDataGrid-cell .btn.btn-danger:hover:not(:disabled) { background: #fee2e2; }
 
-.pant-recibo > .ui-head { max-width: 1536px; margin-left: auto; margin-right: auto; }
+.pant-recibo > .ui-head { max-width: none; margin-left: auto; margin-right: auto; }
 
 /* Protocolito y Escrituras: los 10 renglones llenan la pantalla, sin hueco abajo ni barra */
 .contenido .pant-protocolito > .ui-head, .contenido .pant-Escrituras > .ui-head { padding: 8px 16px; margin-bottom: 8px; }
@@ -108,7 +108,7 @@
 }
 
 /* ── Gestiones especiales (Cervecería y Controladora) y sus ventanas ── */
-.pant-gestion { max-width: 1536px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.pant-gestion { width: 100%; max-width: none; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 .contenido .pant.pant-gestion > .ui-head { width: 100%; margin: 0; }
 .gestion-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .contenido .gestion-tabla.ui-table th { padding: 8px 8px; white-space: nowrap; }

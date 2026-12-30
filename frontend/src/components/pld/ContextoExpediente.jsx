@@ -3,7 +3,8 @@
 // de la escritura, clasificación a mano y personas del expediente.
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { Alert, Box, Button, Collapse, MenuItem, Paper, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Collapse, MenuItem, Paper, Typography } from '@mui/material';
+import Entrada from '../ui/Entrada';
 import AvisoRiesgoCliente from '../AvisoRiesgoCliente';
 import { MotivoCambio, MOTIVO_VACIO, motivoCompleto } from '../HistorialExpediente';
 
@@ -88,12 +89,12 @@ export default function ContextoExpediente({ aviso, puedeEditar, onCambio }) {
       )}
 
       <Collapse in={panel === 'clasificar'} unmountOnExit>
-        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1.5 }}>
-          <TextField select size="small" label="Actividad" value={inciso} onChange={(e) => setInciso(e.target.value)} sx={{ minWidth: 280, flex: 1 }}>
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'flex-end', mt: 1.5 }}>
+          <Entrada select size="small" label="Actividad" value={inciso} onChange={(e) => setInciso(e.target.value)} sx={{ minWidth: 280, flex: 1 }}>
             {c.opciones.map((o) => <MenuItem key={o.id} value={o.id}>{o.nombre}</MenuItem>)}
             {c.puedeNoAplica && <MenuItem value="NO_APLICA">No es actividad vulnerable (no aplica)</MenuItem>}
-          </TextField>
-          <TextField size="small" label="Motivo (obligatorio)" value={motivo} onChange={(e) => setMotivo(e.target.value)} sx={{ minWidth: 240, flex: 1 }} />
+          </Entrada>
+          <Entrada size="small" label="Motivo (obligatorio)" value={motivo} onChange={(e) => setMotivo(e.target.value)} sx={{ minWidth: 240, flex: 1 }} />
           <Button size="small" variant="contained" disabled={ocupado || !inciso || !motivo.trim()} onClick={clasificar}>Guardar clasificación</Button>
         </Box>
       </Collapse>

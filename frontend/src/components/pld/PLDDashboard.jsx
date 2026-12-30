@@ -13,10 +13,11 @@
 // sin acoplarse a un catálogo que todavía no existe.
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
-  Box, Paper, Stack, Typography, Chip, TextField, MenuItem, Button,
+  Box, Paper, Stack, Typography, Chip, MenuItem, Button,
   IconButton, Menu, Alert, CircularProgress, Tooltip, Dialog, DialogContent,
   DialogTitle, DialogActions, Collapse, Badge,
 } from '@mui/material';
+import Entrada from '../ui/Entrada';
 import { DataGrid } from '@mui/x-data-grid';
 import { ThemeProvider } from '@mui/material/styles';
 import { esES } from '@mui/x-data-grid/locales';
@@ -481,14 +482,14 @@ export default function PLDDashboard() {
 
         {/* Filtros */}
         <Paper variant="outlined" sx={{ p: 1.5, mb: 2 }}>
-          <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap alignItems="center">
-            <TextField
+          <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap alignItems="flex-end">
+            <Entrada
               label="Búsqueda instantánea" size="small" value={filtrosInput.q}
               onChange={(e) => actualizarFiltro('q', e.target.value)}
               sx={{ minWidth: 220 }}
               placeholder="Núm. control, actividad, responsable, folio…"
             />
-            <TextField
+            <Entrada
               select label="Estado" size="small" value={filtrosInput.estado}
               onChange={(e) => actualizarFiltro('estado', e.target.value)}
               sx={{ minWidth: 170 }}
@@ -497,7 +498,7 @@ export default function PLDDashboard() {
               {ESTADOS_AVISO.map((e) => (
                 <MenuItem key={e} value={e}>{estadoMeta(e).label}</MenuItem>
               ))}
-            </TextField>
+            </Entrada>
             <Badge badgeContent={filtrosAvanzadosActivos} color="primary">
               <Button
                 size="small"
@@ -513,39 +514,39 @@ export default function PLDDashboard() {
           </Stack>
 
           <Collapse in={masFiltros}>
-            <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap alignItems="center" sx={{ pt: 1.5, mt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
-              <TextField
+            <Stack direction="row" spacing={1.25} flexWrap="wrap" useFlexGap alignItems="flex-end" sx={{ pt: 1.5, mt: 1.5, borderTop: '1px solid', borderColor: 'divider' }}>
+              <Entrada
                 label="Desde" type="date" size="small" InputLabelProps={{ shrink: true }}
                 value={filtrosInput.desde} onChange={(e) => actualizarFiltro('desde', e.target.value)}
               />
-              <TextField
+              <Entrada
                 label="Hasta" type="date" size="small" InputLabelProps={{ shrink: true }}
                 value={filtrosInput.hasta} onChange={(e) => actualizarFiltro('hasta', e.target.value)}
               />
-              <TextField
+              <Entrada
                 label="Tipo de acto" size="small" value={filtrosInput.tipoActo}
                 onChange={(e) => actualizarFiltro('tipoActo', e.target.value)}
                 sx={{ minWidth: 170 }}
               />
-              <TextField
+              <Entrada
                 label="Núm. de escritura" type="number" size="small" value={filtrosInput.numeroControl}
                 onChange={(e) => actualizarFiltro('numeroControl', e.target.value)}
                 sx={{ minWidth: 150 }}
               />
-              <TextField
+              <Entrada
                 label="Nombre del cliente o compareciente" size="small" value={filtrosInput.compareciente}
                 onChange={(e) => actualizarFiltro('compareciente', e.target.value)}
                 sx={{ minWidth: 270 }}
               />
               {[['montoMin', 'Monto desde ($)'], ['montoMax', 'Monto hasta ($)']].map(([campo, etiqueta]) => (
-                <TextField
+                <Entrada
                   key={campo} label={etiqueta} type="number" size="small" value={filtrosInput[campo]}
                   inputProps={{ min: 0 }} onChange={(e) => actualizarFiltro(campo, e.target.value)}
                   sx={{ width: 160 }}
                 />
               ))}
               {puedeVerTodo && (
-                <TextField
+                <Entrada
                   label="Abogado responsable" size="small" value={filtrosInput.abogado}
                   onChange={(e) => actualizarFiltro('abogado', e.target.value)}
                   sx={{ minWidth: 170 }}

@@ -7,8 +7,9 @@ import { io } from 'socket.io-client';
 import { DataGrid } from '@mui/x-data-grid';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
-  Button, TextField, Menu, MenuItem, Chip
+  Button, Menu, MenuItem, Chip
 } from '@mui/material';
+import Entrada from './ui/Entrada';
 
 import { useAuth } from '../auth/AuthContext';
 import { renderAsync as renderDocxAsync } from 'docx-preview';
@@ -2889,7 +2890,7 @@ if (sugerido != null) {
           {/* Testamento - Horas */}
           {isTestamentoTipo(newRow.tipoTramite) && (
             <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <TextField
+              <Entrada
                 label="Hora inicio (HH:mm)"
                 size="small"
                 placeholder="HH:mm"
@@ -2897,7 +2898,7 @@ if (sugerido != null) {
                 onChange={(e) => setNewHoraInicio(e.target.value)}
                 inputProps={{ inputMode: 'numeric', pattern: '[0-2][0-9]:[0-5][0-9]' }}
               />
-              <TextField
+              <Entrada
                 label="Hora fin (HH:mm)"
                 size="small"
                 placeholder="HH:mm"
@@ -3460,7 +3461,7 @@ if (sugerido != null) {
           {/* Testamento - Horas */}
           {isTestamentoTipo(drafts[editingId]?.tipoTramite) && (
             <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <TextField
+              <Entrada
                 label="Hora inicio (HH:mm)"
                 size="small"
                 placeholder="HH:mm"
@@ -3468,7 +3469,7 @@ if (sugerido != null) {
                 onChange={(e) => onChangeDraft(editingId, 'horaLecturaInicio', e.target.value)}
                 inputProps={{ inputMode: 'numeric', pattern: '[0-2][0-9]:[0-5][0-9]' }}
               />
-              <TextField
+              <Entrada
                 label="Hora fin (HH:mm)"
                 size="small"
                 placeholder="HH:mm"

@@ -1,7 +1,8 @@
 // frontend/src/pages/MainPage.jsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
-import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, MenuItem } from '@mui/material';
+import { Dialog, DialogTitle, DialogContent, DialogActions, Button, MenuItem } from '@mui/material';
+import Entrada from '../components/ui/Entrada';
 import './MainPage.css';
 
 // MUI Icons
@@ -791,7 +792,7 @@ function AuthedApp() {
         <DialogTitle>{editandoModuloId ? 'Editar módulo' : 'Nuevo módulo'}</DialogTitle>
         <DialogContent dividers>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 6 }}>
-            <TextField
+            <Entrada
               label="Nombre del cliente"
               size="small"
               value={nuevoModuloNombre}
@@ -799,7 +800,7 @@ function AuthedApp() {
               placeholder="Ej. Casino, Del Río…"
               autoFocus
             />
-            <TextField
+            <Entrada
               select
               label="Quién lo puede ver"
               size="small"
@@ -808,7 +809,7 @@ function AuthedApp() {
             >
               <MenuItem value="admin">Solo administrador</MenuItem>
               <MenuItem value="todos">Todo el staff</MenuItem>
-            </TextField>
+            </Entrada>
             {nuevoModuloError && (
               <div style={{ fontSize: 13, color: '#b4232c' }}>{nuevoModuloError}</div>
             )}

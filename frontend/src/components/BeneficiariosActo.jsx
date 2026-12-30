@@ -4,12 +4,14 @@
 // <form> de la página.
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { Alert, Box, Button, Chip, Paper, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Paper, Typography } from '@mui/material';
+import Entrada from './ui/Entrada';
 import API_URL from '../api';
 import PersonaForm, { crearPersonaVacia, personaDesdeRegistro } from './PersonaForm';
 import { MotivoCambio, MOTIVO_VACIO, motivoCompleto, textoUltimoCambio, HistorialExpediente } from './HistorialExpediente';
 import { pedirTexto } from './ui/dialogos';
 import Selector from './ui/Selector';
+import Boton from './ui/Boton';
 
 const TIPOS = { HEREDERO: 'Heredero', LEGATARIO: 'Legatario', FIDEICOMISARIO: 'Fideicomisario', OTRO: 'Otro' };
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
@@ -125,11 +127,11 @@ export default function BeneficiariosActo({ clienteId, version = 0 }) {
         </Box>
       ))}
 
-      <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mt: 1.5 }}>
-        <TextField size="small" label="Nombre del beneficiario" value={nuevo.nombre} onChange={(e) => setNuevo((n) => ({ ...n, nombre: e.target.value }))} sx={{ flex: '1 1 260px' }} />
+      <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'flex-end', mt: 1.5 }}>
+        <Entrada size="small" label="Nombre del beneficiario" value={nuevo.nombre} onChange={(e) => setNuevo((n) => ({ ...n, nombre: e.target.value }))} sx={{ flex: '1 1 260px' }} />
         <Selector label="Tipo" placeholder="Elija…" value={nuevo.tipo_beneficiario} onChange={(v) => setNuevo((x) => ({ ...x, tipo_beneficiario: v }))} sx={{ width: 200 }}
           opciones={Object.entries(TIPOS).map(([valor, texto]) => ({ valor, texto }))} />
-        <Button variant="contained" onClick={agregar} disabled={guardando}>Anotar beneficiario</Button>
+        <Boton tipo="primario" grande onClick={agregar} disabled={guardando}>Anotar beneficiario</Boton>
       </Box>
 
       {mensaje && <Alert severity={mensaje.severidad} sx={{ mt: 1.5 }}>{mensaje.texto}</Alert>}

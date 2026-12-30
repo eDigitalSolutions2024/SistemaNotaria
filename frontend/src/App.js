@@ -18,6 +18,8 @@ import './components/ui/scroll.css';
 import './components/ui/mayusculas';
 import './css/tema-colores.css';
 import './css/tema-cafe.css';
+import './css/campos.css';
+import './css/login-cafe.css';
 import useTema from './components/ui/useTema';
 
 // textos de tablas en español y el mismo pie de página en todas

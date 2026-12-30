@@ -400,8 +400,9 @@ router.post('/', auth, async (req, res) => {
   }
 });
 
-// ── Foto de identificación (opcional) ─────────────────────────────────────────
-// Se guarda como documento "Identificación" de la persona en el expediente
+// ── Foto del cliente (opcional) ───────────────────────────────────────────────
+// La de la persona se guarda como "Foto del cliente" (no cuenta como identificación);
+// la de un Beneficiario Controlador es su "Identificación" en el expediente
 // digital del cliente. La puede subir quien registra datos generales (también
 // recepción y protocolito, que no tienen acceso al expediente digital).
 const subirFoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } }).single('foto');
@@ -445,20 +446,20 @@ router.post('/:id/identificacion', auth, (req, res) => {
       await ExpedienteDocumento.create({
         clienteId: registro.clienteId, carpeta, control: null,
         personaId: String(bc ? bc._id : registro._id), personaNombre,
-        lote: crypto.randomUUID(), loteNota: 'Registro de datos generales', categoria: 'Identificación',
-        nombreOriginal: `identificacion.${tipo.ext}`, archivo, mime: tipo.mime, bytes: req.file.size,
+        lote: crypto.randomUUID(), loteNota: 'Registro de datos generales', categoria: bc ? 'Identificación' : 'Foto del cliente',
+        nombreOriginal: `${bc ? 'identificacion' : 'foto-cliente'}.${tipo.ext}`, archivo, mime: tipo.mime, bytes: req.file.size,
         sha256: crypto.createHash('sha256').update(req.file.buffer).digest('hex'),
         subidoPorId: req.user?.id != null ? Number(req.user.id) : null, subidoPorNombre: req.user?.nombre || '',
       });
       await registrar(req, {
         accion: 'DIGITALIZAR_EXPEDIENTE', entidad: 'Cliente', entidadId: registro.clienteId,
-        detalle: `Foto de identificación de "${personaNombre}" (cliente #${registro.clienteId})`,
+        detalle: `${bc ? 'Foto de identificación' : 'Foto del cliente'} de "${personaNombre}" (cliente #${registro.clienteId})`,
       });
       res.status(201).json({ ok: true });
     } catch (error) {
       if (ruta) fs.unlink(ruta, () => {});
       console.error('Error al guardar la identificación:', error);
-      res.status(500).json({ message: 'Error al guardar la foto de identificación' });
+      res.status(500).json({ message: 'Error al guardar la foto' });
     }
   });
 });

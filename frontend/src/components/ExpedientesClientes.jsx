@@ -274,7 +274,13 @@ export default function ExpedientesClientes({ clienteInicial = null, personaInic
                     </span>
                   </span>
                   {lista && <b>{lista}</b>}
-                  <small>Cliente #{c.id} · {c.escrituras} escritura(s) · {c.protocolitos} protocolito(s) · {c.documentos} doc.</small>
+                  <small>Cliente #{c.id} · {c.documentos} doc.</small>
+                  {[['Escritura', c.numerosEscritura, c.escrituras], ['Protocolito', c.numerosProtocolito, c.protocolitos]].map(([tipo, numeros = [], total]) => total > 0 && (
+                    <small key={tipo} className="exp-numeros" title={numeros.map((n) => `#${n}`).join(', ')}>
+                      {tipo}{total > 1 ? 's' : ''} {numeros.length ? <em>{numeros.slice(0, 6).map((n) => `#${n}`).join(', ')}{numeros.length > 6 ? ` y ${numeros.length - 6} más` : ''}</em> : `(${total})`}
+                    </small>
+                  ))}
+                  {!c.escrituras && !c.protocolitos && <small>Sin trámites todavía</small>}
                   {c.ultimo > 0 && <small>Último movimiento: {new Date(c.ultimo).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })}</small>}
                 </button>
               );

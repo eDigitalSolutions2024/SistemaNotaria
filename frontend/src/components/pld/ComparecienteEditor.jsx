@@ -5,7 +5,8 @@
 // autoritativa sigue siendo Backend/pld/generadorXML.js al momento real de
 // generar el XML.
 import React from 'react';
-import { Paper, Grid, TextField, MenuItem, Button, Typography } from '@mui/material';
+import { Paper, Grid, MenuItem, Button, Typography } from '@mui/material';
+import Entrada from '../ui/Entrada';
 
 export const COMPARECIENTE_VACIO = {
   tipoPersona: 'FISICA',
@@ -46,14 +47,14 @@ export default function ComparecienteEditor({ compareciente, index, rolesDisponi
     <Paper variant="outlined" sx={{ p: 1.5, mb: 1.5 }}>
       <Grid container spacing={1.5}>
         <Grid size={{ xs: 6, sm: 3 }}>
-          <TextField select label="Tipo de persona" value={compareciente.tipoPersona} onChange={set('tipoPersona')}
+          <Entrada select label="Tipo de persona" value={compareciente.tipoPersona} onChange={set('tipoPersona')}
             fullWidth size="small" disabled={disabled}>
             <MenuItem value="FISICA">Física</MenuItem>
             <MenuItem value="MORAL">Moral</MenuItem>
-          </TextField>
+          </Entrada>
         </Grid>
         <Grid size={{ xs: 6, sm: 3 }}>
-          <TextField select label="Rol *" value={compareciente.rol} onChange={set('rol')}
+          <Entrada select label="Rol *" value={compareciente.rol} onChange={set('rol')}
             fullWidth size="small" disabled={disabled}
             error={campoRequerido(compareciente.rol)}
             helperText={campoRequerido(compareciente.rol) ? 'Requerido' : ' '}>
@@ -61,10 +62,10 @@ export default function ComparecienteEditor({ compareciente, index, rolesDisponi
             {rolesDisponibles.map((r) => (
               <MenuItem key={r.value} value={r.value}>{r.label}</MenuItem>
             ))}
-          </TextField>
+          </Entrada>
         </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
-          <TextField select label="Nacionalidad *" value={compareciente.nacionalidad || ''} onChange={set('nacionalidad')}
+          <Entrada select label="Nacionalidad *" value={compareciente.nacionalidad || ''} onChange={set('nacionalidad')}
             fullWidth size="small" disabled={disabled || opcionesPais.length === 0}
             error={campoRequerido(compareciente.nacionalidad)}
             helperText={
@@ -75,19 +76,19 @@ export default function ComparecienteEditor({ compareciente, index, rolesDisponi
             {opcionesPais.map((o) => (
               <MenuItem key={o.clave} value={o.clave}>{o.clave} — {o.descripcion}</MenuItem>
             ))}
-          </TextField>
+          </Entrada>
         </Grid>
 
         {esMoral ? (
           <>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField label="Denominación o razón social *" value={compareciente.denominacionRazon || ''}
+              <Entrada label="Denominación o razón social *" value={compareciente.denominacionRazon || ''}
                 onChange={set('denominacionRazon')} fullWidth size="small" disabled={disabled}
                 error={campoRequerido(compareciente.denominacionRazon)}
                 helperText={campoRequerido(compareciente.denominacionRazon) ? 'Requerido' : ' '} />
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField label={`Giro mercantil (7 dígitos)${esSimple ? '' : ' *'}`} value={compareciente.giroMercantil || ''}
+              <Entrada label={`Giro mercantil (7 dígitos)${esSimple ? '' : ' *'}`} value={compareciente.giroMercantil || ''}
                 onChange={set('giroMercantil')} fullWidth size="small" disabled={disabled}
                 error={!esSimple && campoRequerido(compareciente.giroMercantil)}
                 helperText={!esSimple && campoRequerido(compareciente.giroMercantil) ? 'Requerido para este rol' : ' '} />
@@ -96,45 +97,45 @@ export default function ComparecienteEditor({ compareciente, index, rolesDisponi
         ) : (
           <>
             <Grid size={{ xs: 12, sm: 4 }}>
-              <TextField label="Nombre *" value={compareciente.nombre || ''} onChange={set('nombre')}
+              <Entrada label="Nombre *" value={compareciente.nombre || ''} onChange={set('nombre')}
                 fullWidth size="small" disabled={disabled}
                 error={campoRequerido(compareciente.nombre)}
                 helperText={campoRequerido(compareciente.nombre) ? 'Requerido' : ' '} />
             </Grid>
             <Grid size={{ xs: 6, sm: 4 }}>
-              <TextField label="Apellido paterno *" value={compareciente.apellidoPaterno || ''} onChange={set('apellidoPaterno')}
+              <Entrada label="Apellido paterno *" value={compareciente.apellidoPaterno || ''} onChange={set('apellidoPaterno')}
                 fullWidth size="small" disabled={disabled}
                 error={campoRequerido(compareciente.apellidoPaterno)}
                 helperText={campoRequerido(compareciente.apellidoPaterno) ? 'Requerido' : ' '} />
             </Grid>
             <Grid size={{ xs: 6, sm: 4 }}>
-              <TextField label="Apellido materno *" value={compareciente.apellidoMaterno || ''} onChange={set('apellidoMaterno')}
+              <Entrada label="Apellido materno *" value={compareciente.apellidoMaterno || ''} onChange={set('apellidoMaterno')}
                 fullWidth size="small" disabled={disabled}
                 error={campoRequerido(compareciente.apellidoMaterno)}
                 helperText={campoRequerido(compareciente.apellidoMaterno) ? 'Requerido' : ' '} />
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField label={`Actividad económica (7 dígitos)${esSimple ? '' : ' *'}`} value={compareciente.actividadEconomica || ''}
+              <Entrada label={`Actividad económica (7 dígitos)${esSimple ? '' : ' *'}`} value={compareciente.actividadEconomica || ''}
                 onChange={set('actividadEconomica')} fullWidth size="small" disabled={disabled}
                 error={!esSimple && campoRequerido(compareciente.actividadEconomica)}
                 helperText={!esSimple && campoRequerido(compareciente.actividadEconomica) ? 'Requerido para este rol' : ' '} />
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
-              <TextField label="Fecha nacimiento (DD/MM/AAAA)" value={compareciente.fechaNacimiento || ''}
+              <Entrada label="Fecha nacimiento (DD/MM/AAAA)" value={compareciente.fechaNacimiento || ''}
                 onChange={set('fechaNacimiento')} fullWidth size="small" disabled={disabled} helperText=" " />
             </Grid>
           </>
         )}
 
         <Grid size={{ xs: 6, sm: 3 }}>
-          <TextField label="RFC" value={compareciente.rfc || ''} onChange={set('rfc')}
+          <Entrada label="RFC" value={compareciente.rfc || ''} onChange={set('rfc')}
             fullWidth size="small" disabled={disabled}
             error={!rfcValido}
             helperText={!rfcValido ? `Formato no coincide con RFC ${esMoral ? 'moral' : 'físico'}` : ' '} />
         </Grid>
         {!esMoral && (
           <Grid size={{ xs: 6, sm: 3 }}>
-            <TextField label="CURP" value={compareciente.curp || ''} onChange={set('curp')}
+            <Entrada label="CURP" value={compareciente.curp || ''} onChange={set('curp')}
               fullWidth size="small" disabled={disabled}
               error={!curpValido}
               helperText={!curpValido ? 'Formato de CURP no válido' : ' '} />

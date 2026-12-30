@@ -220,7 +220,7 @@
 
 /* ── Ventana de estatus ── */
 .esc-est-cuerpo.MuiDialogContent-root { padding: 0; background: var(--t5); height: 78vh; }
-.esc-est { padding: 0 20px 20px; max-width: 1100px; margin: 0 auto; font-size: .9rem; }
+.esc-est { padding: 0 20px 20px; max-width: none; margin: 0 auto; font-size: .9rem; }
 .esc-est [hidden] { display: none !important; }
 .esc-est > div:not(.esc-est-cab) { display: flex; flex-direction: column; gap: 12px; }
 .esc-est-cab { position: sticky; top: 0; z-index: 3; display: flex; flex-direction: column; gap: 12px; padding: 16px 0 12px; background: var(--t5); }
@@ -284,7 +284,7 @@
 
 /* ── Ventana de estatus ── */
 .esc-est-cuerpo.MuiDialogContent-root { padding: 0; background: var(--t5); }
-.esc-est { padding: 0 18px 18px; max-width: 1100px; margin: 0 auto; font-size: .9rem; }
+.esc-est { padding: 0 18px 18px; max-width: none; margin: 0 auto; font-size: .9rem; }
 .esc-est-cab { position: sticky; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0 10px; background: var(--t5); }
 .esc-est h2 { margin: 0; font-size: 1.2rem; font-weight: 700; color: var(--t11); }
 .esc-est h3 { font-size: .98rem !important; font-weight: 700; color: var(--t11); margin-bottom: 8px; }

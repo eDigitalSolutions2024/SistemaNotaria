@@ -1,9 +1,8 @@
-// Foto opcional de la identificación (frente y reverso): con la cámara del equipo
-// (Surface: trasera o frontal) o subiendo un archivo de imagen.
+// Foto opcional: de la identificación (frente y reverso) o, con `delCliente`, de la persona.
+// Con la cámara del equipo (Surface: trasera o frontal) o subiendo un archivo de imagen.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
 
-const MAX_FOTOS = 2;
 const MAX_BYTES = 10 * 1024 * 1024;
 
 const boton = {
@@ -11,7 +10,8 @@ const boton = {
   background: "var(--t3)", color: "var(--t8)", fontWeight: 600, cursor: "pointer",
 };
 
-export default function FotoIdentificacion({ fotos = [], onChange }) {
+export default function FotoIdentificacion({ fotos = [], onChange, delCliente }) {
+  const MAX_FOTOS = delCliente ? 1 : 2;
   const [abierta, setAbierta] = useState(false);
   const [camaras, setCamaras] = useState([]);
   const [camaraId, setCamaraId] = useState("");
@@ -129,15 +129,15 @@ export default function FotoIdentificacion({ fotos = [], onChange }) {
 
   return (
     <div style={{ marginTop: 16, padding: 16, border: "1px dashed var(--t14)", borderRadius: 10 }}>
-      <strong>Foto de identificación (opcional)</strong>
+      <strong>{delCliente ? "Foto del cliente" : "Foto de identificación"} (opcional)</strong>
       <div style={{ fontSize: 13, color: "var(--t10)", margin: "4px 0 12px" }}>
-        Hasta {MAX_FOTOS} imágenes, por ejemplo frente y reverso.
+        {delCliente ? "Una foto de la persona que se está registrando." : "Hasta 2 imágenes, por ejemplo frente y reverso."}
       </div>
 
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         {fotos.map((f, i) => (
           <div key={f.url} style={{ textAlign: "center" }}>
-            <img src={f.url} alt={`Identificación ${i + 1}`} style={{ width: 220, height: 140, objectFit: "contain", background: "var(--t48)", borderRadius: 8, display: "block" }} />
+            <img src={f.url} alt={delCliente ? "Foto del cliente" : `Identificación ${i + 1}`} style={{ width: 220, height: 140, objectFit: "contain", background: "var(--t48)", borderRadius: 8, display: "block" }} />
             <button type="button" style={{ ...boton, borderColor: "#dc2626", color: "#dc2626", marginTop: 6, padding: "6px 12px" }} onClick={() => quitar(i)}>
               Quitar
             </button>

@@ -2,6 +2,9 @@
 import Grow from '@mui/material/Grow';
 
 export const ventanas = {
+  // campos y botones miden lo mismo en todas las pantallas
+  MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 10, '&.MuiInputBase-sizeSmall:not(.MuiInputBase-multiline)': { minHeight: 38 } } } },
+  MuiButton: { styleOverrides: { root: { borderRadius: 10, textTransform: 'none', fontWeight: 600, lineHeight: 1.4 }, sizeSmall: { minHeight: 30 }, sizeMedium: { minHeight: 38 } } },
   // los globos de MUI con el mismo aspecto que Globos.jsx
   MuiTooltip: {
     defaultProps: { arrow: true },

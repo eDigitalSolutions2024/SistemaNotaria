@@ -1,0 +1,8 @@
+/* Campos sueltos (HTML y Bootstrap) con la misma medida y forma que los de components/ui. */
+.main-layout .form-control:not(textarea):not(.form-control-sm), .main-layout .form-select:not(.form-select-sm),
+.MuiDialog-root .form-control:not(textarea):not(.form-control-sm), .MuiDialog-root .form-select:not(.form-select-sm) { min-height: 38px; }
+.main-layout .form-control, .main-layout .form-select, .MuiDialog-root .form-control, .MuiDialog-root .form-select { border-radius: 10px; }
+:where(.contenido, .MuiDialog-root) :where(input:not([type]), input[type='text'], input[type='number'], input[type='date'], input[type='time'], input[type='email'], input[type='tel'], select):where(:not(.MuiInputBase-input):not(.MuiSelect-nativeInput)) {
+  box-sizing: border-box; min-height: 38px; border-radius: 10px;
+}
+:where(.contenido, .MuiDialog-root) :where(textarea:not(.MuiInputBase-input)) { border-radius: 10px; }
