@@ -22,7 +22,7 @@ import ExpedientePLD from './pld/ExpedientePLD';
 import { listarAvisos } from './pld/pldApi';
 import { estadoMeta, puedeAccederPLD } from './pld/pldHelpers';
 import CustodiaControl from './custodia/CustodiaControl';
-import { confirmar } from './ui/dialogos';
+import { confirmar, avisar } from './ui/dialogos';
 import Selector from './ui/Selector';
 import Boton from './ui/Boton';
 import SelectorCliente, { ClienteElegido } from './SelectorCliente';
@@ -931,9 +931,6 @@ function isNewTestamentoValid(tipo, hi, hf) {
 function getNewFormErrors({ newRow, newVolumen, newFolioDesde, newFolioHasta, newHoraInicio, newHoraFin }) {
   const errors = [];
   if (!isNewCoreComplete(newRow)) errors.push('Tipo de trámite, Cliente, Fecha y Abogado son obligatorios.');
-  if (newFolioDesde && Number(newFolioDesde) === Number(newFolioHasta)) {
-    errors.push('Folios inválidos: "Folio desde" y "Folio hasta" no pueden ser el mismo número.');
-  }
   if (!isNewFoliosValid(newVolumen, newFolioDesde, newFolioHasta)) {
   errors.push(
   `Si registras folios: Volumen, “Desde” y “Hasta” son obligatorios y deben estar dentro del rango utilizable ${FIRST_USABLE_FOLIO} a ${LAST_USABLE_FOLIO} (no se usan 1, 2, ${LAST_USABLE_FOLIO + 1}, ${LAST_USABLE_FOLIO + 2}).`
@@ -1609,6 +1606,12 @@ const openPresupuestoPicker = async (target) => {
 }
 
 
+  // 🔒 mismo folio en ambos: ventana que explica qué corregir
+  if (newFolioDesde && Number(newFolioDesde) === Number(newFolioHasta)) {
+    const n = Number(newFolioDesde);
+    return avisar(`Folios inválidos: puso ${n} en "Folio desde" y también en "Folio hasta". No pueden ser el mismo número. En "Folio hasta" escriba el último folio que ocupa la escritura, por ejemplo ${n + 1}.`);
+  }
+
   const errs = getNewFormErrors({
     newRow,
     newVolumen,
@@ -1802,7 +1805,8 @@ if (isTramiteConMontos(newRow?.tipoTramite) && !newRow?.presupuestoId) {
     if (['SIN_GENERALES', 'DATOS_INCOMPLETOS'].includes(falta?.code)) {
       // va en ventana y lleva a capturar lo que falta
       if (await confirmar(`${t} ¿Ir a completarlos ahora?`)) onCompletarDatos?.(falta);
-    } else setMsg({ type: 'error', text: t });
+    } else if (/folio/i.test(t)) await avisar(t);
+    else setMsg({ type: 'error', text: t });
   }
   } finally {
     savingNewRef.current = false;
@@ -1873,7 +1877,7 @@ const onSaveEdit = async (id) => {
 
   if (isLastEscritura) {
     const errFolios = validateEditFolios(draft?.volumen, draft?.folioDesde, draft?.folioHasta);
-    if (errFolios) return setMsg({ type: 'warn', text: errFolios });
+    if (errFolios) return avisar(errFolios);
 
     if (isNonEmpty(draft?.folioDesde) || isNonEmpty(draft?.folioHasta)) {
       const vol = draft?.volumen ?? '';
@@ -1974,7 +1978,9 @@ const onSaveEdit = async (id) => {
         ? (err2?.response?.data?.mensaje || 'Traslape de folio en este volumen')
         : (err2?.response?.data?.mensaje || 'Error al actualizar');
 
-    setMsg({ type: 'error', text: t });
+    // los problemas de folios van en ventana para que no pasen desapercibidos
+    if (/folio/i.test(t)) await avisar(t);
+    else setMsg({ type: 'error', text: t });
   }
 };
 
@@ -2039,7 +2045,6 @@ const onSaveEdit = async (id) => {
       const sugerido = await suggestNextFolioFor(API, vol);
       if (sugerido != null) {
         setNewFolioDesde(String(sugerido));
-        setNewFolioHasta((prev) => prev || String(sugerido));
       }
     } else {
       setVolumenEditable(true);
