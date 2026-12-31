@@ -1709,6 +1709,8 @@ router.post('/', auth, bloquearSiDeshabilitado, upload.single('documento'), asyn
       if (invalidRange(folioDesde, folioHasta)) {
         return res.status(400).json({ mensaje: 'Rango de folio inválido' });
       }
+      // 🔒 un rango no puede empezar y terminar en el mismo folio
+      if (folioDesde === folioHasta) return res.status(400).json({ mensaje: 'Folios inválidos: "Folio desde" y "Folio hasta" no pueden ser el mismo número.' });
       const clash = await Escritura.findOne(overlapQuery(volumen, folioDesde, folioHasta));
       if (clash) return res.status(409).json({ mensaje: `Traslape de folio con #${clash.numeroControl}` });
 
@@ -2318,6 +2320,10 @@ if (requierePresupuestoEdit) {
       if (effVol && effDesde && effHasta) {
         if (invalidRange(effDesde, effHasta)) {
           return res.status(400).json({ mensaje: 'Rango de folio inválido' });
+        }
+        // 🔒 mismo folio en ambos: solo se rechaza si se está cambiando (hay registros antiguos así)
+        if (effDesde === effHasta && (effDesde !== current.folioDesde || effHasta !== current.folioHasta)) {
+          return res.status(400).json({ mensaje: 'Folios inválidos: "Folio desde" y "Folio hasta" no pueden ser el mismo número.' });
         }
         // No se auto-reubica: el usuario eligió explícitamente este rango.
         // Solo se rechaza si hay traslape real con otra escritura.

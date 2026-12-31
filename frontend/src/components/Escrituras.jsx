@@ -931,6 +931,9 @@ function isNewTestamentoValid(tipo, hi, hf) {
 function getNewFormErrors({ newRow, newVolumen, newFolioDesde, newFolioHasta, newHoraInicio, newHoraFin }) {
   const errors = [];
   if (!isNewCoreComplete(newRow)) errors.push('Tipo de trámite, Cliente, Fecha y Abogado son obligatorios.');
+  if (newFolioDesde && Number(newFolioDesde) === Number(newFolioHasta)) {
+    errors.push('Folios inválidos: "Folio desde" y "Folio hasta" no pueden ser el mismo número.');
+  }
   if (!isNewFoliosValid(newVolumen, newFolioDesde, newFolioHasta)) {
   errors.push(
   `Si registras folios: Volumen, “Desde” y “Hasta” son obligatorios y deben estar dentro del rango utilizable ${FIRST_USABLE_FOLIO} a ${LAST_USABLE_FOLIO} (no se usan 1, 2, ${LAST_USABLE_FOLIO + 1}, ${LAST_USABLE_FOLIO + 2}).`
