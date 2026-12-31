@@ -621,6 +621,8 @@ const canJustifyRecibos =
   const [newRow, setNewRow] = useState(emptyRow);
   const [savingNew, setSavingNew] = useState(false);
   const savingNewRef = useRef(false);
+  // número ya tomado cuyo guardado no terminó: el reintento lo reutiliza
+  const pendienteRef = useRef(null);
   const [newSubtipo, setNewSubtipo] = useState('');
   const [selectedCliente, setSelectedCliente] = useState(null);
   const [q, setQ] = useState('');
@@ -632,6 +634,12 @@ const canJustifyRecibos =
   const altoFila = Math.max(41, Math.min(66, Math.floor(((altoTabla || 0) - 96) / porPagina)));
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState(null);
+  // errores y advertencias salen en ventana; los avisos de éxito siguen flotando
+  useEffect(() => {
+    if (!msg || msg.type === 'ok') return;
+    avisar(msg.text);
+    setMsg(null);
+  }, [msg]);
   const fileInputRef = useRef(null);
   const [importing, setImporting] = useState(false);
 
@@ -1681,6 +1689,7 @@ if (isTramiteConMontos(newRow?.tipoTramite) && !newRow?.presupuestoId) {
   try {
     // 5) Crear escritura (backend genera # de control)
     const postPayload = {
+  tipoTramite: finalTipo,
   clienteId: cid,
   clienteNumero: selectedCliente?.idCliente ?? selectedCliente?.id ?? selectedCliente?.numeroCliente ?? null,
   presupuestoId: newRow?.presupuestoId ?? null,
@@ -1713,7 +1722,9 @@ if (isTramiteConMontos(newRow?.tipoTramite) && !newRow?.presupuestoId) {
       bodyToSend = fd;
     }
 
-    const { data: resp } = await axios.post(`${API}/escrituras`, bodyToSend);
+    const previo = pendienteRef.current?.cid === cid ? pendienteRef.current.resp : null;
+    const { data: resp } = previo ? { data: previo } : await axios.post(`${API}/escrituras`, bodyToSend);
+    pendienteRef.current = { cid, resp };
 
     let createdId = resp?.id || resp?._id || resp?.data?._id || null;
     let createdNumero = resp?.numeroControl || resp?.data?.numeroControl || null;
@@ -1785,6 +1796,7 @@ if (isTramiteConMontos(newRow?.tipoTramite) && !newRow?.presupuestoId) {
     }
 
     // 7) Refrescar y limpiar formulario
+    pendienteRef.current = null;
     await fetchData();
     setNewRow(emptyRow);
     setSelectedCliente(null);
@@ -1801,6 +1813,13 @@ if (isTramiteConMontos(newRow?.tipoTramite) && !newRow?.presupuestoId) {
     setPoderPreviewOpen(false);
   } catch (err2) {
     const t = err2?.response?.data?.mensaje || 'Error al crear';
+    // si ese número ya no existe, el siguiente intento toma uno nuevo
+    if (err2?.response?.status === 404) pendienteRef.current = null;
+    const tomado = pendienteRef.current;
+    if (tomado?.cid === cid) {
+      await fetchData();
+      return await avisar(`El número ${tomado.resp?.numeroControl ?? ''} ya quedó tomado, pero faltó completar: ${t} Corrija y presione Guardar otra vez; se usará ese mismo número.`);
+    }
     const falta = err2?.response?.data;
     if (['SIN_GENERALES', 'DATOS_INCOMPLETOS'].includes(falta?.code)) {
       // va en ventana y lleva a capturar lo que falta
@@ -2611,9 +2630,6 @@ const onSaveEdit = async (id) => {
   }, [presupRows, presupQ]);
 
 
-  const avisoEnVentana = msg && msg.type !== 'ok' && (
-    <div className={`esc-aviso ${msg.type === 'warn' ? 'ojo' : ''}`} role="alert" onClick={() => setMsg(null)}>{msg.text}</div>
-  );
 
   return (
     <div style={{ padding: 16, position: 'relative', minHeight: bloqueoPorFolios ? '90vh' : undefined }}>
@@ -2778,20 +2794,6 @@ const onSaveEdit = async (id) => {
 
       {/* Mensajes */}
       <Flotante mensaje={msg?.type === 'ok' ? msg.text : ''} disparo={msg} />
-      {msg && msg.type !== 'ok' && (
-        <div
-          style={{
-            marginBottom: 10,
-            padding: '8px 12px',
-            borderRadius: 8,
-            background: msg.type === 'ok' ? '#e8fff1' : msg.type === 'warn' ? '#fff9e6' : '#ffecec',
-            border: `1px solid ${msg.type === 'ok' ? '#62c28e' : msg.type === 'warn' ? '#f2c200' : '#e57373'}`
-          }}
-          onClick={() => setMsg(null)}
-        >
-          {msg.text}
-        </div>
-      )}
 
       {/* Panel de agregar */}
         <DialogoSuave
@@ -2801,7 +2803,6 @@ const onSaveEdit = async (id) => {
         >
 {() => (
         <div className="esc-form esc-form-editar esc-form-nueva esc-en-ventana">
-          {avisoEnVentana}
           <div className="esc-form-titulo">Nueva escritura</div>
 
           <AvisoRiesgoCliente clienteId={selectedCliente?._id || selectedCliente?.id} nombre={newRow.cliente} />
@@ -3349,7 +3350,6 @@ if (sugerido != null) {
         >
 {() => (
         <div className="esc-form esc-form-editar esc-en-ventana">
-          {avisoEnVentana}
           <div className="esc-form-titulo">Editar escritura #{drafts[editingId]?.numeroControl ?? ''}</div>
 
           <label className="esc-campo"><span>Núm. de control</span>
@@ -3715,7 +3715,6 @@ if (sugerido != null) {
         abierta={deliverOpen} onCerrar={closeDeliver} titulo="Entregar escritura" tono="verde"
         acciones={<Boton tipo="primario" onClick={confirmDeliver} disabled={soloLectura} ocupado={deliverLoading}>{deliverLoading ? 'Entregando…' : 'Entregar'}</Boton>}
       >
-        {avisoEnVentana}
         <div className="esc-ventana-campos">
           <Datos filas={[['Cliente', deliverRow?.cliente || '—'], ['Número de control', deliverRow?.numeroControl ?? '—']]} />
           <CampoTexto label="Teléfono" value={deliverPhone} onChange={setDeliverPhone} helperText="Para contactar al cliente al momento de entrega" />
@@ -3751,7 +3750,6 @@ if (sugerido != null) {
         subtitulo={`Control #${missingRow?.numeroControl ?? '—'} · ${missingRow?.cliente ?? '—'}`}
         acciones={<Boton tipo="primario" onClick={linkReceipt} disabled={!attachSelectedId}>Vincular a este control</Boton>}
       >
-        {avisoEnVentana}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
           <Buscador
             value={attachQ} onChange={setAttachQ} placeholder="Buscar por folio, cliente o fecha (AAAA-MM-DD)" sx={{ flex: 1 }}
@@ -3804,7 +3802,6 @@ if (sugerido != null) {
           Guardar justificante
         </Boton>}
       >
-        {avisoEnVentana}
         <CampoTexto label="Motivo / Justificación" renglones={3} value={justifyText} onChange={setJustifyText} placeholder="Ejemplo: Falta documentación, pago en validación, etc." />
       </Ventana>
 
@@ -3836,7 +3833,6 @@ if (sugerido != null) {
           {cancelFoliosSaving ? 'Cancelando…' : 'Cancelar folios'}
         </Boton>}
       >
-        {avisoEnVentana}
         <div className="esc-ventana-campos">
           <Datos filas={[
             ['Control', cancelFoliosRow?.numeroControl ?? '—'],
@@ -3888,7 +3884,6 @@ if (sugerido != null) {
           {noEntSaving ? 'Guardando…' : noEntRow?.foliosNoEntregados?.marcado ? 'Quitar marca' : 'Marcar no entregados'}
         </Boton>}
       >
-        {avisoEnVentana}
         <div className="esc-ventana-campos">
           <Datos filas={[
             ['Control', noEntRow?.numeroControl ?? '—'],

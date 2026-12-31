@@ -70,6 +70,7 @@ import '../css/pantallas.css';
 
 import { useAuth } from '../auth/AuthContext';
 import Login from '../components/Login';
+import AyudaPasoAPaso from '../components/ayuda/AyudaPasoAPaso';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
 
@@ -780,6 +781,7 @@ function AuthedApp() {
             <CustodiaPendientesBanner />
             <BarraNotificaciones onVerAlertas={puedeVerExpedientes ? (foco) => { setAlertaFoco(foco || { abierta: true }); go('consolidado'); } : undefined} />
             <span className="topbar-date">{today}</span>
+            <AyudaPasoAPaso rol={role} seccion={seccion} />
             <div className="topbar-user">
               <span className="topbar-user-id">{user?.nombre || user?._id || user?.id}</span>
               <span className="topbar-user-role">{user?.role}</span>

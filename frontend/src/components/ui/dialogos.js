@@ -25,7 +25,7 @@ export const confirmar = (mensaje) => pedir('confirmar', mensaje);
 export const pedirTexto = (mensaje, inicial) => pedir('texto', mensaje, inicial);
 
 const PELIGRO = /eliminar|borrar|quitar|anular|cancelar|dar de baja|no podr[áa]/i;
-const FALLA = /error|no se pudo|inv[áa]lid/i;
+const FALLA = /error|no se pudo|inv[áa]lid|falt|debes|obligatori/i;
 
 export default function Dialogos() {
   const [cola, setCola] = useState([]);

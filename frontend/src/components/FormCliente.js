@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import '../css/estilos.css';
 import { Switch } from '@mui/material';
@@ -207,6 +207,7 @@ if (!abogadoPreferido) {
     setMensaje('');
   };
 
+  const enviandoRef = useRef(false); // evita registrar dos veces al mismo cliente
   const handleSubmit = async (e, motivoRepetido = '') => {
     e?.preventDefault();
     setMensaje('');
@@ -220,6 +221,8 @@ if (!abogadoPreferido) {
       return;
     }
 
+    if (enviandoRef.current) return;
+    enviandoRef.current = true;
     try {
       const abogadoAsignadoNum = abogadoPreferido !== '' ? Number(abogadoPreferido) : null;
 
@@ -283,6 +286,8 @@ if (!abogadoPreferido) {
       }
     } catch (error) {
       setMensaje('Error al conectar con el servidor');
+    } finally {
+      enviandoRef.current = false;
     }
   };
 

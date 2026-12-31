@@ -1,7 +1,7 @@
 // src/components/AvisosExpediente.jsx
 // Avisos PLD del cliente (XML, acuse e historial) y avisos de 24 horas (estos, solo administrador).
 // Sin clienteId muestra todos los avisos de 24 horas.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Flotante } from './ui/flotantes';
 import axios from 'axios';
 import { LinearProgress } from '@mui/material';
@@ -31,6 +31,7 @@ const mensajeError = async (e) => {
 
 export default function AvisosExpediente({ clienteId }) {
   const [datos, setDatos] = useState(null);
+  const enviandoRef = useRef(false); // evita guardar dos veces
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [abierto, setAbierto] = useState(null); // aviso cuyo XML/acuse/historial se está viendo
@@ -60,6 +61,8 @@ export default function AvisosExpediente({ clienteId }) {
   };
 
   const enviar = async (ruta, cuerpo, listo) => {
+    if (enviandoRef.current) return false;
+    enviandoRef.current = true;
     setError('');
     setAviso('');
     try {
@@ -70,6 +73,8 @@ export default function AvisosExpediente({ clienteId }) {
     } catch (e) {
       setError(await mensajeError(e));
       return false;
+    } finally {
+      enviandoRef.current = false;
     }
   };
 

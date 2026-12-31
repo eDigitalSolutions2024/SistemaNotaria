@@ -564,7 +564,7 @@ router.post('/', auth, bloquearSiDeshabilitado, async (req, res) => {
       });
     }
 
-    const falta = await revisarDatos(clienteId, req.user);
+    const falta = await revisarDatos(clienteId, req.user, req.body.tipoTramite);
     if (falta) return res.status(403).json(falta);
 
     // --- Completar desde Cliente (si se manda clienteId) ---

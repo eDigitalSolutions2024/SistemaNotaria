@@ -1543,7 +1543,7 @@ router.post('/', auth, bloquearSiDeshabilitado, upload.single('documento'), asyn
     const { clienteId, clienteNumero, presupuestoId } = req.body || {};// ✅ clienteNumero opcional
 
     // 🔒 Clientes nuevos: sin datos completos no se entrega número
-    const falta = await revisarDatos(clienteId, req.user);
+    const falta = await revisarDatos(clienteId, req.user, req.body.tipoTramite);
     if (falta) return res.status(403).json(falta);
 
     const now = new Date();

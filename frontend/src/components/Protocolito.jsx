@@ -269,6 +269,8 @@ const canJustifyRecibos =
   const [newRow, setNewRow] = useState(emptyRow);
   const [savingNew, setSavingNew] = useState(false);
   const savingNewRef = useRef(false);
+  // número ya tomado cuyo guardado no terminó: el reintento lo reutiliza
+  const pendienteRef = useRef(null);
   const [newSubtipo, setNewSubtipo] = useState('');
   const [selectedCliente, setSelectedCliente] = useState(null);
 
@@ -319,6 +321,12 @@ const canJustifyRecibos =
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState(null);
+  // errores y advertencias salen en ventana; los avisos de éxito siguen flotando
+  useEffect(() => {
+    if (!msg || msg.type === 'ok') return;
+    avisar(msg.text);
+    setMsg(null);
+  }, [msg]);
   const fileInputRef = useRef(null);
   const [importing, setImporting] = useState(false);
 
@@ -904,7 +912,9 @@ const descargarPlantilla = (id) => {
 
     try {
       const finalTipo = String(newRow.tipoTramite || '').trim();
-      const { data: resp } = await axios.post(`${API}/protocolito`, { clienteId: cid });
+      const previo = pendienteRef.current?.cid === cid ? pendienteRef.current.resp : null;
+      const { data: resp } = previo ? { data: previo } : await axios.post(`${API}/protocolito`, { clienteId: cid, tipoTramite: finalTipo });
+      pendienteRef.current = { cid, resp };
 
       let createdId = resp?.id || resp?._id || resp?.data?._id || null;
       let createdNumero = resp?.numeroTramite || resp?.data?.numeroTramite || null;
@@ -958,6 +968,7 @@ const descargarPlantilla = (id) => {
         await axios.put(`${API}/protocolito/${createdId}`, bodyToSend);
       }
 
+      pendienteRef.current = null;
       await fetchData();
       setNewRow(emptyRow);
       setSelectedCliente(null);
@@ -969,6 +980,13 @@ const descargarPlantilla = (id) => {
       setMsg({ type: 'ok', text: `Trámite ${createdNumero ?? ''} creado` });
     } catch (err2) {
       const t = err2.response?.data?.mensaje || 'Error al crear';
+      // si ese número ya no existe, el siguiente intento toma uno nuevo
+    if (err2?.response?.status === 404) pendienteRef.current = null;
+    const tomado = pendienteRef.current;
+      if (tomado?.cid === cid) {
+        await fetchData();
+        return await avisar(`El número ${tomado.resp?.numeroTramite ?? ''} ya quedó tomado, pero faltó completar: ${t} Corrija y presione Guardar otra vez; se usará ese mismo número.`);
+      }
       // va en ventana para que no pase desapercibido
       const falta = err2.response?.data;
       if (['SIN_GENERALES', 'DATOS_INCOMPLETOS'].includes(falta?.code)) {
@@ -1374,9 +1392,6 @@ const descargarPlantilla = (id) => {
   const columna = (campo) => columns.find((c) => c.field === campo);
   const celda = (campo) => columna(campo)?.renderCell({ row: filaElegida, id: getRowKey(filaElegida) });
 
-  const avisoEnVentana = msg && msg.type !== 'ok' && (
-    <div className={`esc-aviso ${msg.type === 'warn' ? 'ojo' : ''}`} role="alert" onClick={() => setMsg(null)}>{msg.text}</div>
-  );
 
   // Cada aviso es un renglón; por debajo se sigue guardando la misma lista separada por comas
   const filasAlerta = umbralesEdit.split(',').map((v) => v.trim());
@@ -1454,7 +1469,6 @@ const descargarPlantilla = (id) => {
 
       {/* Mensajes */}
       <Flotante mensaje={msg?.type === 'ok' ? msg.text : ''} disparo={msg} />
-      {avisoEnVentana}
 
       {/* Ventana de alta */}
       <DialogoSuave
@@ -1464,7 +1478,6 @@ const descargarPlantilla = (id) => {
       >
         {() => (
         <div className="esc-form esc-en-ventana">
-          {avisoEnVentana}
           <div className="esc-form-titulo">Nuevo trámite</div>
 
           <AvisoRiesgoCliente clienteId={selectedCliente?._id || selectedCliente?.id} nombre={newRow.cliente} />
@@ -1845,7 +1858,6 @@ const descargarPlantilla = (id) => {
       >
         {() => (
         <div className="esc-form esc-form-editar esc-en-ventana">
-          {avisoEnVentana}
           <div className="esc-form-titulo">Editar trámite #{drafts[editingId]?.numeroTramite ?? ''}</div>
 
           <label className="esc-campo"><span>Núm. de trámite</span>
@@ -1993,7 +2005,6 @@ const descargarPlantilla = (id) => {
         subtitulo={volInfo ? `Volumen ${volInfo.volumenActual} · faltan ${volInfo.faltan} trámites para el siguiente` : 'Cargando estado…'}
         acciones={<Boton tipo="primario" onClick={guardarUmbrales} ocupado={guardandoUmbrales}>{guardandoUmbrales ? 'Guardando…' : 'Guardar cambios'}</Boton>}
       >
-        {avisoEnVentana}
         <div className="alv-titulo">Avisar cuando falten</div>
         {filasAlerta.map((valor, i) => (
           <div className="alv-fila" key={i}>
@@ -2050,7 +2061,6 @@ const descargarPlantilla = (id) => {
         abierta={deliverOpen} onCerrar={closeDeliver} titulo="Entregar trámite" tono="verde"
         acciones={<Boton tipo="primario" onClick={confirmDeliver} ocupado={deliverLoading}>{deliverLoading ? 'Entregando…' : 'Entregar'}</Boton>}
       >
-        {avisoEnVentana}
         <div className="esc-ventana-campos">
           <Datos filas={[['Cliente', deliverRow?.cliente || '—'], ['Número de trámite', deliverRow?.numeroTramite ?? '—']]} />
           <CampoTexto label="Teléfono" value={deliverPhone} onChange={setDeliverPhone} helperText="Para contactar al cliente al momento de entrega" />
@@ -2086,7 +2096,6 @@ const descargarPlantilla = (id) => {
         subtitulo={`Trámite #${missingRow?.numeroTramite ?? '—'} · ${missingRow?.cliente ?? '—'}`}
         acciones={<Boton tipo="primario" onClick={linkReceipt} disabled={!attachSelectedId}>Vincular a este trámite</Boton>}
       >
-        {avisoEnVentana}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
           <Buscador
             value={attachQ} onChange={setAttachQ} placeholder="Buscar por folio, cliente o fecha (AAAA-MM-DD)" sx={{ flex: 1 }}
@@ -2148,7 +2157,6 @@ const descargarPlantilla = (id) => {
           Guardar justificante
         </Boton>}
       >
-        {avisoEnVentana}
         <CampoTexto label="Motivo / Justificación" renglones={3} value={justifyText} onChange={setJustifyText} placeholder="Ejemplo: Falta documentación, pago en validación, etc." />
       </Ventana>
 
