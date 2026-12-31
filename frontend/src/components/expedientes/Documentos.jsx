@@ -11,6 +11,8 @@ import Paginacion from '../ui/Paginacion';
 import Selector from '../ui/Selector';
 import Tarjeta from '../ui/Tarjeta';
 import coincide from '../ui/coincide';
+import CheckIcon from '@mui/icons-material/Check';
+import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 
 // Documentos que normalmente integran el expediente (el resto de categorías es opcional).
 const BASICAS = ['Identificación', 'CURP', 'Acta de nacimiento', 'Const. Sit. Fiscal', 'Predial'];
@@ -53,7 +55,7 @@ export default function Documentos({ exp, cola, onCambiar, onQuitar, nota, onNot
           <div className="ui-fila">
             {BASICAS.map((c) => {
               const n = exp.cobertura[c] || 0;
-              return <span key={c} className={`ui-estado${n ? ' si' : ''}`}>{n ? '✓' : '✗'} {c}{n > 1 ? ` (${n})` : ''}</span>;
+              return <span key={c} className={`ui-estado${n ? ' si' : ''}`}>{n ? <CheckIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} /> : <CloseIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />}{c}{n > 1 ? ` (${n})` : ''}</span>;
             })}
           </div>
         )}
@@ -71,7 +73,7 @@ export default function Documentos({ exp, cola, onCambiar, onQuitar, nota, onNot
                 key={d.etiqueta} className={`ui-estado${d.ok ? ' si' : ''}`}
                 style={d.opcional && !d.ok ? { background: 'transparent', border: '1px dashed var(--t7)', fontWeight: 400 } : undefined}
               >
-                {d.ok ? '✓' : d.opcional ? '○' : '✗'} {d.etiqueta}{d.opcional ? ' (opcional)' : ''}
+                {d.ok ? <CheckIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} /> : d.opcional ? <RadioButtonUncheckedIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} /> : <CloseIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />}{d.etiqueta}{d.opcional ? ' (opcional)' : ''}
               </span>
             ))}
           </div>

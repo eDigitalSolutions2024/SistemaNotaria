@@ -20,6 +20,9 @@ const clienteSchema = new mongoose.Schema({
   citaEventoId: { type: String, default: '' }, // cita del calendario con la que llegó
   abogado_preferido: { type: Number, default: null },  // ID numérico del abogado con el que tiene cita
   creadoPor: { type: String, default: '' },
+  // Solo sirve para tomar número de escritura: no aparece en Expedientes
+  // digitales ni se le exigen datos generales.
+  sinExpediente: { type: Boolean, default: false },
 
 },{_id: false});
 

@@ -36,6 +36,7 @@ import Ventana, { Datos } from './ui/Ventana';
 import Buscador from './ui/Buscador';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import { avisar } from './ui/dialogos';
+import CheckIcon from '@mui/icons-material/Check';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010';
 
@@ -526,7 +527,7 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
       await load();
     } catch (error) {
       console.error('Error al guardar estatus de escritura:', error);
-      avisar('❌ No se pudo guardar. Intenta de nuevo.');
+      avisar('No se pudo guardar. Intenta de nuevo.');
     } finally {
       setSaving(false);
     }
@@ -773,7 +774,7 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
                   title={n > 0 ? 'Hay un documento vigente en el expediente digital' : ''}
                   onClick={() => toggleDoc(k)}
                 >
-                  <i>{marcado ? '✓' : ''}</i>
+                  <i>{marcado ? <CheckIcon fontSize="inherit" /> : ''}</i>
                   <span>{label}{n > 0 && <small>En expediente{n > 1 ? ` (${n})` : ''}</small>}</span>
                 </button>
               );
@@ -985,7 +986,7 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
                     disabled={ligado || !r?._id}
                     onClick={() => toggleSelect(r._id)}
                   >
-                    <i>{marcado || ligado ? '✓' : ''}</i>
+                    <i>{marcado || ligado ? <CheckIcon fontSize="inherit" /> : ''}</i>
                     <span className="esc-rec-folio"><strong>{folioOf(r)}</strong><small>{fecha ? fecha.split('-').reverse().join('/') : '—'}</small></span>
                     <span className="esc-rec-texto" title={conceptoOf(r)}><strong>{clienteOf(r) || '—'}</strong><small>{conceptoOf(r)}</small></span>
                     <span className="esc-rec-total"><strong>{currency(totalOf(r))}</strong>{ligado && <small>Ya ligado</small>}</span>
@@ -1030,7 +1031,7 @@ export default function EscrituraEstatus({ escrituraId, onClose }) {
                     className={`esc-rec ${cpSelectedId === p._id ? 'marcado' : ''}`}
                     onClick={() => setCpSelectedId(p._id)}
                   >
-                    <i>{cpSelectedId === p._id ? '✓' : ''}</i>
+                    <i>{cpSelectedId === p._id ? <CheckIcon fontSize="inherit" /> : ''}</i>
                     <span className="esc-rec-folio"><strong>#{String(p._id).slice(-6).toUpperCase()}</strong></span>
                     <span className="esc-rec-texto"><strong>{p.clienteNombre || 'Sin cliente'}</strong><small>{p.tipoTramite || '—'}</small></span>
                     <span className="esc-rec-total"><strong>{currency(p.totalPresupuesto)}</strong></span>

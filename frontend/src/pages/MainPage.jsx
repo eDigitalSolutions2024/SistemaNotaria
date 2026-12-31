@@ -307,6 +307,12 @@ function AuthedApp() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // desde el candado al tomar número: lleva a capturar lo que falta
+  const irACompletarDatos = ({ code, clienteId, personaId }) => {
+    if (code === 'SIN_GENERALES' || !puedeVerExpedientes) { go('registrar-generales'); setClienteGenerales(clienteId); return; }
+    go('expedientes'); setClienteExpediente(clienteId); setPersonaExpediente(personaId);
+  };
+
   const renderContenido = () => {
     if (role === 'PROTOCOLITO') return <RegistrarGenerales />;
 
@@ -336,12 +342,14 @@ function AuthedApp() {
       case 'protocolito':
         return (
           <Protocolito
+            onCompletarDatos={irACompletarDatos}
             onOpenRecibo={(row) => { setReciboRow(row); setSeccion('recibo'); }}
           />
         );
       case 'Escrituras':
         return (
           <Escrituras
+            onCompletarDatos={irACompletarDatos}
             onOpenRecibo={(row) => { setReciboRow(row); setSeccion('recibo'); }}
           />
         );

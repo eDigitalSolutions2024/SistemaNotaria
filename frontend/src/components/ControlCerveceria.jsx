@@ -36,6 +36,7 @@ import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import { useAuth } from '../auth/AuthContext';
 import { confirmar } from './ui/dialogos';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
 
@@ -967,7 +968,7 @@ export default function ControlCerveceria({ empresa }) {
       <Ventana
         abierta={facturasListOpen} onCerrar={() => setFacturasListOpen(false)} ancho="lg" Icono={FactCheckIcon}
         titulo={facturaDetalle ? `Factura ${facturaDetalle.numeroFactura}` : `Facturas — ${empresa}`}
-        acciones={facturaDetalle ? <Boton tipo="borde" onClick={() => setFacturaDetalle(null)}>← Volver a la lista</Boton> : null}
+        acciones={facturaDetalle ? <Boton tipo="borde" onClick={() => setFacturaDetalle(null)}><ArrowBackIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Volver a la lista</Boton> : null}
       >
         {!facturaDetalle && (
           <div className="gestion-caja alta">

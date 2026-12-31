@@ -6,6 +6,7 @@ import Ventana from './ui/Ventana';
 import CampoTexto from './ui/CampoTexto';
 import Boton from './ui/Boton';
 import './SelectorCliente.css';
+import CheckIcon from '@mui/icons-material/Check';
 
 const hora = (v) => new Date(v).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
 
@@ -22,7 +23,7 @@ export default function ClienteRepetido({ existentes, rol, onCerrar, onUsar, onO
         <div className="sc-repetido" key={c.id}>
           <strong>{c.nombre}</strong>
           <span>Cliente #{c.id} · {hora(c.hora_llegada)} · {c.motivo || 'Sin motivo'} · {c.abogado}</span>
-          <span className={c.generales ? 'bien' : ''}>{c.generales ? `✓ Ya tiene datos generales (${c.generales} persona${c.generales === 1 ? '' : 's'})` : 'Todavía sin datos generales'}</span>
+          <span className={c.generales ? 'bien' : ''}>{c.generales ? <><CheckIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />{`Ya tiene datos generales (${c.generales} persona${c.generales === 1 ? '' : 's'})`}</> : 'Todavía sin datos generales'}</span>
           <div>
             {hacenTramites && c.servicio !== 'Presupuesto' ? (
               <>

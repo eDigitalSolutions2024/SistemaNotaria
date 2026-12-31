@@ -139,7 +139,7 @@ export default function FormAbogado() {
       });
       const data = await res.json();
       if (res.ok) {
-        setMensaje(`✅ Abogado registrado con éxito: ${data.abogado?.nombre || nombre}`);
+        setMensaje(`Abogado registrado con éxito: ${data.abogado?.nombre || nombre}`);
         setNombre('');
         setTurno('');
         setNRole('ABOGADO');
@@ -147,10 +147,10 @@ export default function FormAbogado() {
         setAlta(false);
         if (isAdmin) fetchAbogados();
       } else {
-        setMensaje(`❌ Error: ${data?.mensaje || 'No se pudo registrar'}`);
+        setMensaje(`Error: ${data?.mensaje || 'No se pudo registrar'}`);
       }
     } catch {
-      setMensaje('⚠️ Error al conectar con el servidor');
+      setMensaje('Error al conectar con el servidor');
     }
   };
 
@@ -183,17 +183,17 @@ export default function FormAbogado() {
       });
       const data = await res.json();
       if (res.ok) {
-        setMensaje('✅ Datos actualizados');
+        setMensaje('Datos actualizados');
         await fetchAbogados();
         const updated = (Array.isArray(abogados) ? abogados : []).find(
           x => String(x._id) === String(selected._id)
         );
         if (updated) pickForEdit(updated);
       } else {
-        setMensaje(`❌ Error al actualizar: ${data?.mensaje || 'Operación inválida'}`);
+        setMensaje(`Error al actualizar: ${data?.mensaje || 'Operación inválida'}`);
       }
     } catch {
-      setMensaje('⚠️ Error al conectar con el servidor');
+      setMensaje('Error al conectar con el servidor');
     } finally {
       setSavingData(false);
     }
@@ -203,7 +203,7 @@ export default function FormAbogado() {
   const savePassword = async () => {
     if (!selected?._id) return;
     if (!pwd1 || pwd1 !== pwd2) {
-      setMensaje('❌ Las contraseñas no coinciden');
+      setMensaje('Las contraseñas no coinciden');
       return;
     }
     setSavingPwd(true);
@@ -216,14 +216,14 @@ export default function FormAbogado() {
       });
       const data = await res.json();
       if (res.ok) {
-        setMensaje('✅ Contraseña actualizada');
+        setMensaje('Contraseña actualizada');
         setPwd1('');
         setPwd2('');
       } else {
-        setMensaje(`❌ Error al actualizar contraseña: ${data?.mensaje || 'Operación inválida'}`);
+        setMensaje(`Error al actualizar contraseña: ${data?.mensaje || 'Operación inválida'}`);
       }
     } catch {
-      setMensaje('⚠️ Error al conectar con el servidor');
+      setMensaje('Error al conectar con el servidor');
     } finally {
       setSavingPwd(false);
     }
@@ -232,7 +232,7 @@ export default function FormAbogado() {
   /* ---------- Render ---------- */
   // mismo mensaje de siempre, con color según haya salido bien o mal
   const aviso = mensaje && (
-    <p className={`abg-aviso ${mensaje.startsWith('✅') ? 'ok' : ''}`} role="status">{mensaje.replace(/^(✅|❌|⚠️)\s*/u, '')}</p>
+    <p className={`abg-aviso ${/con éxito|Datos actualizados|Contraseña actualizada/.test(mensaje) ? 'ok' : ''}`} role="status">{mensaje}</p>
   );
 
   if (!isAdmin) {

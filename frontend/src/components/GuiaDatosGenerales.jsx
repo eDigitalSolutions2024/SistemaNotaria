@@ -8,6 +8,12 @@
 // varias personas). El texto de ayuda se busca por la etiqueta del campo.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import "../css/GuiaDatosGenerales.css";
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import CloseIcon from '@mui/icons-material/Close';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import VolumeOffIcon from '@mui/icons-material/VolumeOff';
+import VolumeUpIcon from '@mui/icons-material/VolumeUp';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 
 const AYUDA = {
   "Cliente": "Busque su nombre en la lista. Puede escribir las primeras letras. Si no aparece, pida ayuda en recepción.",
@@ -199,7 +205,7 @@ export default function GuiaDatosGenerales({ formRef }) {
   if (!activa) {
     return (
       <button type="button" className="guia-boton-inicio" onClick={() => setActiva(true)}>
-        <span aria-hidden="true">❓</span> ¿Necesita ayuda? Le guiamos paso a paso
+        <HelpOutlineIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />¿Necesita ayuda? Le guiamos paso a paso
       </button>
     );
   }
@@ -208,7 +214,7 @@ export default function GuiaDatosGenerales({ formRef }) {
     <div className="guia-panel" role="dialog" aria-label="Guía para llenar los datos">
       <div className="guia-cabecera">
         <span>{paso ? `Paso ${avance.n} de ${avance.total}${paso.persona ? ` · ${paso.persona}` : ""}` : "Guía"}</span>
-        <button type="button" className="guia-cerrar" onClick={cerrar}>✕ Cerrar guía</button>
+        <button type="button" className="guia-cerrar" onClick={cerrar}><CloseIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Cerrar guía</button>
       </div>
       {paso && (
         <div className="guia-barra"><div style={{ width: `${(avance.n / avance.total) * 100}%` }} /></div>
@@ -226,16 +232,16 @@ export default function GuiaDatosGenerales({ formRef }) {
 
       <div className="guia-botones">
         {paso && (
-          <button type="button" className="guia-sec" onClick={() => irA(posicion() - 1)} disabled={avance.n <= 1}>← Atrás</button>
+          <button type="button" className="guia-sec" onClick={() => irA(posicion() - 1)} disabled={avance.n <= 1}><ArrowBackIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Atrás</button>
         )}
         {puedeHablar && (
           <button type="button" className="guia-sec" aria-pressed={voz} onClick={() => { if (voz) callar(); setVoz(!voz); }}>
-            {voz ? "🔇 Quitar voz" : "🔊 Leer en voz alta"}
+            {voz ? <><VolumeOffIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Quitar voz</> : <><VolumeUpIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Leer en voz alta</>}
           </button>
         )}
-        {!paso && <button type="button" className="guia-pri" onClick={() => irA(0)}>Comenzar →</button>}
+        {!paso && <button type="button" className="guia-pri" onClick={() => irA(0)}>Comenzar<ArrowForwardIcon fontSize="inherit" sx={{ verticalAlign: '-2px', ml: 0.5 }} /></button>}
         {paso && !paso.esGuardar && (
-          <button type="button" className="guia-pri" onClick={siguiente}>{aviso ? "Saltar →" : "Siguiente →"}</button>
+          <button type="button" className="guia-pri" onClick={siguiente}>{aviso ? "Saltar" : "Siguiente"}<ArrowForwardIcon fontSize="inherit" sx={{ verticalAlign: '-2px', ml: 0.5 }} /></button>
         )}
         {paso?.esGuardar && <button type="button" className="guia-pri" onClick={cerrar}>Terminar guía</button>}
       </div>

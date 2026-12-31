@@ -15,6 +15,8 @@ import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined';
 import { useAuth } from '../auth/AuthContext';
 import { attachAuthInterceptor } from '../auth/httpAuth';
 import ConsultarPresupuestosModal from "../components/ConsultarPresupuestosModal";
+import CheckIcon from '@mui/icons-material/Check';
+import CloseIcon from '@mui/icons-material/Close';
 
 const api = axios.create({
   baseURL: process.env.REACT_APP_API_URL || 'http://localhost:8010/api',
@@ -802,8 +804,8 @@ const honorariosMinOk = useMemo(
               (String(form.valorTerreno).trim() !== '' || String(form.valorConstruccion).trim() !== '') && (
                 <small className={`pres-coincide${datosCalculo.coincide ? ' ok' : ''}`}>
                   {datosCalculo.coincide
-                    ? '✔ Terreno + Construcción coincide con Valor de operación'
-                    : `✖ La suma (${datosCalculo.suma.toLocaleString('es-MX')}) debe ser igual al Valor de operación`}
+                    ? <><CheckIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Terreno + Construcción coincide con Valor de operación</>
+                    : <><CloseIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />La suma ({datosCalculo.suma.toLocaleString('es-MX')}) debe ser igual al Valor de operación</>}
                 </small>
               )}
           </section>

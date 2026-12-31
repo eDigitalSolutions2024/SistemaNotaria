@@ -32,6 +32,14 @@ import AvisoRiesgoCliente from './AvisoRiesgoCliente';
 import { confirmar, avisar } from './ui/dialogos';
 import AvisoVolumen from './ui/AvisoVolumen';
 import DescriptionIcon from '@mui/icons-material/Description';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import CancelIcon from '@mui/icons-material/Cancel';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import PlaceIcon from '@mui/icons-material/Place';
+import EditIcon from '@mui/icons-material/Edit';
+import AddIcon from '@mui/icons-material/Add';
+import LockIcon from '@mui/icons-material/Lock';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010';
 // Socket.io toma la parte de la URL después del host como namespace, no como
@@ -230,7 +238,7 @@ function ReciboIndicator({ row, openReciboPdf, isAbogado, canModifyRecibos, open
 }
 
 // ----- componente -----
-export default function Protocolito({ onOpenRecibo }) {
+export default function Protocolito({ onOpenRecibo, onCompletarDatos }) {
 
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
@@ -962,8 +970,12 @@ const descargarPlantilla = (id) => {
     } catch (err2) {
       const t = err2.response?.data?.mensaje || 'Error al crear';
       // va en ventana para que no pase desapercibido
-      if (err2.response?.data?.code === 'SIN_GENERALES') await avisar(t);
-      else setMsg({ type: 'error', text: t });
+      const falta = err2.response?.data;
+      if (['SIN_GENERALES', 'DATOS_INCOMPLETOS'].includes(falta?.code)) {
+        if (falta.clienteId && onCompletarDatos) {
+          if (await confirmar(`${t} ¿Ir a completarlos ahora?`)) onCompletarDatos(falta);
+        } else await avisar(t);
+      } else setMsg({ type: 'error', text: t });
     }
     } finally {
       savingNewRef.current = false;
@@ -1405,7 +1417,7 @@ const descargarPlantilla = (id) => {
 
       {soloLectura && (
         <div className="protocolito-candado-banner">
-          <span className="protocolito-candado-icono">🔒</span>
+          <span className="protocolito-candado-icono"><LockIcon fontSize="inherit" /></span>
           <span>
             Protocolito está <strong>deshabilitado</strong> por administración — modo solo lectura. Nadie puede
             tomar, editar ni entregar trámites hasta que un administrador lo vuelva a habilitar.
@@ -1498,7 +1510,7 @@ const descargarPlantilla = (id) => {
             >
               <style>{'@keyframes spin { to { transform: rotate(360deg); } }'}</style>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <span style={{ fontSize: 20 }}>📄</span>
+                <DescriptionIcon sx={{ fontSize: 22, color: 'var(--t30)' }} />
                 <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--t28)' }}>Documento del Poder (Word)</div>
               </div>
 
@@ -1517,7 +1529,8 @@ const descargarPlantilla = (id) => {
                   color: 'var(--t30)',
                 }}
               >
-                ⬆ Elegir archivo .docx
+                <UploadFileIcon fontSize="small" />
+                Elegir archivo .docx
                 <input
                   type="file"
                   accept=".docx"
@@ -1702,7 +1715,7 @@ const descargarPlantilla = (id) => {
                               borderRadius: 8,
                             }}
                           >
-                            <span>{d.coincide ? '✅' : '❌'}</span>
+                            <span>{d.coincide ? <CheckCircleIcon fontSize="small" sx={{ color: '#1a7f37' }} /> : <CancelIcon fontSize="small" sx={{ color: '#c62828' }} />}</span>
                             <span>
                               <strong>{d.campo}</strong>{d.persona ? ` — ${d.persona}` : ''}
                               {d.esperado ? <>: <span style={{ color: 'var(--t38)' }}>{d.esperado}</span></> : null}
@@ -1732,7 +1745,7 @@ const descargarPlantilla = (id) => {
                               borderRadius: 8, cursor: localizado ? 'pointer' : 'default',
                             }}
                           >
-                            <span>⚠️</span>
+                            <WarningAmberIcon fontSize="small" sx={{ color: '#9a6400' }} />
                             <span>
                               <div style={{ fontSize: 11.5, fontWeight: 700, color: '#9a6400', marginBottom: 2 }}>
                                 <span style={{
@@ -1741,7 +1754,7 @@ const descargarPlantilla = (id) => {
                                 }}>
                                   {h.gravedad === 'critico' ? 'CRÍTICO' : h.gravedad === 'menor' ? 'MENOR' : 'IMPORTANTE'}
                                 </span>
-                                {h.ubicacion && <>📍 {h.ubicacion}</>}
+                                {h.ubicacion && <><PlaceIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />{h.ubicacion}</>}
                               </div>
                               <div>{h.problema}</div>
                               {h.cita && (
@@ -1756,7 +1769,7 @@ const descargarPlantilla = (id) => {
                                   style={{ marginTop: 6, padding: '6px 8px', background: '#e9f9ee', border: '1px solid #bfe6c9', borderRadius: 6 }}
                                 >
                                   <div style={{ fontSize: 11.5, fontWeight: 700, color: '#1a7f37', marginBottom: 2, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                                    <span>{h.cita ? '✏️ Reemplazar por:' : '➕ Agregar:'}</span>
+                                    <span>{h.cita ? <><EditIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Reemplazar por:</> : <><AddIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Agregar:</>}</span>
                                     <span
                                       role="button"
                                       style={{ cursor: 'pointer', textDecoration: 'underline' }}
@@ -1785,18 +1798,18 @@ const descargarPlantilla = (id) => {
                             borderRadius: 8,
                           }}
                         >
-                          <span>⚠️</span>
+                          <WarningAmberIcon fontSize="small" sx={{ color: '#9a6400' }} />
                           <span>{s}</span>
                         </li>
                       ))}
                     </ul>
                   ) : (typeof poderInspeccion?.porcentaje === 'number' && poderInspeccion.porcentaje < 90) ? (
                     <div style={{ fontSize: 13, color: '#9a6a00', display: 'flex', gap: 8, alignItems: 'center' }}>
-                      ⚠️ La IA detectó problemas pero no los detalló. Revisa el resumen de arriba.
+                      <WarningAmberIcon fontSize="small" /> La IA detectó problemas pero no los detalló. Revisa el resumen de arriba.
                     </div>
                   ) : (
                     <div style={{ fontSize: 13, color: '#1a7f37', display: 'flex', gap: 8, alignItems: 'center' }}>
-                      ✅ No se encontraron pendientes.
+                      <CheckCircleIcon fontSize="small" /> No se encontraron pendientes.
                     </div>
                   )}
 
@@ -1958,7 +1971,7 @@ const descargarPlantilla = (id) => {
               }}
               style={{ fontWeight: 700 }}
             >
-              📄 Documento subido (el que se validó al guardar)
+              <DescriptionIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Documento subido (el que se validó al guardar)
             </MenuItem>
           )}
           {tplOptions.length > 0

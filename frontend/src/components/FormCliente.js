@@ -282,7 +282,7 @@ if (!abogadoPreferido) {
         setMensaje('Error: ' + (data?.mensaje || 'No se pudo registrar'));
       }
     } catch (error) {
-      setMensaje('⚠️ Error al conectar con el servidor');
+      setMensaje('Error al conectar con el servidor');
     }
   };
 
@@ -385,7 +385,7 @@ if (!abogadoPreferido) {
           </div>
         )}
 
-        {mensaje && <p className={`rcl-aviso ${bien ? 'ok' : ''}`} role="status">{mensaje.replace(/^⚠️\s*/u, '')}</p>}
+        {mensaje && <p className={`rcl-aviso ${bien ? 'ok' : ''}`} role="status">{mensaje}</p>}
 
         <Boton tipo="primario" grande fullWidth type="submit">{esCita(tipoServicio) ? 'Elegir fecha y hora' : 'Registrar cliente'}</Boton>
       </form>

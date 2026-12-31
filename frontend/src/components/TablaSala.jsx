@@ -78,7 +78,7 @@ const TablaSalas = () => {
       fetchAbogados();
     } catch (error) {
       console.error(error);
-      avisar('❌ Error al liberar sala');
+      avisar('Error al liberar sala');
     }
   };
 

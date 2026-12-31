@@ -38,6 +38,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { fmtFechaHora, ROLES } from './anunciosConstants';
 import { confirmar } from '../ui/dialogos';
 import './anuncios.css';
+import AttachFileIcon from '@mui/icons-material/AttachFile';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
 const MAX_IMAGENES = 4;
@@ -412,8 +413,8 @@ export default function AnunciosAdmin() {
                   const para = a.alcance !== 'SEGMENTO' ? [] : destinatarios(a);
                   return (
                     <tr key={a._id} className={`clic${a.activo ? '' : ' apagado'}`} tabIndex={0} title="Ver detalle" onClick={() => setExpandidoId(a._id)} onKeyDown={(e) => e.key === 'Enter' && setExpandidoId(a._id)}>
-                      <td title={a.pendienteEnvio ? 'Programado' : undefined}>{a.pendienteEnvio ? '🕒 ' : ''}{fmtFechaHora(fechaDe(a))}</td>
-                      <td><strong>{a.titulo}</strong>{(a.imagenes || []).length > 0 && <span title={`${a.imagenes.length} captura(s) adjunta(s)`}> 📎{a.imagenes.length}</span>}</td>
+                      <td title={a.pendienteEnvio ? 'Programado' : undefined}>{a.pendienteEnvio && <ScheduleIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />}{fmtFechaHora(fechaDe(a))}</td>
+                      <td><strong>{a.titulo}</strong>{(a.imagenes || []).length > 0 && <span title={`${a.imagenes.length} captura(s) adjunta(s)`}> <AttachFileIcon fontSize="inherit" />{a.imagenes.length}</span>}</td>
                       <td><span className="ui-accion">{a.tipo === 'AUTOMATICO' ? 'Automático' : 'Manual'}</span></td>
                       <td><span className={`ui-accion${a.urgencia === 'URGENTE' ? ' alerta' : ''}`}>{a.urgencia === 'URGENTE' ? 'Urgente' : 'Normal'}</span></td>
                       <td title={para.join(', ')}>{a.alcance !== 'SEGMENTO' ? 'Todos' : `${para[0] || '—'}${para.length > 1 ? ` +${para.length - 1}` : ''}`}</td>

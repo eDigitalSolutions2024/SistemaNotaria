@@ -9,6 +9,7 @@ import Calendario from './ui/Calendario';
 import Ventana from './ui/Ventana';
 import { avisar, confirmar } from './ui/dialogos';
 import { fechaLocal } from './CitaDeHoy';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 
 const DESDE = 8;
 const HASTA = 20;
@@ -67,7 +68,7 @@ export default function AgendaSalas({ abierta, salas, onCerrar, onCambio }) {
         {!reservas.length && <li className="vacio">Ninguna sala apartada este día.</li>}
         {reservas.map((r) => (
           <li key={r._id}>
-            <b className={encimada(r) ? 'choque' : undefined} title={encimada(r) ? 'Se encima con otro apartado de la misma sala' : undefined}>{hora(r.inicio)} a {hora(r.fin)}{encimada(r) ? ' ⚠' : ''}</b>
+            <b className={encimada(r) ? 'choque' : undefined} title={encimada(r) ? 'Se encima con otro apartado de la misma sala' : undefined}>{hora(r.inicio)} a {hora(r.fin)}{encimada(r) && <WarningAmberIcon fontSize="inherit" sx={{ verticalAlign: '-2px', ml: 0.5 }} />}</b>
             <span>{r.salaNombre}</span>
             <span className="quien" title={r.cliente}>{r.cliente}{r.abogadoNombre ? ` · ${r.abogadoNombre}` : ''}</span>
             <IconButton size="small" aria-label="Quitar apartado" onClick={() => quitar(r)}><CloseIcon sx={{ fontSize: 16 }} /></IconButton>

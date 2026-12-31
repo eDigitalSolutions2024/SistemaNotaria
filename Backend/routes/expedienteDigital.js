@@ -407,6 +407,7 @@ router.get('/clientes', async (req, res) => {
       const conTramite = await Cliente.find({ $or: [{ _id: { $in: idsRecientes } }, { nombre: { $in: nombresRecientes } }] }).lean();
       candidatos = [...new Map([...conTramite, ...candidatos].map((c) => [c._id, c])).values()];
     }
+    candidatos = candidatos.filter((c) => !c.sinExpediente); // solo para tomar número
     if (!candidatos.length) return res.json({ ok: true, clientes: [] });
 
     const ids = candidatos.map((c) => c._id);

@@ -32,6 +32,7 @@ const ClienteGeneral = require('../models/ClienteGeneral');
 const { equipoDe } = require('../utils/equipo');
 
 const pldService = require('../pld/pldService');
+const { revisarDatos } = require('../utils/candadoDatos');
 const { inspeccionarPoder, esTramitePoder, buildPoderContexto } = require('../services/poderInspeccionService');
 
 const PODERES_DIR = path.join(__dirname, '..', 'PoderesAdjuntos');
@@ -1540,6 +1541,11 @@ router.post('/', auth, bloquearSiDeshabilitado, upload.single('documento'), asyn
     }
 
     const { clienteId, clienteNumero, presupuestoId } = req.body || {};// ✅ clienteNumero opcional
+
+    // 🔒 Clientes nuevos: sin datos completos no se entrega número
+    const falta = await revisarDatos(clienteId, req.user);
+    if (falta) return res.status(403).json(falta);
+
     const now = new Date();
 
     base = {

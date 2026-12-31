@@ -7,6 +7,8 @@ import { Collapse } from '@mui/material';
 import { useAuth } from '../auth/AuthContext';
 import CalendarioForm from './ui/CalendarioForm';
 import SelectorForm from './ui/SelectorForm';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 
 const LISTAS = {
   PEP: 'Personas Políticamente Expuestas (Consulta PEP 2.0, UIF)',
@@ -117,7 +119,7 @@ export default function RiesgoSeccion({ persona: p, onChange, siempreAbierto = f
     <div className="pf-beneficiario">
       {!siempreAbierto && (
         <button type="button" className="pf-btn" onClick={() => setAbierto((v) => !v)}>
-          {abierto ? '▲' : '▼'} Uso interno de la notaría: grado de riesgo
+          {abierto ? <ExpandLessIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} /> : <ExpandMoreIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />}Uso interno de la notaría: grado de riesgo
         </button>
       )}
       <Collapse in={!!abierto} unmountOnExit>

@@ -165,7 +165,7 @@ router.put('/asignar', auth, async (req, res) => {
       detalle: `Sala "${sala.nombre}" asignada a "${abogado.nombre}"`,
     });
 
-    res.json({ mensaje: `✅ Sala '${sala.nombre}' asignada al abogado '${abogado.nombre}'` });
+    res.json({ mensaje: `Sala '${sala.nombre}' asignada al abogado '${abogado.nombre}'` });
   } catch (error) {
     console.error('❌ Error al asignar sala manualmente:', error);
     res.status(500).json({ mensaje: 'Error interno al asignar sala' });
@@ -200,7 +200,7 @@ router.put('/liberar/:salaId', auth, async (req, res) => {
       detalle: `Sala "${sala.nombre}" liberada`,
     });
 
-    res.json({ mensaje: '✅ Sala liberada correctamente' });
+    res.json({ mensaje: 'Sala liberada correctamente' });
   } catch (err) {
     console.error('❌ Error al liberar sala:', err);
     res.status(500).json({ mensaje: 'Error al liberar sala' });

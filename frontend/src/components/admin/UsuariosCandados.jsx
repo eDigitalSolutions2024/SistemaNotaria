@@ -15,6 +15,7 @@ import SelectorMultiple from "../ui/SelectorMultiple";
 
 const CANDADOS = [
   { clave: "escriturasSinRecibo", label: "Tomar Escrituras sin poner recibos" },
+  { clave: "tomarSinDatos", label: "Tomar número sin datos completos del cliente" },
   { clave: "presupuestosSinLimite", label: "Más de 2 presupuestos al día por cliente" },
   { clave: "recibosMontoBajo", label: "Recibos menores a $100" },
   { clave: "escriturasVistaTotal", label: "Ver todas las Escrituras" },

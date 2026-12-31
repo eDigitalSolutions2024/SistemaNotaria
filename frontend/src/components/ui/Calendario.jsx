@@ -8,6 +8,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CloseIcon from '@mui/icons-material/Close';
 import { AZUL, campoSx } from './estilos';
 import Campo from './Campo';
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
@@ -90,7 +91,7 @@ export default function Calendario({ value, onChange, label, min, max, sx, escri
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
           <IconButton size="small" aria-label="Mes anterior" onClick={() => mover(-1)}><ChevronLeftIcon fontSize="small" /></IconButton>
           <Button size="small" title="Elegir año y mes" onClick={() => setVista(vista === 'dias' ? 'anios' : 'dias')} sx={{ fontWeight: 700, fontSize: 14, color: 'var(--t11)', textTransform: 'none' }}>
-            {MESES[mes.getMonth()]} {mes.getFullYear()} ▾
+            {MESES[mes.getMonth()]} {mes.getFullYear()} <ArrowDropDownIcon fontSize="inherit" />
           </Button>
           <IconButton size="small" aria-label="Mes siguiente" onClick={() => mover(1)}><ChevronRightIcon fontSize="small" /></IconButton>
         </Box>

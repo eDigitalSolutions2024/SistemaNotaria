@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import { useAuth } from '../../auth/AuthContext';
 import AnuncioImagenes from './AnuncioImagenes';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010/api';
 // Socket.io usa la parte de la URL después del host como NAMESPACE, no como
@@ -163,7 +164,7 @@ export default function AnunciosDisplay() {
           PaperProps={urgente.imagenes?.length ? { sx: { width: 'min(1100px, 94vw)' } } : undefined}
         >
           <DialogTitle sx={{ fontWeight: 700, color: '#b91c1c' }}>
-            ⚠️ {urgente.titulo}
+            <WarningAmberIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />{urgente.titulo}
           </DialogTitle>
           <DialogContent>
             <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{urgente.mensaje}</p>

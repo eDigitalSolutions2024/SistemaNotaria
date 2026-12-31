@@ -31,7 +31,6 @@ export const TIPOS_ACTO = [
   "Poder general para pleitos, cobranzas y actos de administración",
   "Poder para juicio sucesorio o repudio",
   "Poder especial",
-  "Poder",
   "Testamento",
   "Ratificación de firmas",
 ];

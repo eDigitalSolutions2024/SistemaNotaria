@@ -35,6 +35,15 @@ import CampoTexto from './ui/CampoTexto';
 import Ventana, { Datos } from './ui/Ventana';
 import Presencia, { DialogoSuave } from './ui/Presencia';
 import useAltoDisponible from './ui/useAltoDisponible';
+import DescriptionIcon from '@mui/icons-material/Description';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import CancelIcon from '@mui/icons-material/Cancel';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import PlaceIcon from '@mui/icons-material/Place';
+import EditIcon from '@mui/icons-material/Edit';
+import AddIcon from '@mui/icons-material/Add';
+import LockIcon from '@mui/icons-material/Lock';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:8010';
 // Socket.io toma la parte de la URL después del host como namespace, no como
@@ -243,7 +252,7 @@ async function confirmFoliosBeforeSave({ volumen, desde, hasta, tipo, control })
   const qty = folioCount(d, h);
 
   const msg =
-    `⚠️ Confirmación de folios\n\n` +
+    `Confirmación de folios\n\n` +
     `${control ? `# Control: ${control}\n` : ''}` +
     `${tipo ? `Trámite: ${tipo}\n` : ''}` +
     `Volumen: ${v}\n` +
@@ -526,7 +535,7 @@ function ReciboIndicator({ row, openReciboPdf, canModifyRecibos, openMissing, on
 }
 
 // ----- componente -----
-export default function Escrituras({ onOpenRecibo }) {
+export default function Escrituras({ onOpenRecibo, onCompletarDatos }) {
   const { user } = useAuth();
  
 
@@ -1786,7 +1795,11 @@ if (isTramiteConMontos(newRow?.tipoTramite) && !newRow?.presupuestoId) {
     setPoderPreviewOpen(false);
   } catch (err2) {
     const t = err2?.response?.data?.mensaje || 'Error al crear';
-    setMsg({ type: 'error', text: t });
+    const falta = err2?.response?.data;
+    if (['SIN_GENERALES', 'DATOS_INCOMPLETOS'].includes(falta?.code)) {
+      // va en ventana y lleva a capturar lo que falta
+      if (await confirmar(`${t} ¿Ir a completarlos ahora?`)) onCompletarDatos?.(falta);
+    } else setMsg({ type: 'error', text: t });
   }
   } finally {
     savingNewRef.current = false;
@@ -2608,7 +2621,7 @@ const onSaveEdit = async (id) => {
           }}
         >
           <div style={{ position: 'sticky', top: '8vh', maxWidth: 1200, margin: '0 auto', padding: '0 32px' }}>
-            <div style={{ fontSize: 110, lineHeight: 1 }}>⚠</div>
+            <WarningAmberIcon sx={{ fontSize: 120 }} />
             <h1 style={{ fontSize: 'clamp(44px, 6vw, 84px)', margin: '14px 0 12px', letterSpacing: 2, lineHeight: 1.05 }}>FOLIOS SIN ENTREGAR</h1>
             <p style={{ fontSize: 'clamp(24px, 2.6vw, 36px)', margin: '0 0 22px', lineHeight: 1.3 }}>
               No se han entregado los folios de la(s) escritura(s) <b>#{foliosPorDevolver.join(', #')}</b>.
@@ -2688,7 +2701,7 @@ const onSaveEdit = async (id) => {
 
       {soloLectura && (
         <div className="escritura-candado-banner">
-          <span className="escritura-candado-icono">🔒</span>
+          <span className="escritura-candado-icono"><LockIcon fontSize="inherit" /></span>
           <span>
             Escrituras está <strong>deshabilitado</strong> por administración — modo solo lectura. Nadie puede
             tomar, editar ni entregar escrituras hasta que un administrador lo vuelva a habilitar.
@@ -2968,7 +2981,7 @@ if (sugerido != null) {
             >
               <style>{'@keyframes spin { to { transform: rotate(360deg); } }'}</style>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <span style={{ fontSize: 20 }}>📄</span>
+                <DescriptionIcon sx={{ fontSize: 22, color: 'var(--t30)' }} />
                 <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--t28)' }}>Documento del Poder (Word)</div>
               </div>
 
@@ -2987,7 +3000,8 @@ if (sugerido != null) {
                   color: 'var(--t30)',
                 }}
               >
-                ⬆ Elegir archivo .docx
+                <UploadFileIcon fontSize="small" />
+                Elegir archivo .docx
                 <input
                   type="file"
                   accept=".docx"
@@ -3172,7 +3186,7 @@ if (sugerido != null) {
                               borderRadius: 8,
                             }}
                           >
-                            <span>{d.coincide ? '✅' : '❌'}</span>
+                            <span>{d.coincide ? <CheckCircleIcon fontSize="small" sx={{ color: '#1a7f37' }} /> : <CancelIcon fontSize="small" sx={{ color: '#c62828' }} />}</span>
                             <span>
                               <strong>{d.campo}</strong>{d.persona ? ` — ${d.persona}` : ''}
                               {d.esperado ? <>: <span style={{ color: 'var(--t38)' }}>{d.esperado}</span></> : null}
@@ -3202,7 +3216,7 @@ if (sugerido != null) {
                               borderRadius: 8, cursor: localizado ? 'pointer' : 'default',
                             }}
                           >
-                            <span>⚠️</span>
+                            <WarningAmberIcon fontSize="small" sx={{ color: '#9a6400' }} />
                             <span>
                               <div style={{ fontSize: 11.5, fontWeight: 700, color: '#9a6400', marginBottom: 2 }}>
                                 <span style={{
@@ -3211,7 +3225,7 @@ if (sugerido != null) {
                                 }}>
                                   {h.gravedad === 'critico' ? 'CRÍTICO' : h.gravedad === 'menor' ? 'MENOR' : 'IMPORTANTE'}
                                 </span>
-                                {h.ubicacion && <>📍 {h.ubicacion}</>}
+                                {h.ubicacion && <><PlaceIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />{h.ubicacion}</>}
                               </div>
                               <div>{h.problema}</div>
                               {h.cita && (
@@ -3226,7 +3240,7 @@ if (sugerido != null) {
                                   style={{ marginTop: 6, padding: '6px 8px', background: '#e9f9ee', border: '1px solid #bfe6c9', borderRadius: 6 }}
                                 >
                                   <div style={{ fontSize: 11.5, fontWeight: 700, color: '#1a7f37', marginBottom: 2, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                                    <span>{h.cita ? '✏️ Reemplazar por:' : '➕ Agregar:'}</span>
+                                    <span>{h.cita ? <><EditIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Reemplazar por:</> : <><AddIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Agregar:</>}</span>
                                     <span
                                       role="button"
                                       style={{ cursor: 'pointer', textDecoration: 'underline' }}
@@ -3255,18 +3269,18 @@ if (sugerido != null) {
                             borderRadius: 8,
                           }}
                         >
-                          <span>⚠️</span>
+                          <WarningAmberIcon fontSize="small" sx={{ color: '#9a6400' }} />
                           <span>{s}</span>
                         </li>
                       ))}
                     </ul>
                   ) : (typeof poderInspeccion?.porcentaje === 'number' && poderInspeccion.porcentaje < 90) ? (
                     <div style={{ fontSize: 13, color: '#9a6a00', display: 'flex', gap: 8, alignItems: 'center' }}>
-                      ⚠️ La IA detectó problemas pero no los detalló. Revisa el resumen de arriba.
+                      <WarningAmberIcon fontSize="small" /> La IA detectó problemas pero no los detalló. Revisa el resumen de arriba.
                     </div>
                   ) : (
                     <div style={{ fontSize: 13, color: '#1a7f37', display: 'flex', gap: 8, alignItems: 'center' }}>
-                      ✅ No se encontraron pendientes.
+                      <CheckCircleIcon fontSize="small" /> No se encontraron pendientes.
                     </div>
                   )}
 
@@ -3642,7 +3656,7 @@ if (sugerido != null) {
               }}
               style={{ fontWeight: 700 }}
             >
-              📄 Documento subido (el que se validó al tomar el número)
+              <DescriptionIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Documento subido (el que se validó al tomar el número)
             </MenuItem>
           )}
           {tplOptions.length > 0

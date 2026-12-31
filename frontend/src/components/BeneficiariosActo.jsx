@@ -12,6 +12,7 @@ import { MotivoCambio, MOTIVO_VACIO, motivoCompleto, textoUltimoCambio, Historia
 import { pedirTexto } from './ui/dialogos';
 import Selector from './ui/Selector';
 import Boton from './ui/Boton';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 
 const TIPOS = { HEREDERO: 'Heredero', LEGATARIO: 'Legatario', FIDEICOMISARIO: 'Fideicomisario', OTRO: 'Otro' };
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
@@ -121,7 +122,7 @@ export default function BeneficiariosActo({ clienteId, version = 0 }) {
           {b.ultima_actualizacion?.fecha && <Typography variant="caption" color="text.secondary">{textoUltimoCambio(b.ultima_actualizacion)}</Typography>}
           {b.presentado && !b.dado_de_baja && (b.faltantes.length > 0 || b.documentos.some((d) => !d.ok)) && (
             <Typography variant="body2" sx={{ color: '#b45309' }}>
-              ⚠ Falta: {[...b.faltantes, ...b.documentos.filter((d) => !d.ok).map((d) => d.etiqueta)].join(', ')}
+              <WarningAmberIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Falta: {[...b.faltantes, ...b.documentos.filter((d) => !d.ok).map((d) => d.etiqueta)].join(', ')}
             </Typography>
           )}
         </Box>

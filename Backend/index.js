@@ -221,7 +221,7 @@ app.use('/api/tema', require('./routes/tema'));
 
 
 app.get('/', (_req, res) =>
-  res.send('🚀 Servidor de Notaría corriendo correctamente')
+  res.send('Servidor de Notaría corriendo correctamente')
 );
 
 // 7) Arrancar

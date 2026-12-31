@@ -12,6 +12,7 @@ import coincide from './ui/coincide';
 import API from '../api';
 import { useAuth } from '../auth/AuthContext';
 import './SelectorCliente.css';
+import CheckIcon from '@mui/icons-material/Check';
 
 const esDeHoy = (v) => !!v && new Date(v).toDateString() === new Date().toDateString();
 const tiempo = (v) => (v ? new Date(v).getTime() || 0 : 0);
@@ -107,7 +108,7 @@ export default function SelectorCliente({ abierta, onCerrar, esElegible, onElegi
             </span>
             <span className="sc-lado">
               <b>{cuando(c.hora_llegada)}</b>
-              {conGenerales.has(c.id) && <em>✓ Ya tiene generales</em>}
+              {conGenerales.has(c.id) && <em><CheckIcon fontSize="inherit" sx={{ verticalAlign: '-2px', mr: 0.5 }} />Ya tiene generales</em>}
             </span>
           </button>
         ))}

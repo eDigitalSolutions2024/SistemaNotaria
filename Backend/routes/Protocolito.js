@@ -18,6 +18,7 @@ const ProtocolitoConfig = require('../models/ProtocolitoConfig');
 const Anuncio = require('../models/Anuncio');
 
 const auth = require('../middleware/auth');
+const { revisarDatos } = require('../utils/candadoDatos');
 const { diffTramite } = require('../utils/diffTramite');
 const { registrar } = require('../utils/bitacora');
 const { buildVariables, generarDocx, PLANTILLAS_DIR, resolveFilePath } = require('../services/plantillaService');
@@ -558,9 +559,13 @@ router.post('/', auth, bloquearSiDeshabilitado, async (req, res) => {
     if (!tieneGenerales) {
       return res.status(403).json({
         code: 'SIN_GENERALES',
+        clienteId: Number(clienteId) || null,
         mensaje: 'Este cliente no tiene datos generales capturados. Captúrelos en Registrar generales y después tome el número.',
       });
     }
+
+    const falta = await revisarDatos(clienteId, req.user);
+    if (falta) return res.status(403).json(falta);
 
     // --- Completar desde Cliente (si se manda clienteId) ---
     if (clienteId) {
