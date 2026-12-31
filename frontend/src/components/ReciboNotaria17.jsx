@@ -779,12 +779,12 @@ export default function ReciboNotaria17({ row }) {
                 <MoneyInput
                   label="Abono (este recibo) *" value={f.abono} error={ver("abono")} onTocar={tocar("abono")}
                   nota={`Máximo: ${pesos(maxAbono)}`}
-                  onChange={(v) => setF({ ...f, abono: String(Math.min(toNum(v), maxAbono)) })}
+                  onChange={(v) => setF({ ...f, abono: String(v).replace(/[^0-9.]/g, '') })}
                 />
               ) : (
                 <MoneyInput
                   label="Total pagado *" value={f.totalPagado} error={ver("totalPagado")} onTocar={tocar("totalPagado")}
-                  onChange={(v) => setF({ ...f, totalPagado: String(Math.min(toNum(v), toNum(f.totalTramite))) })}
+                  onChange={(v) => setF({ ...f, totalPagado: String(v).replace(/[^0-9.]/g, '') })}
                 />
               )}
 <div className="rec-formas">
@@ -879,6 +879,7 @@ function MoneyInput({ label, value, onChange, readOnly, error, nota, onTocar }) 
     <CampoTexto
       label={label} value={raw} onChange={onChange} placeholder="0.00"
       error={!!error} helperText={error || nota}
+      onFocus={(e) => e.target.select()} // al entrar, lo que se teclee reemplaza el monto
       onBlur={() => { onTocar?.(); onChange(num === "" ? "" : num.toFixed(2)); }}
       inputProps={{ "aria-label": label, inputMode: "decimal", readOnly }}
     />
